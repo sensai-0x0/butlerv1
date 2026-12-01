@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, applyMacConsent, parseSettings, patchSettings } from './settings';
+import { DEFAULT_SETTINGS, applyMacConsent, applyMacConsentPayload, parseSettings, patchSettings } from './settings';
 
 describe('parseSettings', () => {
   it('fails closed to defaults on malformed data', () => {
@@ -61,5 +61,37 @@ describe('patchSettings', () => {
   it('flags learning revocation when switched off locally', () => {
     const on = { ...DEFAULT_SETTINGS, learningEnabled: true };
     expect(patchSettings(on, { learningEnabled: false }).learningRevoked).toBe(true);
+  });
+});
+
+describe('applyMacConsentPayload (unsolicited pushes from the Mac)', () => {
+  const learning = { ...DEFAULT_SETTINGS, enabled: true, learningEnabled: true, consentGeneration: 4 };
+
+  it('forgets learning when the Mac pushes a newer consentGeneration', () => {
+    const result = applyMacConsentPayload(learning, { learningEnabled: false, consentGeneration: 5 }, 10);
+    expect(result).not.toBeNull();
+    expect(result?.learningRevoked).toBe(true);
+    expect(result?.settings.learningEnabled).toBe(false);
+    expect(result?.settings.consentGeneration).toBe(5);
+  });
+
+  it('forgets learning on a newer consentGeneration even if learning stays on', () => {
+    const result = applyMacConsentPayload(learning, { learningEnabled: true, consentGeneration: 6 }, 10);
+    expect(result?.learningRevoked).toBe(true);
+  });
+
+  it('stops recording when the Mac pauses Butler', () => {
+    const result = applyMacConsentPayload(learning, { enabled: false, consentGeneration: 4 }, 10);
+    expect(result?.stopRecording).toBe(true);
+    expect(result?.learningRevoked).toBe(false);
+  });
+
+  it('ignores a stale push with an older consentGeneration', () => {
+    expect(applyMacConsentPayload(learning, { learningEnabled: true, consentGeneration: 3 }, 10)).toBeNull();
+  });
+
+  it('ignores a malformed payload', () => {
+    expect(applyMacConsentPayload(learning, { enabled: 'no' }, 10)).toBeNull();
+    expect(applyMacConsentPayload(learning, null, 10)).toBeNull();
   });
 });

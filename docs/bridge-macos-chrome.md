@@ -49,15 +49,14 @@ Ordered by what blocks a usable pilot first.
 | Manifest went stale when the app moved. | Each launch compares and rewrites; an already-correct file is left untouched. |
 | Every failure looked like "offline"; the shim's status frame was rejected as malformed. | The shim sends a schema-valid `host_status` envelope. The client reports `not_installed`, `not_allowed`, `mac_not_running`, or `unknown`, and the popup shows a next step for each. |
 
-### 2. The Mac can't push (blocks the two-way contract)
+### 2. The Mac can push: ✅ fixed in `feat/sun-16-bridge-push` (SUN-16)
 
-`BridgeServerActor.runClientLoop` only ever **answers** a frame. It has no list of connected clients, so the Mac can't send anything on its own. As a result:
-
-- **Pausing or changing learning on the Mac doesn't reach Chrome** until the next reconnect. The Mac UI emits nothing to the bridge, so a `consent_update` from the Mac is never sent. This breaks the rule that learning data is deleted as soon as consent is withdrawn: Chrome keeps learning locally until it reconnects.
-- **Candidate expiry and invalidation** (2 min expiry, generation bumps) never produce a `candidate_clear` for Chrome.
-- **Generation changes made on the Mac** never reach Chrome, so the generation Chrome stamps on its envelopes goes stale.
-
-**Fix:** keep a registry of connected clients in the actor, with one write queue per connection. Broadcast `consent_update`, `candidate_clear`, and generation changes. Have the menu-bar pause/resume and the console's learning toggle call the broadcast.
+| Was | Now |
+|---|---|
+| The server only answered frames; it had no list of clients. | `BridgeServerActor` keeps a registry of `BridgeConnection`s (one reader stream and one serial writer each) and exposes `broadcast(_:to:)`, optionally filtered by client type. |
+| Pausing or revoking learning on the Mac didn't reach Chrome until it reconnected. | Pause/resume, the learning toggle, and *Forget Inferred History* call `broadcastConsent()`. Chrome forgets learned data when `consentGeneration` rises and ignores pushes with an older `consentGeneration`. A `consent_update` from one client is relayed to the others. |
+| Expiry and dismiss never cleared other clients. | After each offer the server schedules an expiry sweep; an expired or dismissed candidate is cleared on every client with `candidate_clear` (`reason: expired` / `dismissed`). |
+| Chrome's generation went stale. | Every Mac push carries the current generation. Chrome adopts the highest it sees (a `hello_ack` resets it, since the app may have restarted) and drops candidate messages from older generations. |
 
 ### 3. Chrome ignores most of the protocol
 
@@ -91,8 +90,8 @@ The envelope is checked against the schema, but `payload` is just `{ "type": "ob
 
 | Gap | Detail |
 |---|---|
-| Server reads stop silently | `while let incoming = try? readFrame(...)`: one bad frame (a decode failure) closes the connection with nothing logged. Log the error category (never the payload), skip the frame, and keep reading. |
-| Blocking bridge to the actor | Each frame blocks a GCD thread on a `DispatchSemaphore` while an async `Task` runs. This works, but it's fragile under load and with Swift 6 strict concurrency (`nonisolated(unsafe)`). Prefer an `AsyncStream`-based read loop. |
+| ~~Server reads stop silently~~ ✅ | A frame that doesn't decode is logged as `bridge.frame_rejected` and skipped; only framing errors (bad length, truncation) close the connection. |
+| ~~Blocking bridge to the actor~~ ✅ | Replaced by an `AsyncStream` per connection; the semaphore and `nonisolated(unsafe)` are gone. Sockets set `SO_NOSIGPIPE`, so a vanished client can't crash the app. |
 | Host processes are short-lived | When the Mac app isn't running, the shim exits immediately and Chrome reconnects on the backoff schedule. That's acceptable, but each retry starts a process. Consider having the Mac app *trigger* a reconnect instead (for example, Chrome re-checks when the popup opens). |
 | No protocol-version negotiation | Both sides hard-code `protocolVersion: 1`. The server silently drops other versions. Add a reply to `hello` for an unsupported version so the extension can show "update Butler". |
 | `msgId` is never correlated | Replies don't reference the request's `msgId`, so Chrome can't match `candidate_offer` to the `context_event` that caused it. Add `inReplyTo`. |
@@ -110,7 +109,7 @@ The envelope is checked against the schema, but `payload` is just `{ "type": "ob
 
 1. ~~Pinned extension `key`, plus manifest install on first run for Chrome and Chromium.~~ Done (SUN-14).
 2. Typed payload schemas, plus clear offline reasons in the popup.
-3. Mac push channel with consent broadcast (closes the privacy gap).
+3. ~~Mac push channel with consent broadcast (closes the privacy gap).~~ Done (SUN-16).
 4. Move the candidate rule into ButlerCore and settle the Chrome signal.
 5. Handle offers and decisions in Chrome (`candidate_offer` / `clear` / `preview_decision` / `action_result`).
 6. Bridge integration tests on both sides, then one Playwright test across the bridge.

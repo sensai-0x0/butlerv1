@@ -305,3 +305,44 @@ describe('BridgeClient: offline reasons', () => {
     expect(client.offlineReason).toBe('unknown');
   });
 });
+
+describe('BridgeClient: generation sync', () => {
+  function connected(generation = 5) {
+    const ctx = setup();
+    ctx.client.connect();
+    ctx.latest().deliver(macEnvelope('hello_ack', {}, generation));
+    ctx.envelopes.length = 0;
+    return ctx;
+  }
+
+  it('adopts a higher generation pushed by the Mac', () => {
+    const { client, latest } = connected(5);
+    latest().deliver(macEnvelope('candidate_clear', { reason: 'expired' }, 8));
+    client.send('context_event', {});
+    expect(latest().sent.at(-1)).toMatchObject({ generation: 8 });
+  });
+
+  it.each(['candidate_offer', 'candidate_clear', 'action_result'] as const)(
+    'drops a %s older than the current generation',
+    (type) => {
+      const { latest, envelopes } = connected(5);
+      latest().deliver(macEnvelope(type, {}, 4));
+      expect(envelopes).toEqual([]);
+    },
+  );
+
+  it('still applies consent pushes regardless of generation (consentGeneration guards those)', () => {
+    const { latest, envelopes } = connected(5);
+    latest().deliver(macEnvelope('consent_update', { enabled: false }, 1));
+    expect(envelopes.map((e) => e.type)).toEqual(['consent_update']);
+  });
+
+  it('accepts a lower generation in hello_ack, since the Mac app may have restarted', () => {
+    const { client, latest } = connected(9);
+    latest().disconnect();
+    vi.advanceTimersByTime(1_000);
+    latest().deliver(macEnvelope('hello_ack', {}, 0));
+    client.send('context_event', {});
+    expect(latest().sent.at(-1)).toMatchObject({ generation: 0 });
+  });
+});

@@ -130,6 +130,8 @@ public final class ButlerConsoleViewModel: ObservableObject {
     public func setButlerEnabled(_ enabled: Bool) async {
         await controller.setEnabled(enabled)
         butlerEnabled = enabled
+        // Tell every connected browser at once, so none keeps learning on stale consent.
+        await bridgeServer?.broadcastConsent()
         if !enabled {
             activeCandidate = nil
             statusBanner = "Butler paused — 0 active cues"
@@ -150,6 +152,8 @@ public final class ButlerConsoleViewModel: ObservableObject {
         do {
             consentGeneration = try await keychain.setLearningEnabled(enabled)
             learningEnabled = enabled
+            // Tell every connected browser at once, so none keeps learning on stale consent.
+            await bridgeServer?.broadcastConsent()
             if !enabled {
                 try? await store.purgeAllInferredHistory()
             }
@@ -556,6 +560,8 @@ public final class ButlerConsoleViewModel: ObservableObject {
     public func forgetAllHistory() async {
         consentGeneration = (try? await keychain.incrementConsentGenerationAndPurge()) ?? consentGeneration + 1
         learningEnabled = false
+        // Tell every connected browser at once, so none keeps learning on stale consent.
+        await bridgeServer?.broadcastConsent()
         try? await store.purgeAllInferredHistory()
         try? await store.appendAuditEvent(AuditEvent(
             eventID: UUID().uuidString,
