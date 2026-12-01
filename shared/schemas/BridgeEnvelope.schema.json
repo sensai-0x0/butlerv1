@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/BridgeEnvelope.schema.json",
+  "title": "BridgeEnvelope",
+  "description": "Typed IPC frame exchanged over butler-bridge (Native Messaging stdio <-> 0600 UID-verified bridge.sock).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocolVersion",
+    "msgId",
+    "sourceClient",
+    "generation",
+    "sentAtMs",
+    "type",
+    "payload"
+  ],
+  "properties": {
+    "protocolVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "msgId": { "type": "string", "minLength": 1 },
+    "sourceClient": {
+      "type": "string",
+      "enum": ["chrome", "vscode", "macos"]
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sentAtMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "hello",
+        "hello_ack",
+        "context_event",
+        "candidate_offer",
+        "candidate_clear",
+        "preview_decision",
+        "execute_action",
+        "action_result",
+        "consent_update"
+      ]
+    },
+    "butlerInitiated": { "type": "boolean" },
+    "payload": { "type": "object" }
+  }
+}

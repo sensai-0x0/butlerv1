@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/TaskEnvelope.schema.json",
+  "title": "TaskEnvelope",
+  "description": "Portable workflow unit representing a user-initiated task, its DAG plan, grounded artifacts, tool calls, approvals, and audit trail.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "schema_version",
+    "intent",
+    "origin",
+    "inputs",
+    "context",
+    "workflow_id",
+    "plan",
+    "status",
+    "artifacts",
+    "tool_calls",
+    "approvals",
+    "audit"
+  ],
+  "properties": {
+    "task_id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string", "minLength": 1 },
+    "intent": { "type": "string", "minLength": 1 },
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["surface", "app"],
+      "properties": {
+        "surface": { "type": "string", "enum": ["chrome", "macos", "shortcuts", "api"] },
+        "app": { "type": "string", "minLength": 1 },
+        "document_id": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] },
+        "selection_range": {
+          "type": ["array", "null"],
+          "items": { "type": "integer", "minimum": 0 },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["input_id", "type", "source", "content_ref", "permissions"],
+        "properties": {
+          "input_id": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "enum": ["text", "file", "url", "database_record", "screenshot"] },
+          "source": { "type": "string" },
+          "content_ref": { "type": "string" },
+          "permissions": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "project_ref": { "type": ["string", "null"] },
+        "related_notes": { "type": "array", "items": { "type": "string" } },
+        "recent_llm_threads": { "type": "array", "items": { "type": "string" } },
+        "user_preferences": { "type": "object" }
+      }
+    },
+    "workflow_id": { "type": ["string", "null"] },
+    "plan": {
+      "type": "array",
+      "items": { "$ref": "PlanStep.schema.json" }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "awaiting_approval", "running", "blocked", "completed", "failed", "cancelled"]
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["artifact_id", "kind", "content"],
+        "properties": {
+          "artifact_id": { "type": "string" },
+          "kind": { "type": "string" },
+          "content": {},
+          "source_refs": {
+            "type": "array",
+            "items": { "type": "object" }
+          }
+        }
+      }
+    },
+    "tool_calls": {
+      "type": "array",
+      "items": { "$ref": "ToolCall.schema.json" }
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["approval_id", "step_id", "status", "decided_at"],
+        "properties": {
+          "approval_id": { "type": "string" },
+          "step_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["pending", "approved", "rejected", "expired"] },
+          "decided_at": { "type": ["string", "null"], "format": "date-time" },
+          "scope_note": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "audit": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["event_id", "timestamp", "event_type"],
+        "properties": {
+          "event_id": { "type": "string" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "event_type": { "type": "string" },
+          "actor": { "type": "string" },
+          "summary": { "type": "string" }
+        }
+      }
+    }
+  }
+}

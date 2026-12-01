@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/Candidate.schema.json",
+  "title": "Candidate",
+  "description": "Bounded, version-scoped suggestion offered by ButlerCore until expiry, dismissal, or context shift.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "source",
+    "targetRef",
+    "targetSummary",
+    "targetKind",
+    "evidence",
+    "expiresAtMs",
+    "action"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "source": { "$ref": "SourceSnapshot.schema.json" },
+    "targetRef": { "type": "string", "minLength": 1 },
+    "targetSummary": { "type": "string", "minLength": 1 },
+    "targetKind": {
+      "type": "string",
+      "enum": ["workflow", "existing_file", "browser_tab", "database_record", "note"]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["kind", "reason"],
+      "properties": {
+        "kind": { "type": "string" },
+        "reason": { "type": "string", "minLength": 1 },
+        "layout": { "type": ["string", "null"], "enum": ["mirrored", "adjacent", null] },
+        "support": { "type": ["integer", "null"], "minimum": 0 },
+        "sampleSize": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "expiresAtMs": { "type": "integer", "minimum": 0 },
+    "action": {
+      "type": "string",
+      "enum": ["open-existing-file", "open-workflow-console", "focus-tab", "open-allowlisted-url", "stage-draft"]
+    }
+  }
+}

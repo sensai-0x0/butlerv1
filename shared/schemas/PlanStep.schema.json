@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/PlanStep.schema.json",
+  "title": "PlanStep",
+  "description": "Single node inside a DAG workflow plan with explicit dependencies, preconditions, risk tier, and approval gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "step_id",
+    "tool",
+    "purpose",
+    "depends_on",
+    "inputs",
+    "outputs",
+    "preconditions",
+    "risk_level",
+    "approval_required",
+    "retry_policy",
+    "on_failure",
+    "status"
+  ],
+  "properties": {
+    "step_id": { "type": "string", "minLength": 1 },
+    "tool": { "type": "string", "minLength": 1 },
+    "purpose": { "type": "string", "minLength": 1 },
+    "depends_on": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "inputs": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "outputs": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "preconditions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["read", "low_risk_write", "high_risk_write"]
+    },
+    "approval_required": { "type": "boolean" },
+    "retry_policy": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "max_attempts": { "type": "integer", "minimum": 0 },
+        "backoff_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "on_failure": {
+      "type": "string",
+      "enum": ["retry", "ask_user", "skip", "abort"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "ready", "running", "awaiting_approval", "completed", "failed", "skipped"]
+    }
+  }
+}

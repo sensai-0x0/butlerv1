@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/WorkflowRun.schema.json",
+  "title": "WorkflowRun",
+  "description": "Execution trace of a single workflow run including plan, tool calls, user edits, and outcome.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "task_id",
+    "workflow_id",
+    "started_at",
+    "completed_at",
+    "status",
+    "plan",
+    "artifacts",
+    "tool_calls",
+    "user_edits",
+    "outcome"
+  ],
+  "properties": {
+    "run_id": { "type": "string", "minLength": 1 },
+    "task_id": { "type": "string", "minLength": 1 },
+    "workflow_id": { "type": ["string", "null"] },
+    "started_at": { "type": "string", "format": "date-time" },
+    "completed_at": { "type": ["string", "null"], "format": "date-time" },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "awaiting_approval", "running", "blocked", "completed", "failed", "cancelled"]
+    },
+    "plan": {
+      "type": "array",
+      "items": { "$ref": "PlanStep.schema.json" }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "tool_calls": {
+      "type": "array",
+      "items": { "$ref": "ToolCall.schema.json" }
+    },
+    "user_edits": {
+      "type": "array",
+      "items": { "$ref": "LearningSignal.schema.json" }
+    },
+    "outcome": { "type": "object" }
+  }
+}

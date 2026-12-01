@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/SourceSnapshot.schema.json",
+  "title": "SourceSnapshot",
+  "description": "Immutable, minimal snapshot of active workspace or browser context with monotonic generation token.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rootKey",
+    "contextKey",
+    "version",
+    "generation",
+    "capturedAtMs"
+  ],
+  "properties": {
+    "rootKey": { "type": "string", "minLength": 1 },
+    "contextKey": { "type": "string", "minLength": 1 },
+    "documentKey": { "type": ["string", "null"] },
+    "sourcePath": { "type": ["string", "null"] },
+    "origin": { "type": ["string", "null"] },
+    "normalizedPath": { "type": ["string", "null"] },
+    "tabId": { "type": ["integer", "null"] },
+    "windowId": { "type": ["integer", "null"] },
+    "domVersion": { "type": ["integer", "null"], "minimum": 0 },
+    "isFocused": { "type": "boolean" },
+    "version": { "type": "integer", "minimum": 0 },
+    "generation": { "type": "integer", "minimum": 0 },
+    "capturedAtMs": { "type": "integer", "minimum": 0 }
+  }
+}
