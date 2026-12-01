@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/OpenResult.schema.json",
+  "title": "OpenResult",
+  "description": "Structured execution outcome returned by ActionRunner or ChromeActionRunner after post-await revalidation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["candidateId", "generation", "status"],
+  "properties": {
+    "candidateId": { "type": "string", "minLength": 1 },
+    "generation": { "type": "integer", "minimum": 0 },
+    "status": {
+      "type": "string",
+      "enum": ["opened", "stale-context", "missing-target", "rejected-target", "open-failed"]
+    },
+    "butlerInitiated": { "type": "boolean" },
+    "reason": { "type": ["string", "null"] }
+  }
+}

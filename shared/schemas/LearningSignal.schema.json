@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/LearningSignal.schema.json",
+  "title": "LearningSignal",
+  "description": "Structured user correction or acceptance signal captured for opt-in local workflow improvement.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "signal_id",
+    "run_id",
+    "workflow_id",
+    "step_id",
+    "field",
+    "model_output",
+    "user_correction",
+    "correction_type",
+    "lesson"
+  ],
+  "properties": {
+    "signal_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "workflow_id": { "type": ["string", "null"] },
+    "step_id": { "type": "string", "minLength": 1 },
+    "field": { "type": "string" },
+    "model_output": { "type": "string" },
+    "user_correction": { "type": "string" },
+    "correction_type": {
+      "type": "string",
+      "enum": ["accept", "edit", "reject", "reorder", "remove_step", "add_step"]
+    },
+    "lesson": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

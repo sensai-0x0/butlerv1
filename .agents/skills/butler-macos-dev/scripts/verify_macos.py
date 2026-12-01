@@ -38,7 +38,10 @@ def check_macos_configs(macos_dir: Path) -> tuple[list[str], list[str]]:
         warnings.append(f"{macos_dir} not created yet (expected before M1 implementation)")
         return errors, warnings
 
+    ignored_parts = {".build", ".swiftpm", "DerivedData", ".git"}
     for plist_path in macos_dir.rglob("Info.plist"):
+        if any(part in ignored_parts or part.endswith(".dSYM") for part in plist_path.parts):
+            continue
         try:
             with plist_path.open("rb") as fh:
                 plist = plistlib.load(fh)

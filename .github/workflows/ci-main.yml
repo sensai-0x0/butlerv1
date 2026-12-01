@@ -1,0 +1,400 @@
+name: CI (Comprehensive - main)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-main-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  contracts-guardrails-and-hygiene:
+    name: Contracts, Guardrails, Governance & Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify Python tooling syntax
+        run: |
+          python3 -m py_compile $(find .agents -name '*.py' | sort)
+
+      - name: Validate all tracked JSON files
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          tracked = subprocess.check_output(["git", "ls-files", "*.json"], text=True).splitlines()
+          for rel in tracked:
+              p = pathlib.Path(rel)
+              if p.exists():
+                  json.loads(p.read_text(encoding="utf-8"))
+          print(f"Validated JSON syntax across {len(tracked)} tracked JSON files.")
+          PY
+
+      - name: Run full Butler verification gate (JSON report)
+        run: |
+          set -o pipefail
+          python3 .agents/skills/butler-verify-gate/scripts/run_gate.py --json | tee verify-gate-report.json
+
+      - name: Upload verification gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: butler-verify-gate-report
+          path: verify-gate-report.json
+          retention-days: 14
+
+      - name: Security & repository hygiene audit
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+
+          errors = []
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+
+          forbidden_files = re.compile(r"(^|/)\.env(\..+)?$|\.(pem|p12|key)$|(^|/)\.build/|(^|/)node_modules/")
+          secret_patterns = [
+              ("Google/Gemini API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+              ("GitHub Personal Access Token", re.compile(r"\bghp_[0-9A-Za-z]{36}\b")),
+              ("Notion Integration Token", re.compile(r"\b(?:ntn|secret)_[0-9A-Za-z]{30,}\b")),
+              ("Private Key Block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+          ]
+
+          for rel in tracked:
+              if forbidden_files.search(rel):
+                  errors.append(f"Forbidden tracked file/directory: {rel}")
+                  continue
+              path = pathlib.Path(rel)
+              if not path.is_file() or path.stat().st_size > 2_000_000:
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for label, pattern in secret_patterns:
+                  if pattern.search(text):
+                      errors.append(f"Potential {label} detected in tracked file: {rel}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Security & hygiene audit passed across {len(tracked)} tracked files.")
+          PY
+
+  macos-comprehensive:
+    name: macOS Build, Swift Tests, App Bundle & Bridge Smoke
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for macOS SwiftPM package
+        id: detect
+        run: |
+          if [ -f core/macos/Package.swift ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip notice when core/macos/Package.swift is not present
+        if: steps.detect.outputs.present != 'true'
+        run: |
+          echo "core/macos/Package.swift not present on this branch; skipping native macOS build/tests."
+          echo "### macOS Comprehensive Check" >> "$GITHUB_STEP_SUMMARY"
+          echo "Skipped: \`core/macos/Package.swift\` is not present on this branch yet." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Print Swift & Xcode toolchain versions
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Cache SwiftPM dependencies
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            core/macos/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('core/macos/Package.swift', 'core/macos/Package.resolved') }}
+          restore-keys: |
+            swiftpm-${{ runner.os }}-
+
+      - name: Run macOS static guardrails
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          python3 .agents/hooks/macos-guard.py --scan core/macos
+
+      - name: Build macOS SwiftPM workspace (debug)
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          swift build --package-path core/macos
+
+      - name: Run macOS verification skill with Swift test suite
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          python3 .agents/skills/butler-macos-dev/scripts/verify_macos.py --run-tests
+
+      - name: Build release Butler.app bundle
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          make -C core/macos app
+
+      - name: Validate Butler.app bundle, Info.plist, entitlements & signature
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          APP="core/macos/.build/Butler.app"
+          test -x "$APP/Contents/MacOS/ButlerMacHost"
+          test -x "$APP/Contents/Helpers/butler-bridge-host"
+          plutil -lint "$APP/Contents/Info.plist"
+          plutil -lint core/macos/Resources/Butler.entitlements
+          codesign --verify --deep --strict "$APP"
+          python3 - <<'PY'
+          import plistlib, pathlib, sys
+          info = plistlib.loads(pathlib.Path("core/macos/.build/Butler.app/Contents/Info.plist").read_bytes())
+          assert info.get("LSUIElement") is True, f"Expected LSUIElement=true, got {info.get('LSUIElement')!r}"
+          ent = plistlib.loads(pathlib.Path("core/macos/Resources/Butler.entitlements").read_bytes())
+          assert ent.get("com.apple.security.app-sandbox") is not True, "App Sandbox must remain disabled for Native Messaging AF_UNIX IPC"
+          print("Verified Butler.app Info.plist (LSUIElement=true) and Butler.entitlements (non-sandboxed).")
+          PY
+
+      - name: Smoke-test butler-bridge-host offline Native Messaging framing
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          python3 - <<'PY'
+          import json, struct, subprocess, sys
+          bin_path = "core/macos/.build/Butler.app/Contents/Helpers/butler-bridge-host"
+          proc = subprocess.run([bin_path], input=b"", capture_output=True, timeout=10, check=False)
+          assert proc.returncode == 0, f"Unexpected exit code {proc.returncode}: {proc.stderr!r}"
+          assert len(proc.stdout) >= 4, f"Expected 4-byte LE framed output, got {len(proc.stdout)} bytes"
+          length = struct.unpack("<I", proc.stdout[:4])[0]
+          payload = proc.stdout[4 : 4 + length]
+          assert len(payload) == length, f"Truncated frame: expected {length}, got {len(payload)}"
+          msg = json.loads(payload.decode("utf-8"))
+          assert msg.get("protocolVersion") == 1, f"Unexpected protocolVersion: {msg}"
+          assert msg.get("status") == "mac_host_unavailable", f"Unexpected status: {msg}"
+          print(f"Verified butler-bridge-host offline frame: {msg}")
+          PY
+
+  chrome-comprehensive:
+    name: Chrome MV3 Lint, Typecheck, Tests, Build & Bundle Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect Chrome extension workspace
+        id: detect
+        run: |
+          PKG_JSON=""
+          if [ -d core/chrome ]; then
+            PKG_JSON=$(find core/chrome -maxdepth 2 -name package.json -not -path '*/node_modules/*' | sort | head -n 1)
+          fi
+          DIR=""
+          if [ -n "$PKG_JSON" ]; then
+            DIR=$(dirname "$PKG_JSON")
+          fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          if [ -n "$DIR" ]; then
+            if [ -f "$DIR/bun.lock" ] || [ -f "$DIR/bun.lockb" ]; then
+              echo "pm=bun" >> "$GITHUB_OUTPUT"
+            else
+              echo "pm=npm" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Skip notice when Chrome package is not present
+        if: steps.detect.outputs.dir == ''
+        run: |
+          echo "No Chrome package.json found under core/chrome; skipping Chrome comprehensive checks."
+          echo "### Chrome Comprehensive Check" >> "$GITHUB_STEP_SUMMARY"
+          echo "Skipped: no \`package.json\` found under \`core/chrome/\` yet." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Bun
+        if: steps.detect.outputs.dir != '' && steps.detect.outputs.pm == 'bun'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set up Node.js
+        if: steps.detect.outputs.dir != '' && steps.detect.outputs.pm == 'npm'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Chrome dependencies
+        if: steps.detect.outputs.dir != ''
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          if [ "${{ steps.detect.outputs.pm }}" = "bun" ]; then
+            bun install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run Chrome static guardrails & verifier
+        if: steps.detect.outputs.dir != ''
+        run: |
+          python3 .agents/hooks/chrome-guard.py --scan core/chrome
+          python3 .agents/skills/butler-chrome-dev/scripts/verify_chrome.py
+
+      - name: Run Chrome lint, typecheck, unit tests & production build
+        if: steps.detect.outputs.dir != ''
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          PM="${{ steps.detect.outputs.pm }}"
+          has_script() {
+            python3 - "$1" <<'PY'
+          import json, sys
+          pkg = json.load(open("package.json", encoding="utf-8"))
+          sys.exit(0 if sys.argv[1] in (pkg.get("scripts") or {}) else 1)
+          PY
+          }
+
+          if has_script lint; then
+            "$PM" run lint
+          fi
+
+          if has_script typecheck; then
+            "$PM" run typecheck
+          elif [ -f tsconfig.json ]; then
+            TSC_ARGS="--noEmit"
+            if python3 -c 'import json; d=json.load(open("tsconfig.json")); exit(0 if d.get("references") else 1)' 2>/dev/null; then
+              TSC_ARGS="-b --noEmit"
+            fi
+            if [ "$PM" = "bun" ]; then
+              bunx tsc $TSC_ARGS
+            else
+              npx --no-install tsc $TSC_ARGS
+            fi
+          fi
+
+          if has_script test; then
+            CI=true "$PM" run test
+          elif has_script test:unit; then
+            CI=true "$PM" run test:unit
+          fi
+
+          if has_script build; then
+            "$PM" run build
+          fi
+
+      - name: Run Chrome E2E & A11y suites when configured
+        if: steps.detect.outputs.dir != ''
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          PM="${{ steps.detect.outputs.pm }}"
+          has_script() {
+            python3 - "$1" <<'PY'
+          import json, sys
+          pkg = json.load(open("package.json", encoding="utf-8"))
+          sys.exit(0 if sys.argv[1] in (pkg.get("scripts") or {}) else 1)
+          PY
+          }
+
+          if has_script test:e2e || has_script test:a11y; then
+            if [ "$PM" = "bun" ]; then
+              bunx playwright install chromium --with-deps
+            else
+              npx playwright install chromium --with-deps
+            fi
+          fi
+
+          if has_script test:e2e; then
+            CI=true "$PM" run test:e2e
+          fi
+
+          if has_script test:a11y; then
+            CI=true "$PM" run test:a11y
+          fi
+
+      - name: Audit built MV3 bundle for CSP & manifest compliance
+        if: steps.detect.outputs.dir != ''
+        run: |
+          python3 - "${{ steps.detect.outputs.dir }}" <<'PY'
+          import json, pathlib, re, sys
+
+          base = pathlib.Path(sys.argv[1])
+          bundle_dirs = [d for d in (base / "dist", base / ".output") if d.exists()]
+          forbidden_code = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(")
+          forbidden_perms = {"tabs", "cookies", "webRequest", "webRequestBlocking", "clipboardRead", "<all_urls>"}
+          errors = []
+
+          for bdir in bundle_dirs:
+              for js_file in bdir.rglob("*.js"):
+                  text = js_file.read_text(encoding="utf-8", errors="ignore")
+                  if forbidden_code.search(text):
+                      errors.append(f"{js_file}: MV3 CSP violation (eval / new Function found in built bundle)")
+              for mf in bdir.rglob("manifest.json"):
+                  data = json.loads(mf.read_text(encoding="utf-8"))
+                  if data.get("manifest_version") != 3:
+                      errors.append(f"{mf}: manifest_version must be 3")
+                  perms = set(data.get("permissions") or []) | set(data.get("host_permissions") or [])
+                  bad = sorted(perms & forbidden_perms)
+                  if bad:
+                      errors.append(f"{mf}: forbidden MV3 permissions {bad}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}", file=sys.stderr)
+              sys.exit(1)
+          print(f"MV3 bundle audit passed ({len(bundle_dirs)} bundle dir(s) scanned).")
+          PY
+
+      - name: Upload built Chrome extension bundle
+        if: success() && steps.detect.outputs.dir != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: butler-chrome-bundle
+          path: |
+            ${{ steps.detect.outputs.dir }}/dist
+            ${{ steps.detect.outputs.dir }}/.output
+          if-no-files-found: ignore
+          retention-days: 14
+
+  comprehensive-gate-summary:
+    name: Comprehensive CI Gate Summary
+    runs-on: ubuntu-latest
+    needs:
+      - contracts-guardrails-and-hygiene
+      - macos-comprehensive
+      - chrome-comprehensive
+    if: always()
+    steps:
+      - name: Publish CI summary and enforce all required gates
+        run: |
+          {
+            echo "## Butler Comprehensive CI Summary (\`${{ github.ref_name }}\`)"
+            echo ""
+            echo "| Gate | Result |"
+            echo "|---|---|"
+            echo "| Contracts, Guardrails, Governance & Security | \`${{ needs.contracts-guardrails-and-hygiene.result }}\` |"
+            echo "| macOS Build, Swift Tests, App Bundle & Bridge | \`${{ needs.macos-comprehensive.result }}\` |"
+            echo "| Chrome MV3 Lint, Typecheck, Tests & Bundle Audit | \`${{ needs.chrome-comprehensive.result }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ needs.contracts-guardrails-and-hygiene.result }}" != "success" ] || \
+             [ "${{ needs.macos-comprehensive.result }}" != "success" ] || \
+             [ "${{ needs.chrome-comprehensive.result }}" != "success" ]; then
+            echo "::error::One or more comprehensive CI jobs failed."
+            exit 1
+          fi

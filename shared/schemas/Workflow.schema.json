@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/Workflow.schema.json",
+  "title": "Workflow",
+  "description": "Versioned reusable workflow template created explicitly by the user or confirmed from an inferred sequence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "workflow_id",
+    "name",
+    "trigger",
+    "steps",
+    "input_schema",
+    "output_schema",
+    "required_permissions",
+    "confidence",
+    "usage_count",
+    "created_from",
+    "version"
+  ],
+  "properties": {
+    "workflow_id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "trigger": { "type": "string", "minLength": 1 },
+    "steps": {
+      "type": "array",
+      "items": { "$ref": "PlanStep.schema.json" }
+    },
+    "input_schema": { "type": "object" },
+    "output_schema": { "type": "object" },
+    "required_permissions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "confidence": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+    "usage_count": { "type": "integer", "minimum": 0 },
+    "created_from": {
+      "type": "string",
+      "enum": ["user_saved", "inferred"]
+    },
+    "version": { "type": "integer", "minimum": 1 }
+  }
+}

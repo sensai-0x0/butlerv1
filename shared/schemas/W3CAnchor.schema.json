@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/W3CAnchor.schema.json",
+  "title": "W3CAnchor",
+  "description": "W3C Web Annotation TextQuoteSelector anchor for fail-closed CSS.highlights rendering without host DOM wrappers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domVersion", "exact", "prefix", "suffix"],
+  "properties": {
+    "domVersion": { "type": "integer", "minimum": 0 },
+    "exact": { "type": "string", "minLength": 1 },
+    "prefix": { "type": "string" },
+    "suffix": { "type": "string" }
+  }
+}

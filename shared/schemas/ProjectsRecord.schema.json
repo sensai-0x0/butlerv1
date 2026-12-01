@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/ProjectsRecord.schema.json",
+  "title": "ProjectsRecord",
+  "description": "Canonical Notion-style Projects database schema validated by database.describe_schema before mapping or writes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["Project", "Status", "Source note", "Last updated"],
+  "properties": {
+    "record_id": { "type": ["string", "null"] },
+    "Project": { "type": "string", "minLength": 1 },
+    "Status": {
+      "type": "string",
+      "enum": ["Not started", "In progress", "Blocked", "Completed"]
+    },
+    "Owner": { "type": ["string", "null"] },
+    "Due date": { "type": ["string", "null"], "format": "date" },
+    "Decisions": { "type": ["string", "null"] },
+    "Risks": { "type": ["string", "null"] },
+    "Action items": {
+      "type": ["array", "string", "null"],
+      "items": { "type": "string" }
+    },
+    "Source note": { "type": "string", "minLength": 1 },
+    "Last updated": { "type": "string", "format": "date-time" }
+  }
+}

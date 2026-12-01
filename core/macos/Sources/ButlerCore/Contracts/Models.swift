@@ -1,0 +1,999 @@
+import Foundation
+
+// MARK: - Risk & Status Enums
+
+public enum RiskLevel: String, Sendable, Codable, Equatable, CaseIterable {
+    case read
+    case lowRiskWrite = "low_risk_write"
+    case highRiskWrite = "high_risk_write"
+}
+
+public enum TaskStatus: String, Sendable, Codable, Equatable {
+    case draft
+    case awaitingApproval = "awaiting_approval"
+    case running
+    case blocked
+    case completed
+    case failed
+    case cancelled
+}
+
+public enum PlanStepStatus: String, Sendable, Codable, Equatable {
+    case pending
+    case ready
+    case running
+    case awaitingApproval = "awaiting_approval"
+    case completed
+    case failed
+    case skipped
+}
+
+public enum FailurePolicy: String, Sendable, Codable, Equatable {
+    case retry
+    case askUser = "ask_user"
+    case skip
+    case abort
+}
+
+public enum ArgumentValidationStatus: String, Sendable, Codable, Equatable {
+    case passed
+    case failed
+}
+
+public enum ApprovalStatus: String, Sendable, Codable, Equatable {
+    case notRequired = "not_required"
+    case pending
+    case approved
+    case rejected
+    case expired
+}
+
+public enum CorrectionType: String, Sendable, Codable, Equatable {
+    case accept
+    case edit
+    case reject
+    case reorder
+    case removeStep = "remove_step"
+    case addStep = "add_step"
+}
+
+public enum WorkflowOriginSource: String, Sendable, Codable, Equatable {
+    case userSaved = "user_saved"
+    case inferred
+}
+
+// MARK: - Core Data Models (Mirrored from shared/schemas/)
+
+public struct TaskOrigin: Sendable, Codable, Equatable {
+    public enum Surface: String, Sendable, Codable, Equatable {
+        case chrome
+        case macos
+        case shortcuts
+        case api
+    }
+
+    public var surface: Surface
+    public var app: String
+    public var documentID: String?
+    public var url: String?
+    public var selectionRange: [Int]?
+
+    enum CodingKeys: String, CodingKey {
+        case surface
+        case app
+        case documentID = "document_id"
+        case url
+        case selectionRange = "selection_range"
+    }
+
+    public init(surface: Surface, app: String, documentID: String? = nil, url: String? = nil, selectionRange: [Int]? = nil) {
+        self.surface = surface
+        self.app = app
+        self.documentID = documentID
+        self.url = url
+        self.selectionRange = selectionRange
+    }
+}
+
+public struct TaskInput: Sendable, Codable, Equatable {
+    public enum InputType: String, Sendable, Codable, Equatable {
+        case text
+        case file
+        case url
+        case databaseRecord = "database_record"
+        case screenshot
+    }
+
+    public var inputID: String
+    public var type: InputType
+    public var source: String
+    public var contentRef: String
+    public var permissions: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case inputID = "input_id"
+        case type
+        case source
+        case contentRef = "content_ref"
+        case permissions
+    }
+
+    public init(inputID: String, type: InputType, source: String, contentRef: String, permissions: [String] = []) {
+        self.inputID = inputID
+        self.type = type
+        self.source = source
+        self.contentRef = contentRef
+        self.permissions = permissions
+    }
+}
+
+public struct RetryPolicy: Sendable, Codable, Equatable {
+    public var maxAttempts: Int
+    public var backoffMs: Int
+
+    enum CodingKeys: String, CodingKey {
+        case maxAttempts = "max_attempts"
+        case backoffMs = "backoff_ms"
+    }
+
+    public init(maxAttempts: Int = 0, backoffMs: Int = 0) {
+        self.maxAttempts = maxAttempts
+        self.backoffMs = backoffMs
+    }
+}
+
+public struct PlanStep: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { stepID }
+    public var stepID: String
+    public var tool: String
+    public var purpose: String
+    public var dependsOn: [String]
+    public var inputs: [String]
+    public var outputs: [String]
+    public var preconditions: [String]
+    public var riskLevel: RiskLevel
+    public var approvalRequired: Bool
+    public var retryPolicy: RetryPolicy
+    public var onFailure: FailurePolicy
+    public var status: PlanStepStatus
+
+    enum CodingKeys: String, CodingKey {
+        case stepID = "step_id"
+        case tool
+        case purpose
+        case dependsOn = "depends_on"
+        case inputs
+        case outputs
+        case preconditions
+        case riskLevel = "risk_level"
+        case approvalRequired = "approval_required"
+        case retryPolicy = "retry_policy"
+        case onFailure = "on_failure"
+        case status
+    }
+
+    public init(
+        stepID: String,
+        tool: String,
+        purpose: String,
+        dependsOn: [String] = [],
+        inputs: [String] = [],
+        outputs: [String] = [],
+        preconditions: [String] = [],
+        riskLevel: RiskLevel,
+        approvalRequired: Bool,
+        retryPolicy: RetryPolicy = RetryPolicy(),
+        onFailure: FailurePolicy = .askUser,
+        status: PlanStepStatus = .pending
+    ) {
+        self.stepID = stepID
+        self.tool = tool
+        self.purpose = purpose
+        self.dependsOn = dependsOn
+        self.inputs = inputs
+        self.outputs = outputs
+        self.preconditions = preconditions
+        self.riskLevel = riskLevel
+        self.approvalRequired = approvalRequired
+        self.retryPolicy = retryPolicy
+        self.onFailure = onFailure
+        self.status = status
+    }
+}
+
+public struct ToolMetadata: Sendable, Codable, Equatable {
+    public var name: String
+    public var connector: String
+    public var description: String
+    public var inputSchema: [String: JSONValue]
+    public var outputSchema: [String: JSONValue]
+    public var riskLevel: RiskLevel
+    public var requiredPermissions: [String]
+    public var approvalPolicy: String
+    public var retryPolicy: RetryPolicy
+    public var timeout: Int
+    public var idempotencyBehavior: String
+    public var undoStrategy: String
+    public var rateLimit: [String: JSONValue]
+    public var authenticationRequirements: [String]
+    public var failureStates: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case connector
+        case description
+        case inputSchema = "input_schema"
+        case outputSchema = "output_schema"
+        case riskLevel = "risk_level"
+        case requiredPermissions = "required_permissions"
+        case approvalPolicy = "approval_policy"
+        case retryPolicy = "retry_policy"
+        case timeout
+        case idempotencyBehavior = "idempotency_behavior"
+        case undoStrategy = "undo_strategy"
+        case rateLimit = "rate_limit"
+        case authenticationRequirements = "authentication_requirements"
+        case failureStates = "failure_states"
+    }
+
+    public init(
+        name: String,
+        connector: String,
+        description: String,
+        inputSchema: [String: JSONValue],
+        outputSchema: [String: JSONValue],
+        riskLevel: RiskLevel,
+        requiredPermissions: [String],
+        approvalPolicy: String,
+        retryPolicy: RetryPolicy,
+        timeout: Int,
+        idempotencyBehavior: String,
+        undoStrategy: String,
+        rateLimit: [String: JSONValue],
+        authenticationRequirements: [String],
+        failureStates: [String]
+    ) {
+        self.name = name
+        self.connector = connector
+        self.description = description
+        self.inputSchema = inputSchema
+        self.outputSchema = outputSchema
+        self.riskLevel = riskLevel
+        self.requiredPermissions = requiredPermissions
+        self.approvalPolicy = approvalPolicy
+        self.retryPolicy = retryPolicy
+        self.timeout = timeout
+        self.idempotencyBehavior = idempotencyBehavior
+        self.undoStrategy = undoStrategy
+        self.rateLimit = rateLimit
+        self.authenticationRequirements = authenticationRequirements
+        self.failureStates = failureStates
+    }
+}
+
+public struct ToolCall: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { callID }
+    public var callID: String
+    public var runID: String
+    public var stepID: String
+    public var tool: String
+    public var connector: String
+    public var arguments: [String: JSONValue]
+    public var argumentValidation: ArgumentValidationStatus
+    public var riskLevel: RiskLevel
+    public var requiresApproval: Bool
+    public var approvalStatus: ApprovalStatus
+    public var idempotencyKey: String
+    public var rollbackSnapshot: [String: JSONValue]?
+    public var result: [String: JSONValue]?
+    public var error: [String: JSONValue]?
+    public var startedAt: String
+    public var completedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case callID = "call_id"
+        case runID = "run_id"
+        case stepID = "step_id"
+        case tool
+        case connector
+        case arguments
+        case argumentValidation = "argument_validation"
+        case riskLevel = "risk_level"
+        case requiresApproval = "requires_approval"
+        case approvalStatus = "approval_status"
+        case idempotencyKey = "idempotency_key"
+        case rollbackSnapshot = "rollback_snapshot"
+        case result
+        case error
+        case startedAt = "started_at"
+        case completedAt = "completed_at"
+    }
+
+    public init(
+        callID: String,
+        runID: String,
+        stepID: String,
+        tool: String,
+        connector: String,
+        arguments: [String: JSONValue],
+        argumentValidation: ArgumentValidationStatus,
+        riskLevel: RiskLevel,
+        requiresApproval: Bool,
+        approvalStatus: ApprovalStatus,
+        idempotencyKey: String,
+        rollbackSnapshot: [String: JSONValue]? = nil,
+        result: [String: JSONValue]? = nil,
+        error: [String: JSONValue]? = nil,
+        startedAt: String,
+        completedAt: String? = nil
+    ) {
+        self.callID = callID
+        self.runID = runID
+        self.stepID = stepID
+        self.tool = tool
+        self.connector = connector
+        self.arguments = arguments
+        self.argumentValidation = argumentValidation
+        self.riskLevel = riskLevel
+        self.requiresApproval = requiresApproval
+        self.approvalStatus = approvalStatus
+        self.idempotencyKey = idempotencyKey
+        self.rollbackSnapshot = rollbackSnapshot
+        self.result = result
+        self.error = error
+        self.startedAt = startedAt
+        self.completedAt = completedAt
+    }
+}
+
+public struct ApprovalRecord: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { approvalID }
+    public var approvalID: String
+    public var stepID: String
+    public var status: ApprovalStatus
+    public var decidedAt: String?
+    public var scopeNote: String?
+
+    enum CodingKeys: String, CodingKey {
+        case approvalID = "approval_id"
+        case stepID = "step_id"
+        case status
+        case decidedAt = "decided_at"
+        case scopeNote = "scope_note"
+    }
+
+    public init(approvalID: String, stepID: String, status: ApprovalStatus, decidedAt: String? = nil, scopeNote: String? = nil) {
+        self.approvalID = approvalID
+        self.stepID = stepID
+        self.status = status
+        self.decidedAt = decidedAt
+        self.scopeNote = scopeNote
+    }
+}
+
+public struct AuditEvent: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { eventID }
+    public var eventID: String
+    public var timestamp: String
+    public var eventType: String
+    public var actor: String
+    public var summary: String
+
+    enum CodingKeys: String, CodingKey {
+        case eventID = "event_id"
+        case timestamp
+        case eventType = "event_type"
+        case actor
+        case summary
+    }
+
+    public init(eventID: String, timestamp: String, eventType: String, actor: String = "system", summary: String) {
+        self.eventID = eventID
+        self.timestamp = timestamp
+        self.eventType = eventType
+        self.actor = actor
+        self.summary = summary
+    }
+}
+
+public struct TaskEnvelope: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { taskID }
+    public var taskID: String
+    public var schemaVersion: String
+    public var intent: String
+    public var origin: TaskOrigin
+    public var inputs: [TaskInput]
+    public var context: [String: JSONValue]
+    public var workflowID: String?
+    public var plan: [PlanStep]
+    public var status: TaskStatus
+    public var artifacts: [[String: JSONValue]]
+    public var toolCalls: [ToolCall]
+    public var approvals: [ApprovalRecord]
+    public var audit: [AuditEvent]
+
+    enum CodingKeys: String, CodingKey {
+        case taskID = "task_id"
+        case schemaVersion = "schema_version"
+        case intent
+        case origin
+        case inputs
+        case context
+        case workflowID = "workflow_id"
+        case plan
+        case status
+        case artifacts
+        case toolCalls = "tool_calls"
+        case approvals
+        case audit
+    }
+
+    public init(
+        taskID: String,
+        schemaVersion: String = "1.0",
+        intent: String,
+        origin: TaskOrigin,
+        inputs: [TaskInput],
+        context: [String: JSONValue] = [:],
+        workflowID: String? = nil,
+        plan: [PlanStep] = [],
+        status: TaskStatus = .draft,
+        artifacts: [[String: JSONValue]] = [],
+        toolCalls: [ToolCall] = [],
+        approvals: [ApprovalRecord] = [],
+        audit: [AuditEvent] = []
+    ) {
+        self.taskID = taskID
+        self.schemaVersion = schemaVersion
+        self.intent = intent
+        self.origin = origin
+        self.inputs = inputs
+        self.context = context
+        self.workflowID = workflowID
+        self.plan = plan
+        self.status = status
+        self.artifacts = artifacts
+        self.toolCalls = toolCalls
+        self.approvals = approvals
+        self.audit = audit
+    }
+}
+
+public struct Workflow: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { workflowID }
+    public var workflowID: String
+    public var name: String
+    public var trigger: String
+    public var steps: [PlanStep]
+    public var inputSchema: [String: JSONValue]
+    public var outputSchema: [String: JSONValue]
+    public var requiredPermissions: [String]
+    public var confidence: Double
+    public var usageCount: Int
+    public var createdFrom: WorkflowOriginSource
+    public var version: Int
+
+    enum CodingKeys: String, CodingKey {
+        case workflowID = "workflow_id"
+        case name
+        case trigger
+        case steps
+        case inputSchema = "input_schema"
+        case outputSchema = "output_schema"
+        case requiredPermissions = "required_permissions"
+        case confidence
+        case usageCount = "usage_count"
+        case createdFrom = "created_from"
+        case version
+    }
+
+    public init(
+        workflowID: String,
+        name: String,
+        trigger: String,
+        steps: [PlanStep],
+        inputSchema: [String: JSONValue] = [:],
+        outputSchema: [String: JSONValue] = [:],
+        requiredPermissions: [String] = [],
+        confidence: Double,
+        usageCount: Int = 0,
+        createdFrom: WorkflowOriginSource,
+        version: Int = 1
+    ) {
+        self.workflowID = workflowID
+        self.name = name
+        self.trigger = trigger
+        self.steps = steps
+        self.inputSchema = inputSchema
+        self.outputSchema = outputSchema
+        self.requiredPermissions = requiredPermissions
+        self.confidence = confidence
+        self.usageCount = usageCount
+        self.createdFrom = createdFrom
+        self.version = version
+    }
+}
+
+public struct LearningSignal: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { signalID }
+    public var signalID: String
+    public var runID: String
+    public var workflowID: String?
+    public var stepID: String
+    public var field: String
+    public var modelOutput: String
+    public var userCorrection: String
+    public var correctionType: CorrectionType
+    public var lesson: String
+    public var createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case signalID = "signal_id"
+        case runID = "run_id"
+        case workflowID = "workflow_id"
+        case stepID = "step_id"
+        case field
+        case modelOutput = "model_output"
+        case userCorrection = "user_correction"
+        case correctionType = "correction_type"
+        case lesson
+        case createdAt = "created_at"
+    }
+
+    public init(
+        signalID: String,
+        runID: String,
+        workflowID: String? = nil,
+        stepID: String,
+        field: String,
+        modelOutput: String,
+        userCorrection: String,
+        correctionType: CorrectionType,
+        lesson: String,
+        createdAt: String? = nil
+    ) {
+        self.signalID = signalID
+        self.runID = runID
+        self.workflowID = workflowID
+        self.stepID = stepID
+        self.field = field
+        self.modelOutput = modelOutput
+        self.userCorrection = userCorrection
+        self.correctionType = correctionType
+        self.lesson = lesson
+        self.createdAt = createdAt
+    }
+}
+
+public struct WorkflowRun: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { runID }
+    public var runID: String
+    public var taskID: String
+    public var workflowID: String?
+    public var startedAt: String
+    public var completedAt: String?
+    public var status: TaskStatus
+    public var plan: [PlanStep]
+    public var artifacts: [[String: JSONValue]]
+    public var toolCalls: [ToolCall]
+    public var userEdits: [LearningSignal]
+    public var outcome: [String: JSONValue]
+
+    enum CodingKeys: String, CodingKey {
+        case runID = "run_id"
+        case taskID = "task_id"
+        case workflowID = "workflow_id"
+        case startedAt = "started_at"
+        case completedAt = "completed_at"
+        case status
+        case plan
+        case artifacts
+        case toolCalls = "tool_calls"
+        case userEdits = "user_edits"
+        case outcome
+    }
+
+    public init(
+        runID: String,
+        taskID: String,
+        workflowID: String? = nil,
+        startedAt: String,
+        completedAt: String? = nil,
+        status: TaskStatus,
+        plan: [PlanStep],
+        artifacts: [[String: JSONValue]] = [],
+        toolCalls: [ToolCall] = [],
+        userEdits: [LearningSignal] = [],
+        outcome: [String: JSONValue] = [:]
+    ) {
+        self.runID = runID
+        self.taskID = taskID
+        self.workflowID = workflowID
+        self.startedAt = startedAt
+        self.completedAt = completedAt
+        self.status = status
+        self.plan = plan
+        self.artifacts = artifacts
+        self.toolCalls = toolCalls
+        self.userEdits = userEdits
+        self.outcome = outcome
+    }
+}
+
+// MARK: - Bridge & Cue Contracts
+
+public struct SourceSnapshot: Sendable, Codable, Equatable {
+    public var rootKey: String
+    public var contextKey: String
+    public var documentKey: String?
+    public var sourcePath: String?
+    public var origin: String?
+    public var normalizedPath: String?
+    public var tabId: Int?
+    public var windowId: Int?
+    public var domVersion: Int?
+    public var isFocused: Bool
+    public var version: Int
+    public var generation: Int
+    public var capturedAtMs: Int64
+
+    public init(
+        rootKey: String,
+        contextKey: String,
+        documentKey: String? = nil,
+        sourcePath: String? = nil,
+        origin: String? = nil,
+        normalizedPath: String? = nil,
+        tabId: Int? = nil,
+        windowId: Int? = nil,
+        domVersion: Int? = nil,
+        isFocused: Bool = true,
+        version: Int,
+        generation: Int,
+        capturedAtMs: Int64
+    ) {
+        self.rootKey = rootKey
+        self.contextKey = contextKey
+        self.documentKey = documentKey
+        self.sourcePath = sourcePath
+        self.origin = origin
+        self.normalizedPath = normalizedPath
+        self.tabId = tabId
+        self.windowId = windowId
+        self.domVersion = domVersion
+        self.isFocused = isFocused
+        self.version = version
+        self.generation = generation
+        self.capturedAtMs = capturedAtMs
+    }
+}
+
+public struct CandidateEvidence: Sendable, Codable, Equatable {
+    public var kind: String
+    public var reason: String
+    public var layout: String?
+    public var support: Int?
+    public var sampleSize: Int?
+
+    public init(kind: String, reason: String, layout: String? = nil, support: Int? = nil, sampleSize: Int? = nil) {
+        self.kind = kind
+        self.reason = reason
+        self.layout = layout
+        self.support = support
+        self.sampleSize = sampleSize
+    }
+}
+
+public struct Candidate: Sendable, Codable, Equatable, Identifiable {
+    public enum TargetKind: String, Sendable, Codable, Equatable {
+        case workflow
+        case existingFile = "existing_file"
+        case browserTab = "browser_tab"
+        case databaseRecord = "database_record"
+        case note
+    }
+
+    public enum AllowedAction: String, Sendable, Codable, Equatable {
+        case openExistingFile = "open-existing-file"
+        case openWorkflowConsole = "open-workflow-console"
+        case focusTab = "focus-tab"
+        case openAllowlistedURL = "open-allowlisted-url"
+        case stageDraft = "stage-draft"
+    }
+
+    public var id: String
+    public var source: SourceSnapshot
+    public var targetRef: String
+    public var targetSummary: String
+    public var targetKind: TargetKind
+    public var evidence: CandidateEvidence
+    public var expiresAtMs: Int64
+    public var action: AllowedAction
+
+    public init(
+        id: String,
+        source: SourceSnapshot,
+        targetRef: String,
+        targetSummary: String,
+        targetKind: TargetKind,
+        evidence: CandidateEvidence,
+        expiresAtMs: Int64,
+        action: AllowedAction
+    ) {
+        self.id = id
+        self.source = source
+        self.targetRef = targetRef
+        self.targetSummary = targetSummary
+        self.targetKind = targetKind
+        self.evidence = evidence
+        self.expiresAtMs = expiresAtMs
+        self.action = action
+    }
+}
+
+public enum PreviewChoice: String, Sendable, Codable, Equatable {
+    case open
+    case dismiss
+    case cancel
+}
+
+public struct OpenResult: Sendable, Codable, Equatable {
+    public enum Status: String, Sendable, Codable, Equatable {
+        case opened
+        case staleContext = "stale-context"
+        case missingTarget = "missing-target"
+        case rejectedTarget = "rejected-target"
+        case openFailed = "open-failed"
+    }
+
+    public var candidateId: String
+    public var generation: Int
+    public var status: Status
+    public var butlerInitiated: Bool?
+    public var reason: String?
+
+    public init(candidateId: String, generation: Int, status: Status, butlerInitiated: Bool? = nil, reason: String? = nil) {
+        self.candidateId = candidateId
+        self.generation = generation
+        self.status = status
+        self.butlerInitiated = butlerInitiated
+        self.reason = reason
+    }
+}
+
+public struct BridgeEnvelope: Sendable, Codable, Equatable {
+    public enum SourceClient: String, Sendable, Codable, Equatable {
+        case chrome
+        case vscode
+        case macos
+    }
+
+    public enum MessageType: String, Sendable, Codable, Equatable {
+        case hello
+        case helloAck = "hello_ack"
+        case contextEvent = "context_event"
+        case candidateOffer = "candidate_offer"
+        case candidateClear = "candidate_clear"
+        case previewDecision = "preview_decision"
+        case executeAction = "execute_action"
+        case actionResult = "action_result"
+        case consentUpdate = "consent_update"
+    }
+
+    public var protocolVersion: Int
+    public var msgId: String
+    public var sourceClient: SourceClient
+    public var generation: Int
+    public var sentAtMs: Int64
+    public var type: MessageType
+    public var butlerInitiated: Bool?
+    public var payload: [String: JSONValue]
+
+    public init(
+        protocolVersion: Int = 1,
+        msgId: String,
+        sourceClient: SourceClient,
+        generation: Int,
+        sentAtMs: Int64,
+        type: MessageType,
+        butlerInitiated: Bool? = nil,
+        payload: [String: JSONValue] = [:]
+    ) {
+        self.protocolVersion = protocolVersion
+        self.msgId = msgId
+        self.sourceClient = sourceClient
+        self.generation = generation
+        self.sentAtMs = sentAtMs
+        self.type = type
+        self.butlerInitiated = butlerInitiated
+        self.payload = payload
+    }
+}
+
+// MARK: - Grounded Extraction & Projects Database Contracts
+
+public struct SourceSpan: Sendable, Codable, Equatable {
+    public var sourceID: String
+    public var lineNumber: Int
+    public var quotedText: String
+
+    enum CodingKeys: String, CodingKey {
+        case sourceID = "source_id"
+        case lineNumber = "line_number"
+        case quotedText = "quoted_text"
+    }
+
+    public init(sourceID: String, lineNumber: Int, quotedText: String) {
+        self.sourceID = sourceID
+        self.lineNumber = lineNumber
+        self.quotedText = quotedText
+    }
+}
+
+public struct ExtractedFact: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { "\(category):\(value)" }
+    public var category: String
+    public var value: String
+    public var sourceSpan: SourceSpan
+
+    enum CodingKeys: String, CodingKey {
+        case category
+        case value
+        case sourceSpan = "source_span"
+    }
+
+    public init(category: String, value: String, sourceSpan: SourceSpan) {
+        self.category = category
+        self.value = value
+        self.sourceSpan = sourceSpan
+    }
+}
+
+public struct StructuredMeetingExtraction: Sendable, Codable, Equatable {
+    public var projectName: String
+    public var status: String
+    public var owner: String?
+    public var dueDate: String?
+    public var decisions: [ExtractedFact]
+    public var risks: [ExtractedFact]
+    public var actionItems: [ExtractedFact]
+
+    enum CodingKeys: String, CodingKey {
+        case projectName = "project_name"
+        case status
+        case owner
+        case dueDate = "due_date"
+        case decisions
+        case risks
+        case actionItems = "action_items"
+    }
+
+    public init(
+        projectName: String,
+        status: String,
+        owner: String?,
+        dueDate: String?,
+        decisions: [ExtractedFact],
+        risks: [ExtractedFact],
+        actionItems: [ExtractedFact]
+    ) {
+        self.projectName = projectName
+        self.status = status
+        self.owner = owner
+        self.dueDate = dueDate
+        self.decisions = decisions
+        self.risks = risks
+        self.actionItems = actionItems
+    }
+
+    /// Enforces 100% source traceability across every extracted fact.
+    public var hasCompleteSourceTraceability: Bool {
+        let allFacts = decisions + risks + actionItems
+        return !allFacts.isEmpty && allFacts.allSatisfy { !$0.sourceSpan.quotedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+
+public struct ProjectsDatabaseSchema: Sendable, Codable, Equatable {
+    public struct PropertySpec: Sendable, Codable, Equatable {
+        public var name: String
+        public var type: String
+        public var required: Bool
+        public var allowedOptions: [String]?
+
+        public init(name: String, type: String, required: Bool, allowedOptions: [String]? = nil) {
+            self.name = name
+            self.type = type
+            self.required = required
+            self.allowedOptions = allowedOptions
+        }
+    }
+
+    public var databaseName: String
+    public var properties: [PropertySpec]
+
+    public init(databaseName: String = "Projects", properties: [PropertySpec]) {
+        self.databaseName = databaseName
+        self.properties = properties
+    }
+
+    public static let canonical = ProjectsDatabaseSchema(
+        databaseName: "Projects",
+        properties: [
+            PropertySpec(name: "Project", type: "title", required: true),
+            PropertySpec(name: "Status", type: "select", required: true, allowedOptions: ["Not started", "In progress", "Blocked", "Completed"]),
+            PropertySpec(name: "Owner", type: "text", required: false),
+            PropertySpec(name: "Due date", type: "date", required: false),
+            PropertySpec(name: "Decisions", type: "rich_text", required: false),
+            PropertySpec(name: "Risks", type: "rich_text", required: false),
+            PropertySpec(name: "Action items", type: "rich_text", required: false),
+            PropertySpec(name: "Source note", type: "url", required: true),
+            PropertySpec(name: "Last updated", type: "date", required: true)
+        ]
+    )
+}
+
+public struct ProjectsRecord: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { recordID ?? project }
+    public var recordID: String?
+    public var project: String
+    public var status: String
+    public var owner: String?
+    public var dueDate: String?
+    public var decisions: String?
+    public var risks: String?
+    public var actionItems: [String]?
+    public var sourceNote: String
+    public var lastUpdated: String
+
+    enum CodingKeys: String, CodingKey {
+        case recordID = "record_id"
+        case project = "Project"
+        case status = "Status"
+        case owner = "Owner"
+        case dueDate = "Due date"
+        case decisions = "Decisions"
+        case risks = "Risks"
+        case actionItems = "Action items"
+        case sourceNote = "Source note"
+        case lastUpdated = "Last updated"
+    }
+
+    public init(
+        recordID: String? = nil,
+        project: String,
+        status: String,
+        owner: String? = nil,
+        dueDate: String? = nil,
+        decisions: String? = nil,
+        risks: String? = nil,
+        actionItems: [String]? = nil,
+        sourceNote: String,
+        lastUpdated: String
+    ) {
+        self.recordID = recordID
+        self.project = project
+        self.status = status
+        self.owner = owner
+        self.dueDate = dueDate
+        self.decisions = decisions
+        self.risks = risks
+        self.actionItems = actionItems
+        self.sourceNote = sourceNote
+        self.lastUpdated = lastUpdated
+    }
+}
+
+public struct FieldDiff: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { field }
+    public var field: String
+    public var fieldType: String
+    public var currentValue: String?
+    public var proposedValue: String
+
+    public init(field: String, fieldType: String, currentValue: String?, proposedValue: String) {
+        self.field = field
+        self.fieldType = fieldType
+        self.currentValue = currentValue
+        self.proposedValue = proposedValue
+    }
+}
