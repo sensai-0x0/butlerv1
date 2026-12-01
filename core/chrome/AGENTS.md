@@ -5,7 +5,8 @@ Concise operating instructions and best practices for agents working on the Butl
 Inherits root [AGENTS.md](../../AGENTS.md) and [.agents/rules/chrome.md](../../.agents/rules/chrome.md).
 
 ## 1. Architecture, Stack & MV3 Permissions
-- **Stack:** TypeScript (`strict: true`), Vite (zero-`eval` MV3 bundles), Preact UI, and Zod runtime validation across `background/`, `content/`, `connectors/`, and `ui/`.
+- **Application & Stack:** `core/chrome/workflow-mirror/` is a **React + Vite application with TypeScript** (`strict: true`, React 19, Vite 6, Tailwind CSS v4, Zod runtime validation, Zustand, `@types/chrome`), configured via project-referenced `tsconfig.json` (`tsconfig.app.json` + `tsconfig.node.json`) and built into zero-`eval` MV3 bundles across `background/`, `content/`, `connectors/`, and `ui/`.
+- **Package Manager (`bun` only):** Exclusively use **`bun`** (`bun install`, `bun add`, `bun remove`, `bun run build`, `bun run lint`, `bun test`, `bunx`) and `bun.lock` inside `core/chrome/workflow-mirror/`. **Never** use `npm`, `npx`, `yarn`, or `pnpm`, and never commit `package-lock.json`, `yarn.lock`, or `pnpm-lock.yaml`.
 - **Minimal permissions only:** Request only `activeTab`, `scripting`, `sidePanel`, `contextMenus`, `storage`, and `nativeMessaging` in `manifest.json`, with narrow `optional_host_permissions` only for user-enabled connectors.
 - **Strictly forbidden in v1:** `tabs`, `cookies`, `webRequest`, `webRequestBlocking`, `clipboardRead`, `<all_urls>`, broad `host_permissions`, MV2 APIs (`chrome.tabs.executeScript`, persistent background pages), `eval`, `new Function`, or remote code.
 
@@ -23,7 +24,8 @@ Inherits root [AGENTS.md](../../AGENTS.md) and [.agents/rules/chrome.md](../../.
 - **WCAG 2.2 & consent propagation:** Ensure controls meet WCAG 2.5.8 (`>= 24 x 24` CSS px) and WCAG 1.4.13 (dismissible, hoverable, persistent cards). Propagate `butlerInitiated: true` on Butler tab opens/focuses and obey macOS `consent_update` / kill-switch broadcasts immediately.
 
 ## 4. Verification & Logging
-- Before finishing changes, run from repo root:
+- Before finishing changes, run from repo root (and `core/chrome/workflow-mirror/`):
+  - `bun install --frozen-lockfile` (update `bun.lock` via `bun install` when dependencies change), `bun run build` (`tsc -b && vite build`), and `bun run lint` in `core/chrome/workflow-mirror/`
   - `python3 .agents/hooks/chrome-guard.py --scan`
-  - `python3 .agents/skills/butler-chrome-dev/scripts/verify_chrome.py` (add `--run-tests` when `package.json` is present)
+  - `python3 .agents/skills/butler-chrome-dev/scripts/verify_chrome.py` (add `--run-tests` when running `bun` build/lint/test checks)
 - Record completed work in [plans/PROGRESS.md](../../plans/PROGRESS.md) and update [plans/STATE.md](../../plans/STATE.md).

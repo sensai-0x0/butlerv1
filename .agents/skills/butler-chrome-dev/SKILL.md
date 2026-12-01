@@ -24,7 +24,7 @@ Guides and verifies Chrome MV3 extension changes against `.agents/rules/chrome.m
    ```bash
    python3 .agents/skills/butler-chrome-dev/scripts/verify_chrome.py
    ```
-2. Include `npm test` / `npm run build` when `chrome/package.json` is present (`--run-tests`):
+2. Include `bun run build` / `bun run lint` / `bun test` when `workflow-mirror/package.json` or `package.json` is present (`--run-tests`, using `bun` exclusively):
    ```bash
    python3 .agents/skills/butler-chrome-dev/scripts/verify_chrome.py --run-tests
    ```

@@ -1,0 +1,158 @@
+name: CI (Basic - develop)
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-develop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  basic-checks:
+    name: Contracts, Guardrails & Governance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Python guardrail & verification scripts syntax
+        run: |
+          python3 -m py_compile $(find .agents -name '*.py' | sort)
+
+      - name: Validate shared JSON Schemas & contract alignment
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          roots = [pathlib.Path("shared/schemas"), pathlib.Path(".agents")]
+          files = []
+          for r in roots:
+              if r.exists():
+                  files.extend(sorted(r.rglob("*.json")))
+          for f in files:
+              json.loads(f.read_text(encoding="utf-8"))
+          print(f"Validated JSON syntax for {len(files)} schema/config files.")
+          PY
+          python3 .agents/skills/butler-contracts/scripts/check_contracts.py
+
+      - name: Validate ToolRegistry policy & bridge framing selftest
+        run: |
+          python3 .agents/skills/butler-tool-registry/scripts/validate_registry.py
+          python3 .agents/skills/butler-bridge-dev/scripts/bridge_doctor.py --frame-selftest
+
+      - name: Run static macOS & Chrome guardrails
+        run: |
+          python3 .agents/hooks/macos-guard.py --scan core/macos
+          python3 .agents/hooks/chrome-guard.py --scan core/chrome
+
+      - name: Run Butler verification gate (static)
+        run: |
+          python3 .agents/skills/butler-verify-gate/scripts/run_gate.py
+
+      - name: Check basic repository hygiene
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env must never be committed to git."
+            exit 1
+          fi
+          if git ls-files | grep -Eq '(^|/)\.build/|(^|/)node_modules/'; then
+            echo "::error::Build outputs (.build/ or node_modules/) must not be committed to git."
+            exit 1
+          fi
+
+  chrome-basic:
+    name: Chrome Static Lint & Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect Chrome extension workspace
+        id: detect
+        run: |
+          PKG_JSON=""
+          if [ -d core/chrome ]; then
+            PKG_JSON=$(find core/chrome -maxdepth 2 -name package.json -not -path '*/node_modules/*' | sort | head -n 1)
+          fi
+          DIR=""
+          if [ -n "$PKG_JSON" ]; then
+            DIR=$(dirname "$PKG_JSON")
+          fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          if [ -n "$DIR" ]; then
+            if [ -f "$DIR/bun.lock" ] || [ -f "$DIR/bun.lockb" ]; then
+              echo "pm=bun" >> "$GITHUB_OUTPUT"
+            else
+              echo "pm=npm" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Skip notice when Chrome package is not yet initialized
+        if: steps.detect.outputs.dir == ''
+        run: echo "No Chrome package.json found under core/chrome; skipping Chrome lint/typecheck."
+
+      - name: Set up Bun
+        if: steps.detect.outputs.dir != '' && steps.detect.outputs.pm == 'bun'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set up Node.js
+        if: steps.detect.outputs.dir != '' && steps.detect.outputs.pm == 'npm'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Chrome dependencies
+        if: steps.detect.outputs.dir != ''
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          if [ "${{ steps.detect.outputs.pm }}" = "bun" ]; then
+            bun install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run Chrome lint & TypeScript check
+        if: steps.detect.outputs.dir != ''
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          PM="${{ steps.detect.outputs.pm }}"
+          has_script() {
+            python3 - "$1" <<'PY'
+          import json, sys
+          pkg = json.load(open("package.json", encoding="utf-8"))
+          sys.exit(0 if sys.argv[1] in (pkg.get("scripts") or {}) else 1)
+          PY
+          }
+          if has_script lint; then
+            "$PM" run lint
+          fi
+          if has_script typecheck; then
+            "$PM" run typecheck
+          elif [ -f tsconfig.json ]; then
+            TSC_ARGS="--noEmit"
+            if python3 -c 'import json; d=json.load(open("tsconfig.json")); exit(0 if d.get("references") else 1)' 2>/dev/null; then
+              TSC_ARGS="-b --noEmit"
+            fi
+            if [ "$PM" = "bun" ]; then
+              bunx tsc $TSC_ARGS
+            else
+              npx --no-install tsc $TSC_ARGS
+            fi
+          fi

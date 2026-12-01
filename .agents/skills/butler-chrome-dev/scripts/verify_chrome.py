@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
 Verify Butler Chrome MV3 extension against manifest bounds, DOM/keystroke
-guardrails, shared contracts, bridge readiness, and optional npm build/tests.
+guardrails, shared contracts, bridge readiness, and optional bun build/tests.
 Composes: chrome-guard.py, butler-contracts, butler-bridge-dev.
 """
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -48,11 +49,15 @@ def check_manifest_strict(chrome_dir: Path) -> tuple[list[str], list[str]]:
 
     manifest_path = chrome_dir / "manifest.json"
     if not manifest_path.exists():
-        if (chrome_dir / "PRD.md").exists() and not (chrome_dir / "package.json").exists():
-            warnings.append(f"{chrome_dir} contains PRD only; manifest.json not created yet (expected before Phase 1)")
+        wm_manifest = chrome_dir / "workflow-mirror" / "manifest.json"
+        if wm_manifest.exists():
+            manifest_path = wm_manifest
+        elif (chrome_dir / "PRD.md").exists() and not (chrome_dir / "package.json").exists():
+            warnings.append(f"{chrome_dir} contains PRD/scaffold; manifest.json not created yet (expected before Phase 1)")
             return errors, warnings
-        errors.append(f"Missing {manifest_path}")
-        return errors, warnings
+        else:
+            errors.append(f"Missing {manifest_path}")
+            return errors, warnings
 
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -71,7 +76,7 @@ def check_manifest_strict(chrome_dir: Path) -> tuple[list[str], list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify Butler Chrome MV3 extension")
     parser.add_argument("--repo-root", default=".", help="Repository root")
-    parser.add_argument("--run-tests", action="store_true", help="Run npm test/build if chrome/package.json exists")
+    parser.add_argument("--run-tests", action="store_true", help="Run bun build/lint/test if package.json exists")
     parser.add_argument("--json", action="store_true", help="Emit JSON result")
     args = parser.parse_args()
 
@@ -103,12 +108,21 @@ def main() -> int:
     if not ok_bridge:
         errors.extend(bridge_data.get("errors", ["butler-bridge-dev failed"]))
 
-    # 4. Optional npm test & build
-    pkg_json = chrome_dir / "package.json"
+    # 4. Optional bun build, lint & test
+    app_dir = chrome_dir / "workflow-mirror" if (chrome_dir / "workflow-mirror" / "package.json").exists() else chrome_dir
+    pkg_json = app_dir / "package.json"
     if args.run_tests and pkg_json.exists():
-        test_proc = subprocess.run(["npm", "--prefix", str(chrome_dir), "test"], text=True, capture_output=True, check=False)
-        if test_proc.returncode != 0:
-            errors.append(f"chrome npm test failed:\n{test_proc.stdout}\n{test_proc.stderr}".strip())
+        bun_bin = shutil.which("bun") or str(Path.home() / "Library/Application Support/reflex/bun/bin/bun")
+        if not Path(bun_bin).exists() and not shutil.which("bun"):
+            errors.append("bun binary not found (only bun is supported as package manager)")
+        else:
+            for script_name in ("build", "lint", "test"):
+                pkg_data = json.loads(pkg_json.read_text(encoding="utf-8"))
+                if script_name not in (pkg_data.get("scripts") or {}):
+                    continue
+                proc = subprocess.run([bun_bin, "run", "--cwd", str(app_dir), script_name], text=True, capture_output=True, check=False)
+                if proc.returncode != 0:
+                    errors.append(f"chrome bun run {script_name} failed:\n{proc.stdout}\n{proc.stderr}".strip())
 
     result = {
         "skill": "butler-chrome-dev",
