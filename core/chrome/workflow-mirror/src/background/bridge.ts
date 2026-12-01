@@ -7,14 +7,23 @@ import {
   type BridgeEnvelope,
   type BridgeMessageType,
 } from '@/contracts/bridge';
-import type { BridgeStatus } from '@/contracts/messages';
+import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
 
 const BACKOFF_MS = [1_000, 5_000, 15_000, 60_000] as const;
 const MAX_BACKOFF_MS = 300_000;
+const MAC_NOT_RUNNING = 'mac_not_running';
+
+/** Chrome's lastError text for the two setup problems the popup can explain. */
+function reasonFromError(message: string | undefined): BridgeOfflineReason | null {
+  if (!message) return null;
+  if (/native messaging host not found/i.test(message)) return 'not_installed';
+  if (/forbidden/i.test(message)) return 'not_allowed';
+  return null;
+}
 
 type Handlers = Readonly<{
   onEnvelope: (envelope: BridgeEnvelope) => void;
-  onStatus: (status: BridgeStatus) => void;
+  onStatus: (status: BridgeStatus, offlineReason: BridgeOfflineReason | null) => void;
 }>;
 
 /**
@@ -27,6 +36,9 @@ export class BridgeClient {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
   private statusValue: BridgeStatus = 'offline';
+  private reasonValue: BridgeOfflineReason | null = null;
+  /** Set when the helper reports the Mac app isn't running, just before it exits. */
+  private hostReportedMacDown = false;
 
   constructor(private readonly handlers: Handlers) {}
 
@@ -34,9 +46,14 @@ export class BridgeClient {
     return this.statusValue;
   }
 
+  get offlineReason(): BridgeOfflineReason | null {
+    return this.reasonValue;
+  }
+
   connect(): void {
     if (this.port) return;
-    this.setStatus('connecting');
+    this.hostReportedMacDown = false;
+    this.setStatus('connecting', null);
     try {
       const port = browser.runtime.connectNative(NATIVE_HOST_NAME);
       port.onMessage.addListener((raw: unknown) => this.receive(raw));
@@ -45,7 +62,7 @@ export class BridgeClient {
       this.send('hello', { client: 'chrome-extension' });
     } catch (error) {
       log.warn('bridge connect failed', error);
-      this.handleDisconnect();
+      this.goOffline(reasonFromError(error instanceof Error ? error.message : String(error)));
     }
   }
 
@@ -66,20 +83,29 @@ export class BridgeClient {
       log.warn('bridge dropped malformed envelope');
       return;
     }
+    if (parsed.data.type === 'host_status') {
+      this.hostReportedMacDown = parsed.data.payload.status === MAC_NOT_RUNNING;
+      return;
+    }
     if (parsed.data.type === 'hello_ack') {
       this.attempt = 0;
       this.generation = parsed.data.generation;
-      this.setStatus('connected');
+      this.setStatus('connected', null);
     }
     this.handlers.onEnvelope(parsed.data);
   }
 
   private handleDisconnect(): void {
     // Reading lastError marks it handled; the Mac app simply not running is expected.
-    const reason = browser.runtime.lastError?.message;
-    if (reason) log.warn('bridge disconnected', reason);
+    const message = browser.runtime.lastError?.message;
+    if (message) log.warn('bridge disconnected', message);
+    this.goOffline(reasonFromError(message));
+  }
+
+  private goOffline(fromError: BridgeOfflineReason | null): void {
+    const reason = fromError ?? (this.hostReportedMacDown ? MAC_NOT_RUNNING : 'unknown');
     this.port = null;
-    this.setStatus('offline');
+    this.setStatus('offline', reason);
     this.scheduleRetry();
   }
 
@@ -93,9 +119,10 @@ export class BridgeClient {
     }, delay);
   }
 
-  private setStatus(status: BridgeStatus): void {
-    if (status === this.statusValue) return;
+  private setStatus(status: BridgeStatus, reason: BridgeOfflineReason | null): void {
+    if (status === this.statusValue && reason === this.reasonValue) return;
     this.statusValue = status;
-    this.handlers.onStatus(status);
+    this.reasonValue = reason;
+    this.handlers.onStatus(status, reason);
   }
 }

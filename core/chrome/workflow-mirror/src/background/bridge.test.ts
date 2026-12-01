@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BridgeEnvelope } from '@/contracts/bridge';
-import type { BridgeStatus } from '@/contracts/messages';
+import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
 
 type Listener<T extends unknown[]> = (...args: T) => void;
 
@@ -63,11 +63,15 @@ function setup() {
   });
   const envelopes: BridgeEnvelope[] = [];
   const statuses: BridgeStatus[] = [];
+  const reasons: Array<BridgeOfflineReason | null> = [];
   const client = new BridgeClient({
     onEnvelope: (e) => envelopes.push(e),
-    onStatus: (s) => statuses.push(s),
+    onStatus: (s, reason) => {
+      statuses.push(s);
+      reasons.push(reason);
+    },
   });
-  return { client, ports, envelopes, statuses, latest: () => ports.at(-1)! };
+  return { client, ports, envelopes, statuses, reasons, latest: () => ports.at(-1)! };
 }
 
 beforeEach(() => {
@@ -129,7 +133,7 @@ describe('BridgeClient: connect and handshake', () => {
 
 describe('BridgeClient: inbound validation', () => {
   it.each([
-    ['a non-envelope status frame from the shim', { protocolVersion: 1, status: 'mac_host_unavailable' }],
+    ['a legacy non-envelope status frame', { protocolVersion: 1, status: 'mac_host_unavailable' }],
     ['an envelope from a non-Mac source', { ...macEnvelope('hello_ack'), sourceClient: 'chrome' }],
     ['an unknown message type', { ...macEnvelope('hello_ack'), type: 'post_comment' }],
     ['an extra top-level field', { ...macEnvelope('hello_ack'), inReplyTo: 'x' }],
@@ -235,5 +239,69 @@ describe('BridgeClient: disconnect and backoff', () => {
     latest().disconnect();
     expect(log.warn).not.toHaveBeenCalled();
     expect(client.status).toBe('offline');
+  });
+});
+
+describe('BridgeClient: offline reasons', () => {
+  it('reports mac_not_running when the helper says so before exiting', () => {
+    const { client, latest, envelopes, reasons } = setup();
+    client.connect();
+    latest().deliver(macEnvelope('host_status', { status: 'mac_not_running' }, 0));
+    runtime.lastError = { message: 'Native host has exited.' };
+    latest().disconnect();
+
+    expect(client.status).toBe('offline');
+    expect(client.offlineReason).toBe('mac_not_running');
+    expect(reasons.at(-1)).toBe('mac_not_running');
+    expect(envelopes).toEqual([]);
+  });
+
+  it.each([
+    ['Specified native messaging host not found.', 'not_installed'],
+    ['Access to the specified native messaging host is forbidden.', 'not_allowed'],
+    ['Native host has exited.', 'unknown'],
+    [undefined, 'unknown'],
+  ] as const)('maps lastError %j to %s', (message, reason) => {
+    const { client, latest } = setup();
+    runtime.lastError = message ? { message } : undefined;
+    client.connect();
+    latest().disconnect();
+    expect(client.offlineReason).toBe(reason);
+  });
+
+  it('maps a throwing connectNative the same way', () => {
+    const { client } = setup();
+    runtime.connectNative.mockImplementationOnce(() => {
+      throw new Error('Access to the specified native messaging host is forbidden.');
+    });
+    client.connect();
+    expect(client.offlineReason).toBe('not_allowed');
+  });
+
+  it('has no reason while connecting or connected, and a stale host_status does not leak into the next attempt', () => {
+    const { client, latest, reasons } = setup();
+    client.connect();
+    expect(client.offlineReason).toBeNull();
+    latest().deliver(macEnvelope('host_status', { status: 'mac_not_running' }, 0));
+    latest().disconnect();
+    expect(client.offlineReason).toBe('mac_not_running');
+
+    vi.advanceTimersByTime(1_000);
+    expect(client.offlineReason).toBeNull();
+    latest().deliver(macEnvelope('hello_ack'));
+    expect(client.status).toBe('connected');
+    expect(reasons.at(-1)).toBeNull();
+
+    runtime.lastError = { message: 'Native host has exited.' };
+    latest().disconnect();
+    expect(client.offlineReason).toBe('unknown');
+  });
+
+  it('ignores a host_status with an unknown status value', () => {
+    const { client, latest } = setup();
+    client.connect();
+    latest().deliver(macEnvelope('host_status', { status: 'something_else' }, 0));
+    latest().disconnect();
+    expect(client.offlineReason).toBe('unknown');
   });
 });

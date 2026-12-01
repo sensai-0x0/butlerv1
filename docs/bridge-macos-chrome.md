@@ -39,15 +39,15 @@ What actually works end to end today: Chrome connects, receives `hello_ack` carr
 
 Ordered by what blocks a usable pilot first.
 
-### 1. Setup and identity (blocks every user)
+### 1. Setup and identity: ✅ fixed in `feat/sun-14-bridge-setup` (SUN-14)
 
-| Gap | Detail | Fix |
-|---|---|---|
-| **No stable extension ID** | `wxt.config.ts` has no manifest `key`, so the unpacked ID comes from the folder path. Dev (`chrome-mv3-dev`) and prod (`chrome-mv3`) builds get different IDs. The PRD and task list 1.1 both call for a pinned dev `key`. | Generate a dev keypair. Put the public key in `manifest.key` and keep the private key out of git. Hard-code the resulting ID as the default `allowed_origins`. |
-| **Manual manifest install** | The user copies the ID from `chrome://extensions` and pastes it into the Mac console. Task list 2.6 calls for an install on first run. | Write the manifest automatically when the app first runs (and on every launch, in case the app has moved). Use the pinned ID and keep the paste field only as an advanced override. |
-| **Google Chrome only** | `installNativeMessagingManifest` writes only to `Google/Chrome/NativeMessagingHosts`. Chromium (used by Playwright), Canary, Edge, Brave, and Arc look in their own folders. | Write to every installed Chromium-family browser's folder, at minimum `Chromium/` so e2e can exercise the bridge. |
-| **Manifest goes stale** | The manifest stores the absolute path of the helper inside whichever `Butler.app` installed it. Moving or rebuilding the app breaks the link silently. | Check and rewrite the manifest at launch if the path differs. |
-| **Errors all look like "offline"** | Chrome can't tell "host not found" from "origin not allowed" from "Mac app not running". The popup shows the same offline copy for all three. When the Mac app isn't running, the shim also sends `{"protocolVersion":1,"status":"mac_host_unavailable"}`, which isn't a valid envelope, so the client drops it as malformed. | Give the client a `BridgeStatus` reason (`not_installed`, `not_allowed`, `mac_not_running`) taken from `lastError` and from a proper status frame, and show setup guidance in the popup. Make the shim's status frame a valid envelope (or a separate typed frame the schema allows). |
+| Was | Now |
+|---|---|
+| No stable extension ID; dev and prod builds differed. | Manifest `key` pins `copcmgjiilhjekhdfafomgmflmjddaoj`. The public key and ID live in `shared/bridge/identity.json`; Swift (`BridgeIdentity`) and TypeScript (`src/contracts/identity.ts`) are tested against it. |
+| Manual paste of the ID into the Mac console. | `NativeMessagingInstaller` writes or repairs the manifest on every launch. The paste field is now an advanced "extra ID" override. |
+| Google Chrome only. | Every installed Chromium-family browser: Chrome (Beta, Canary), Chromium, Edge, Brave, Vivaldi. Chrome for Testing is skipped on purpose (Playwright owns it). Arc is not covered yet. |
+| Manifest went stale when the app moved. | Each launch compares and rewrites; an already-correct file is left untouched. |
+| Every failure looked like "offline"; the shim's status frame was rejected as malformed. | The shim sends a schema-valid `host_status` envelope. The client reports `not_installed`, `not_allowed`, `mac_not_running`, or `unknown`, and the popup shows a next step for each. |
 
 ### 2. The Mac can't push (blocks the two-way contract)
 
@@ -108,7 +108,7 @@ The envelope is checked against the schema, but `payload` is just `{ "type": "ob
 
 ## Suggested order
 
-1. Pinned extension `key`, plus manifest install on first run for Chrome and Chromium (unblocks setup and e2e, and gives dev and prod one ID).
+1. ~~Pinned extension `key`, plus manifest install on first run for Chrome and Chromium.~~ Done (SUN-14).
 2. Typed payload schemas, plus clear offline reasons in the popup.
 3. Mac push channel with consent broadcast (closes the privacy gap).
 4. Move the candidate rule into ButlerCore and settle the Chrome signal.

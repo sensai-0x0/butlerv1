@@ -1,5 +1,5 @@
 import type { Step } from '@/core/presence';
-import type { WindowContext } from '@/contracts/messages';
+import type { BridgeOfflineReason, BridgeStatus, WindowContext } from '@/contracts/messages';
 
 const AREA_NAMES: Readonly<Record<string, string>> = {
   pull: 'pull request',
@@ -60,4 +60,18 @@ export function contextSummary(context: WindowContext): string {
   const parts = [plural(context.windows, 'window'), plural(context.tabs, 'tab')];
   if (context.watchedTabs > 0) parts.push(`${context.watchedTabs} watched`);
   return parts.join(', ');
+}
+
+const OFFLINE_COPY: Readonly<Record<BridgeOfflineReason, string>> = {
+  mac_not_running: 'Butler for Mac isn’t running. Showing your last synced settings.',
+  not_installed: 'Open Butler for Mac once to connect it to this browser.',
+  not_allowed: 'Butler for Mac doesn’t recognise this copy of the extension. In Butler for Mac, choose Repair Chrome Connection.',
+  unknown: 'Can’t reach Butler for Mac. Showing your last synced settings.',
+};
+
+/** The sync line under the popup: what state the link to Butler for Mac is in, and what to do. */
+export function syncNoteText(bridge: BridgeStatus, offline: BridgeOfflineReason | null): string {
+  if (bridge === 'connected') return 'Settings synced with Butler for Mac';
+  if (bridge === 'connecting') return 'Connecting to Butler for Mac';
+  return OFFLINE_COPY[offline ?? 'unknown'];
 }

@@ -39,6 +39,7 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
           key="settings"
           settings={settings}
           bridge={view.bridge}
+          bridgeOffline={view.bridgeOffline}
           onPatch={patch}
           onSitesChanged={() => send({ type: 'sites-changed' })}
           onClose={() => setSettingsOpen(false)}
@@ -104,7 +105,7 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
         </AnimatePresence>
       </div>
 
-      <SyncNote bridge={view.bridge} />
+      <SyncNote bridge={view.bridge} offline={view.bridgeOffline} />
     </div>
   );
 }

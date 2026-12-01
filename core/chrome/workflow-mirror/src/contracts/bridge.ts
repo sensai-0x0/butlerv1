@@ -11,6 +11,8 @@ export const BRIDGE_MESSAGE_TYPES = [
   'execute_action',
   'action_result',
   'consent_update',
+  /** Sent by butler-bridge-host itself when it can't reach Butler for Mac. */
+  'host_status',
 ] as const;
 
 export const BridgeEnvelopeSchema = z
