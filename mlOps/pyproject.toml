@@ -1,0 +1,22 @@
+[project]
+name = "mlops"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "duckdb>=2.0.1",
+    "hypothesis>=6.170.27",
+    "joblib>=1.6.0",
+    "jsonschema>=4.26.0",
+    "mlflow>=3.18.0",
+    "networkx>=3.7",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.12.5",
+    "pytest>=9.2.0",
+    "rapidfuzz>=3.14.6",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+]

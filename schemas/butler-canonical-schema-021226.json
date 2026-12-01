@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "evt_000001",
+  "event_type": "artifact.updated",
+  "event_category": "content_change",
+
+  "timestamp": {
+    "occurred_at": "2026-12-02T10:30:00Z",
+    "received_at": "2026-12-02T10:30:02Z"
+  },
+
+  "actor": {
+    "user_id": "usr_001",
+    "identity_id": "ident_003"
+  },
+
+  "tenant": {
+    "workspace_id": "ws_001",
+    "organisation_id": "org_001",
+    "team_id": "team_001"
+  },
+
+  "source": {
+    "integration": "notion",
+    "account_id": "acct_001",
+    "native_event_id": "native_123",
+    "adapter_version": "1.0.0"
+  },
+
+  "context": {
+    "project_id": "proj_001",
+    "session_id": "ses_001",
+    "activity_id": "act_001"
+  },
+
+  "subject": {
+    "artifact_id": "art_001",
+    "artifact_type": "knowledge_note"
+  },
+
+  "operation": {
+    "action": "update",
+    "result": "success"
+  },
+
+  "content": {
+    "semantic_summary": "Updated technical investigation",
+    "extracted_entities": [],
+    "sensitivity": "internal",
+    "content_reference": "ref_001"
+  },
+
+  "provenance": {
+    "capture_method": "integration_api",
+    "confidence": 1.0,
+    "permission_basis": "authorised_connector"
+  }
+}
