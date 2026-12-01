@@ -58,6 +58,27 @@ export function applyMacConsent(current: Settings, consent: MacConsent, nowMs: n
   return { settings: next, learningRevoked: turnedOff || newGeneration };
 }
 
+export type MacConsentEffects = ConsentResult &
+  Readonly<{
+    /** Butler was paused: any in-progress recording must be thrown away. */
+    stopRecording: boolean;
+  }>;
+
+/**
+ * Validates and applies a consent payload from Butler for Mac (hello_ack or an unsolicited
+ * consent_update push). Returns null for a malformed payload or a stale one whose
+ * consentGeneration is older than what Chrome already has, so a late message can never
+ * re-enable learning that was revoked.
+ */
+export function applyMacConsentPayload(current: Settings, payload: unknown, nowMs: number): MacConsentEffects | null {
+  const parsed = MacConsentSchema.safeParse(payload);
+  if (!parsed.success) return null;
+  const incoming = parsed.data.consentGeneration;
+  if (incoming !== undefined && incoming < current.consentGeneration) return null;
+  const result = applyMacConsent(current, parsed.data, nowMs);
+  return { ...result, stopRecording: !result.settings.enabled };
+}
+
 export const SettingsPatchSchema = z
   .object({
     enabled: z.boolean(),

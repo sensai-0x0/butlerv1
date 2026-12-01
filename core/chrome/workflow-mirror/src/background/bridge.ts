@@ -13,6 +13,9 @@ const BACKOFF_MS = [1_000, 5_000, 15_000, 60_000] as const;
 const MAX_BACKOFF_MS = 300_000;
 const MAC_NOT_RUNNING = 'mac_not_running';
 
+/** Candidate messages from an older generation describe a context that has moved on. */
+const GENERATION_GATED: ReadonlySet<BridgeMessageType> = new Set(['candidate_offer', 'candidate_clear', 'action_result']);
+
 /** Chrome's lastError text for the two setup problems the popup can explain. */
 function reasonFromError(message: string | undefined): BridgeOfflineReason | null {
   if (!message) return null;
@@ -88,9 +91,14 @@ export class BridgeClient {
       return;
     }
     if (parsed.data.type === 'hello_ack') {
+      // Authoritative even if lower: the Mac app may have restarted.
       this.attempt = 0;
       this.generation = parsed.data.generation;
       this.setStatus('connected', null);
+    } else if (parsed.data.generation < this.generation && GENERATION_GATED.has(parsed.data.type)) {
+      return;
+    } else {
+      this.generation = Math.max(this.generation, parsed.data.generation);
     }
     this.handlers.onEnvelope(parsed.data);
   }

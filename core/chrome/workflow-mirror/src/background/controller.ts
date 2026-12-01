@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { log } from '@/lib/log';
 import { toPlace } from '@/core/anonymize';
 import { topPatterns, type Step } from '@/core/presence';
-import { MacConsentSchema, applyMacConsent, patchSettings, parseSettings } from '@/core/settings';
+import { applyMacConsentPayload, patchSettings, parseSettings } from '@/core/settings';
 import { SITE_PRESETS } from '@/core/sites';
 import type { BridgeEnvelope } from '@/contracts/bridge';
 import {
@@ -139,14 +139,13 @@ export class Controller {
 
   private handleEnvelope(envelope: BridgeEnvelope): void {
     if (envelope.type !== 'hello_ack' && envelope.type !== 'consent_update') return;
-    const consent = MacConsentSchema.safeParse(envelope.payload);
-    if (!consent.success) {
-      log.warn('bridge consent payload rejected');
+    const result = applyMacConsentPayload(this.store.current.settings, envelope.payload, Date.now());
+    if (!result) {
+      log.warn('bridge consent payload rejected or stale');
       return;
     }
-    const result = applyMacConsent(this.store.current.settings, consent.data, Date.now());
     if (result.learningRevoked) this.store.dispatch({ type: 'forget-learning' });
-    if (!result.settings.enabled) this.store.dispatch({ type: 'discard-recording' });
+    if (result.stopRecording) this.store.dispatch({ type: 'discard-recording' });
     this.store.setSettings(result.settings);
   }
 

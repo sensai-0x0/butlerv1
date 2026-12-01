@@ -31,6 +31,13 @@ public enum NativeMessagingFraming {
     }
 
     public static func readFrame(from fd: Int32) throws -> BridgeEnvelope? {
+        guard let body = try readFrameBody(from: fd) else { return nil }
+        return try JSONDecoder().decode(BridgeEnvelope.self, from: body)
+    }
+
+    /// Reads one length-prefixed frame body without decoding it. Nil on clean EOF;
+    /// throws `FramingError` for a bad length or truncation.
+    public static func readFrameBody(from fd: Int32) throws -> Data? {
         var lengthBytes = [UInt8](repeating: 0, count: 4)
         let headerRead = Self.readExact(fd: fd, buffer: &lengthBytes, count: 4)
         if headerRead == 0 {
@@ -52,7 +59,7 @@ public enum NativeMessagingFraming {
         guard bodyRead == Int(length) else {
             throw FramingError.truncatedPayload
         }
-        return try JSONDecoder().decode(BridgeEnvelope.self, from: Data(payload))
+        return Data(payload)
     }
 
     public static func writeFrame(_ envelope: BridgeEnvelope, to fd: Int32) throws {
@@ -101,14 +108,18 @@ public actor BridgeServerActor {
     private var uiEventHandler: (@Sendable (BridgeUIEvent) async -> Void)?
     private var listenFD: Int32 = -1
     private let acceptQueue = DispatchQueue(label: "com.metacogna.butler.bridge.accept", qos: .userInitiated)
-    private let clientQueue = DispatchQueue(label: "com.metacogna.butler.bridge.client", qos: .userInitiated, attributes: .concurrent)
+    private var connections: [UUID: BridgeConnection] = [:]
+    private let expirySleeper: @Sendable (Int64) async -> Void
 
     public init(
         socketURL: URL? = nil,
         controller: Controller,
         consentStore: ConsentStorePort,
         actionRunner: ActionRunnerPort? = nil,
-        clock: ClockPort = SystemClock()
+        clock: ClockPort = SystemClock(),
+        expirySleeper: @escaping @Sendable (Int64) async -> Void = { ms in
+            try? await Task.sleep(nanoseconds: UInt64(max(ms, 0)) * 1_000_000)
+        }
     ) {
         if let socketURL {
             self.socketURL = socketURL
@@ -120,6 +131,7 @@ public actor BridgeServerActor {
         self.consentStore = consentStore
         self.actionRunner = actionRunner
         self.clock = clock
+        self.expirySleeper = expirySleeper
     }
 
     public func setUIEventHandler(_ handler: @escaping @Sendable (BridgeUIEvent) async -> Void) {
@@ -132,6 +144,11 @@ public actor BridgeServerActor {
 
     public var socketPath: String {
         socketURL.path
+    }
+
+    /// Clients currently connected (each Chrome profile's helper is one connection).
+    public var connectionCount: Int {
+        connections.count
     }
 
     public func start() throws {
@@ -185,9 +202,8 @@ public actor BridgeServerActor {
         bridgeLogger.info("Butler bridge listening on AF_UNIX socket")
 
         let server = self
-        let cQueue = clientQueue
         acceptQueue.async {
-            Self.runAcceptLoop(serverFD: fd, clientQueue: cQueue, server: server)
+            Self.runAcceptLoop(serverFD: fd, server: server)
         }
     }
 
@@ -197,14 +213,11 @@ public actor BridgeServerActor {
             Darwin.close(listenFD)
             listenFD = -1
         }
+        connections.values.forEach { $0.close() }
         unlink(socketURL.path)
     }
 
-    private nonisolated static func runAcceptLoop(
-        serverFD: Int32,
-        clientQueue: DispatchQueue,
-        server: BridgeServerActor
-    ) {
+    private nonisolated static func runAcceptLoop(serverFD: Int32, server: BridgeServerActor) {
         while true {
             let clientFD = Darwin.accept(serverFD, nil, nil)
             if clientFD < 0 {
@@ -221,26 +234,107 @@ public actor BridgeServerActor {
                 continue
             }
 
-            clientQueue.async {
-                Self.runClientLoop(fd: clientFD, server: server)
-            }
+            let connection = BridgeConnection(fd: clientFD)
+            Task { await server.serve(connection) }
         }
     }
 
-    private nonisolated static func runClientLoop(fd: Int32, server: BridgeServerActor) {
-        defer { Darwin.close(fd) }
-        while let incoming = try? NativeMessagingFraming.readFrame(from: fd) {
-            let sem = DispatchSemaphore(value: 0)
-            nonisolated(unsafe) var replyBox: BridgeEnvelope?
-            Task {
-                replyBox = await server.handleEnvelope(incoming)
-                sem.signal()
-            }
-            sem.wait()
-            if let reply = replyBox {
-                try? NativeMessagingFraming.writeFrame(reply, to: fd)
-            }
+    /// Owns one connection for its lifetime: registers it, answers each frame in order,
+    /// and forgets it when the client goes away.
+    private func serve(_ connection: BridgeConnection) async {
+        connections[connection.id] = connection
+        for await envelope in connection.frames() {
+            await receive(envelope, from: connection)
         }
+        connections[connection.id] = nil
+        connection.close()
+    }
+
+    private func receive(_ envelope: BridgeEnvelope, from connection: BridgeConnection) async {
+        if envelope.type == .hello {
+            connection.sourceClient = envelope.sourceClient
+        }
+        let reply = await handleEnvelope(envelope)
+        if let reply {
+            connection.send(reply)
+        }
+        await relayToOthers(after: envelope, reply: reply, from: connection)
+    }
+
+    /// Keeps every other client in step with a change one client caused.
+    private func relayToOthers(after envelope: BridgeEnvelope, reply: BridgeEnvelope?, from connection: BridgeConnection) async {
+        switch envelope.type {
+        case .consentUpdate:
+            broadcast(await consentEnvelope(), excluding: connection.id)
+        case .previewDecision where envelope.payload["choice"]?.stringValue == PreviewChoice.dismiss.rawValue:
+            broadcast(await candidateClearEnvelope(reason: "dismissed"), excluding: connection.id)
+        case .contextEvent where reply?.type == .candidateClear:
+            if let reply { broadcast(reply, excluding: connection.id) }
+        default:
+            break
+        }
+    }
+
+    /// Sends a frame to every connected client, optionally only one client type.
+    /// Clients that haven't said hello yet only receive unfiltered broadcasts.
+    public func broadcast(
+        _ envelope: BridgeEnvelope,
+        to client: BridgeEnvelope.SourceClient? = nil,
+        excluding excludedID: UUID? = nil
+    ) {
+        for connection in connections.values where connection.id != excludedID {
+            if let client, connection.sourceClient != client { continue }
+            connection.send(envelope)
+        }
+    }
+
+    /// Pushes the Mac's current consent to every client. Call after any pause, resume,
+    /// learning change, or history purge so no client keeps learning on stale consent.
+    public func broadcastConsent() async {
+        broadcast(await consentEnvelope())
+    }
+
+    /// Clears the active candidate everywhere once its TTL has passed.
+    public func sweepExpiredCandidate() async {
+        guard await controller.expireIfNeeded() else { return }
+        let clear = await candidateClearEnvelope(reason: "expired")
+        broadcast(clear)
+        await uiEventHandler?(.candidateCleared(generation: clear.generation))
+    }
+
+    private func scheduleExpirySweep(for candidate: Candidate) {
+        let delay = candidate.expiresAtMs - clock.nowMs()
+        let sleeper = expirySleeper
+        Task { [weak self] in
+            await sleeper(delay)
+            await self?.sweepExpiredCandidate()
+        }
+    }
+
+    private func consentEnvelope() async -> BridgeEnvelope {
+        BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            type: .consentUpdate,
+            payload: [
+                "enabled": .bool(await controller.enabled),
+                "learningEnabled": .bool(await consentStore.isLearningEnabled()),
+                "consentGeneration": .int(await consentStore.currentConsentGeneration()),
+            ]
+        )
+    }
+
+    private func candidateClearEnvelope(reason: String) async -> BridgeEnvelope {
+        BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            type: .candidateClear,
+            payload: ["reason": .string(reason)]
+        )
     }
 
     public func handleEnvelope(_ envelope: BridgeEnvelope) async -> BridgeEnvelope? {
@@ -329,6 +423,7 @@ public actor BridgeServerActor {
                 )
             }
 
+            scheduleExpirySweep(for: candidate)
             await uiEventHandler?(.contextCaptured(
                 noteText: capturedText,
                 sourceRef: sourceRef,
