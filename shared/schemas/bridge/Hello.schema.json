@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/Hello.schema.json",
+  "title": "HelloPayload",
+  "description": "Handshake request sent by a browser or IDE client when opening a butler-bridge connection.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["client"],
+  "properties": {
+    "client": {
+      "type": "string",
+      "enum": ["chrome-extension", "vscode-extension", "macos-host"]
+    }
+  }
+}

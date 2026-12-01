@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  ConsentUpdatePayloadSchema,
+  HelloAckPayloadSchema,
+  type ConsentUpdatePayload,
+} from '@/contracts/bridge';
 import { SITE_PRESETS } from './sites';
 
 const KNOWN_SITE_IDS = new Set(SITE_PRESETS.map((s) => s.id));
@@ -30,13 +35,9 @@ export function parseSettings(raw: unknown): Settings {
   return result.success ? result.data : DEFAULT_SETTINGS;
 }
 
-export const MacConsentSchema = z.object({
-  enabled: z.boolean().optional(),
-  learningEnabled: z.boolean().optional(),
-  consentGeneration: z.number().int().min(0).optional(),
-});
+const IncomingMacConsentSchema = HelloAckPayloadSchema.or(ConsentUpdatePayloadSchema);
 
-export type MacConsent = z.infer<typeof MacConsentSchema>;
+export type MacConsent = ConsentUpdatePayload;
 
 export type ConsentResult = Readonly<{
   settings: Settings;
@@ -66,16 +67,19 @@ export type MacConsentEffects = ConsentResult &
 
 /**
  * Validates and applies a consent payload from Butler for Mac (hello_ack or an unsolicited
- * consent_update push). Returns null for a malformed payload or a stale one whose
- * consentGeneration is older than what Chrome already has, so a late message can never
- * re-enable learning that was revoked.
+ * consent_update push). Returns null for a malformed payload, a version-only ack, or a stale
+ * one whose consentGeneration is older than what Chrome already has, so a late message can
+ * never re-enable learning that was revoked.
  */
 export function applyMacConsentPayload(current: Settings, payload: unknown, nowMs: number): MacConsentEffects | null {
-  const parsed = MacConsentSchema.safeParse(payload);
+  const parsed = IncomingMacConsentSchema.safeParse(payload);
   if (!parsed.success) return null;
-  const incoming = parsed.data.consentGeneration;
-  if (incoming !== undefined && incoming < current.consentGeneration) return null;
-  const result = applyMacConsent(current, parsed.data, nowMs);
+  const { enabled, learningEnabled, consentGeneration } = parsed.data;
+  if (enabled === undefined && learningEnabled === undefined && consentGeneration === undefined) {
+    return null;
+  }
+  if (consentGeneration !== undefined && consentGeneration < current.consentGeneration) return null;
+  const result = applyMacConsent(current, { enabled, learningEnabled, consentGeneration }, nowMs);
   return { ...result, stopRecording: !result.settings.enabled };
 }
 

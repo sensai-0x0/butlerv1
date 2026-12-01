@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/ActionResult.schema.json",
+  "title": "ActionResultPayload",
+  "description": "Outcome of executing a bridge action on Butler for Mac.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["candidateId", "status", "butlerInitiated"],
+  "properties": {
+    "candidateId": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["opened", "stale-context", "missing-target", "rejected-target", "open-failed"]
+    },
+    "butlerInitiated": { "type": "boolean" }
+  }
+}

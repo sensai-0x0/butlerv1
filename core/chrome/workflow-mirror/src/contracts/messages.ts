@@ -5,7 +5,12 @@ import type { Mode, Pattern, Step } from '@/core/presence';
 export type BridgeStatus = 'connected' | 'connecting' | 'offline';
 
 /** Why the bridge is offline, so the popup can say what to do about it. */
-export type BridgeOfflineReason = 'not_installed' | 'not_allowed' | 'mac_not_running' | 'unknown';
+export type BridgeOfflineReason =
+  | 'not_installed'
+  | 'not_allowed'
+  | 'mac_not_running'
+  | 'update_required'
+  | 'unknown';
 
 /** Where the user is right now, across every window. Counts only, no titles. */
 export type WindowContext = Readonly<{

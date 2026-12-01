@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/CandidateClear.schema.json",
+  "title": "CandidateClearPayload",
+  "description": "Clears any currently revealed candidate on the client.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reason"],
+  "properties": {
+    "reason": { "type": "string", "minLength": 1 }
+  }
+}

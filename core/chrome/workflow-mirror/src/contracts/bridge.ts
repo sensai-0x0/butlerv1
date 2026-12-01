@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Zod mirror of shared/schemas/BridgeEnvelope.schema.json. */
+/** Zod mirror of shared/schemas/BridgeEnvelope.schema.json and shared/schemas/bridge/*.schema.json. */
 export const BRIDGE_MESSAGE_TYPES = [
   'hello',
   'hello_ack',
@@ -15,31 +15,197 @@ export const BRIDGE_MESSAGE_TYPES = [
   'host_status',
 ] as const;
 
-export const BridgeEnvelopeSchema = z
+export const HelloPayloadSchema = z
   .object({
-    protocolVersion: z.literal(1),
-    msgId: z.string().min(1),
-    sourceClient: z.enum(['chrome', 'vscode', 'macos']),
-    generation: z.number().int().min(0),
-    sentAtMs: z.number().int().min(0),
+    client: z.enum(['chrome-extension', 'vscode-extension', 'macos-host']),
+  })
+  .strict();
+
+export const HelloAckPayloadSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    learningEnabled: z.boolean().optional(),
+    consentGeneration: z.number().int().min(0).optional(),
+    supportedVersions: z.array(z.number().int().min(1)).min(1).optional(),
+  })
+  .strict()
+  .refine(
+    (v) =>
+      v.supportedVersions !== undefined ||
+      (v.enabled !== undefined && v.learningEnabled !== undefined && v.consentGeneration !== undefined),
+    { message: 'HelloAck requires either consent triplet or supportedVersions' },
+  );
+
+export const ContextEventPayloadSchema = z
+  .object({
+    rootKey: z.string().min(1),
+    contextKey: z.string().min(1),
+    origin: z.string().min(1).optional(),
+    normalizedPath: z.string().optional(),
+    domVersion: z.number().int().min(0),
+    isFocused: z.boolean(),
+    selectionText: z.string().optional(),
+    noteText: z.string().optional(),
+    url: z.string().min(1).optional(),
+  })
+  .strict();
+
+export const CandidateOfferPayloadSchema = z
+  .object({
+    candidateId: z.string().min(1),
+    targetSummary: z.string().min(1),
+    targetKind: z.enum(['workflow', 'existing_file', 'browser_tab', 'database_record', 'note']),
+    targetRef: z.string().min(1),
+    reason: z.string().min(1),
+    expiresAtMs: z.number().int().min(0),
+    allowedAction: z.enum([
+      'open-existing-file',
+      'open-workflow-console',
+      'focus-tab',
+      'open-allowlisted-url',
+      'stage-draft',
+    ]),
+  })
+  .strict();
+
+export const CandidateClearPayloadSchema = z
+  .object({
+    reason: z.string().min(1),
+  })
+  .strict();
+
+export const PreviewDecisionPayloadSchema = z
+  .object({
+    choice: z.enum(['open', 'dismiss', 'cancel']),
+    candidateId: z.string().min(1).optional(),
+  })
+  .strict();
+
+export const ExecuteActionPayloadSchema = z
+  .object({
+    candidateId: z.string().min(1),
+  })
+  .strict();
+
+export const ActionResultPayloadSchema = z
+  .object({
+    candidateId: z.string(),
+    status: z.enum(['opened', 'stale-context', 'missing-target', 'rejected-target', 'open-failed']),
+    butlerInitiated: z.boolean(),
+  })
+  .strict();
+
+export const ConsentUpdatePayloadSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    learningEnabled: z.boolean().optional(),
+    consentGeneration: z.number().int().min(0).optional(),
+  })
+  .strict()
+  .refine((v) => v.enabled !== undefined || v.learningEnabled !== undefined || v.consentGeneration !== undefined, {
+    message: 'ConsentUpdate requires at least one field',
+  });
+
+export const HostStatusPayloadSchema = z
+  .object({
+    status: z.enum(['mac_not_running']),
+  })
+  .strict();
+
+export const BRIDGE_PAYLOAD_SCHEMAS = {
+  hello: HelloPayloadSchema,
+  hello_ack: HelloAckPayloadSchema,
+  context_event: ContextEventPayloadSchema,
+  candidate_offer: CandidateOfferPayloadSchema,
+  candidate_clear: CandidateClearPayloadSchema,
+  preview_decision: PreviewDecisionPayloadSchema,
+  execute_action: ExecuteActionPayloadSchema,
+  action_result: ActionResultPayloadSchema,
+  consent_update: ConsentUpdatePayloadSchema,
+  host_status: HostStatusPayloadSchema,
+} as const;
+
+const ENVELOPE_HEADER_SHAPE = {
+  protocolVersion: z.literal(1),
+  msgId: z.string().min(1),
+  sourceClient: z.enum(['chrome', 'vscode', 'macos']),
+  generation: z.number().int().min(0),
+  sentAtMs: z.number().int().min(0),
+  butlerInitiated: z.boolean().optional(),
+  inReplyTo: z.string().min(1).optional(),
+} as const;
+
+/** Structural mirror of BridgeEnvelope.schema.json properties and required top-level keys. */
+export const BridgeEnvelopeBaseSchema = z
+  .object({
+    ...ENVELOPE_HEADER_SHAPE,
     type: z.enum(BRIDGE_MESSAGE_TYPES),
-    butlerInitiated: z.boolean().optional(),
     payload: z.record(z.string(), z.unknown()),
   })
   .strict();
 
+function variantFor<T extends keyof typeof BRIDGE_PAYLOAD_SCHEMAS>(
+  type: T,
+  payload: (typeof BRIDGE_PAYLOAD_SCHEMAS)[T],
+) {
+  return z
+    .object({
+      ...ENVELOPE_HEADER_SHAPE,
+      type: z.literal(type),
+      payload,
+    })
+    .strict();
+}
+
+export const BridgeEnvelopeSchema = z.discriminatedUnion('type', [
+  variantFor('hello', HelloPayloadSchema),
+  variantFor('hello_ack', HelloAckPayloadSchema),
+  variantFor('context_event', ContextEventPayloadSchema),
+  variantFor('candidate_offer', CandidateOfferPayloadSchema),
+  variantFor('candidate_clear', CandidateClearPayloadSchema),
+  variantFor('preview_decision', PreviewDecisionPayloadSchema),
+  variantFor('execute_action', ExecuteActionPayloadSchema),
+  variantFor('action_result', ActionResultPayloadSchema),
+  variantFor('consent_update', ConsentUpdatePayloadSchema),
+  variantFor('host_status', HostStatusPayloadSchema),
+]);
+
 export type BridgeEnvelope = z.infer<typeof BridgeEnvelopeSchema>;
 export type BridgeMessageType = BridgeEnvelope['type'];
+export type HelloPayload = z.infer<typeof HelloPayloadSchema>;
+export type HelloAckPayload = z.infer<typeof HelloAckPayloadSchema>;
+export type ContextEventPayload = z.infer<typeof ContextEventPayloadSchema>;
+export type CandidateOfferPayload = z.infer<typeof CandidateOfferPayloadSchema>;
+export type CandidateClearPayload = z.infer<typeof CandidateClearPayloadSchema>;
+export type PreviewDecisionPayload = z.infer<typeof PreviewDecisionPayloadSchema>;
+export type ExecuteActionPayload = z.infer<typeof ExecuteActionPayloadSchema>;
+export type ActionResultPayload = z.infer<typeof ActionResultPayloadSchema>;
+export type ConsentUpdatePayload = z.infer<typeof ConsentUpdatePayloadSchema>;
+export type HostStatusPayload = z.infer<typeof HostStatusPayloadSchema>;
+
+export type BridgePayloadByType = {
+  hello: HelloPayload;
+  hello_ack: HelloAckPayload;
+  context_event: ContextEventPayload;
+  candidate_offer: CandidateOfferPayload;
+  candidate_clear: CandidateClearPayload;
+  preview_decision: PreviewDecisionPayload;
+  execute_action: ExecuteActionPayload;
+  action_result: ActionResultPayload;
+  consent_update: ConsentUpdatePayload;
+  host_status: HostStatusPayload;
+};
 
 export const NATIVE_HOST_NAME = 'com.metacogna.butler.bridge';
 
-export function makeEnvelope(
-  type: BridgeMessageType,
-  payload: Record<string, unknown>,
+export function makeEnvelope<T extends BridgeMessageType>(
+  type: T,
+  payload: BridgePayloadByType[T],
   generation: number,
   nowMs: number,
   butlerInitiated?: boolean,
-): BridgeEnvelope {
+  inReplyTo?: string,
+): Extract<BridgeEnvelope, { type: T }> {
   return {
     protocolVersion: 1,
     msgId: crypto.randomUUID(),
@@ -48,6 +214,7 @@ export function makeEnvelope(
     sentAtMs: nowMs,
     type,
     ...(butlerInitiated === undefined ? {} : { butlerInitiated }),
+    ...(inReplyTo === undefined ? {} : { inReplyTo }),
     payload,
-  };
+  } as Extract<BridgeEnvelope, { type: T }>;
 }

@@ -13,7 +13,7 @@ Derived from [core/chrome/PRD.md](./PRD.md), [core/chrome/AGENTS.md](./AGENTS.md
 
 ## 0.0 Stage 0: Data Models & Cross-Boundary Contracts (Contract-First)
 - [x] **0.1 Canonical JSON Schemas:** Lock Draft 2020-12 schemas under `shared/schemas/` (`BridgeEnvelope`, `BrowserSnapshot`, `TaskEnvelope`, `ChromeConnectorContract`, `W3CAnchor`, `Candidate`, `OpenResult`).
-- [ ] **0.2 `core/chrome/workflow-mirror/src/contracts/` TypeScript + Zod bindings:** Implement strict TypeScript interfaces and runtime Zod schemas mirroring `shared/schemas/`, plus Vitest unit tests verifying valid/invalid `BridgeEnvelope` and `BrowserSnapshot` parsing.
+- [x] **0.2 `core/chrome/workflow-mirror/src/contracts/` TypeScript + Zod bindings:** Implement strict TypeScript interfaces and runtime Zod schemas mirroring `shared/schemas/`, plus Vitest unit tests verifying valid/invalid `BridgeEnvelope`, per-type payloads (`BridgePayloadByType`), and schema fixture parity.
 - [x] **0.3 Build & test scaffold:** Configure `core/chrome/workflow-mirror/package.json` (`TypeScript ~5.8 strict`, `Vite 6`, `React 19`, `Tailwind CSS v4`, `Zod`, `Zustand`, `WXT`, `Vitest`, `Playwright`, `Bun only`) with `bun run build` and `bun run lint` passing (`dist/`).
 
 ---

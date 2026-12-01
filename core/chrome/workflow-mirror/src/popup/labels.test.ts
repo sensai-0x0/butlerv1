@@ -54,6 +54,7 @@ describe('syncNoteText', () => {
     expect(syncNoteText('offline', 'not_allowed')).toBe(
       'Butler for Mac doesn’t recognise this copy of the extension. In Butler for Mac, choose Repair Chrome Connection.',
     );
+    expect(syncNoteText('offline', 'update_required')).toContain('Update Butler');
     expect(syncNoteText('offline', 'unknown')).toBe('Can’t reach Butler for Mac. Showing your last synced settings.');
     expect(syncNoteText('offline', null)).toBe('Can’t reach Butler for Mac. Showing your last synced settings.');
   });

@@ -780,13 +780,13 @@ public struct OpenResult: Sendable, Codable, Equatable {
 }
 
 public struct BridgeEnvelope: Sendable, Codable, Equatable {
-    public enum SourceClient: String, Sendable, Codable, Equatable {
+    public enum SourceClient: String, Sendable, Codable, Equatable, CaseIterable {
         case chrome
         case vscode
         case macos
     }
 
-    public enum MessageType: String, Sendable, Codable, Equatable {
+    public enum MessageType: String, Sendable, Codable, Equatable, CaseIterable {
         case hello
         case helloAck = "hello_ack"
         case contextEvent = "context_event"
@@ -807,7 +807,25 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
     public var sentAtMs: Int64
     public var type: MessageType
     public var butlerInitiated: Bool?
-    public var payload: [String: JSONValue]
+    public var inReplyTo: String?
+    public var typedPayload: BridgePayload
+
+    /// JSON dictionary representation preserved for boundary inspection and compatibility assertions.
+    public var payload: [String: JSONValue] {
+        typedPayload.asJSONDictionary()
+    }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case protocolVersion
+        case msgId
+        case sourceClient
+        case generation
+        case sentAtMs
+        case type
+        case butlerInitiated
+        case inReplyTo
+        case payload
+    }
 
     public init(
         protocolVersion: Int = 1,
@@ -815,10 +833,57 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         sourceClient: SourceClient,
         generation: Int,
         sentAtMs: Int64,
-        type: MessageType,
         butlerInitiated: Bool? = nil,
-        payload: [String: JSONValue] = [:]
+        inReplyTo: String? = nil,
+        typedPayload: BridgePayload
     ) {
+        self.protocolVersion = protocolVersion
+        self.msgId = msgId
+        self.sourceClient = sourceClient
+        self.generation = generation
+        self.sentAtMs = sentAtMs
+        self.type = typedPayload.messageType
+        self.butlerInitiated = butlerInitiated
+        self.inReplyTo = inReplyTo
+        self.typedPayload = typedPayload
+    }
+
+    public init(from decoder: Decoder) throws {
+        try rejectUnknownKeys(
+            in: decoder,
+            allowed: Set(CodingKeys.allCases.map(\.rawValue)),
+            context: "BridgeEnvelope"
+        )
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let protocolVersion = try c.decode(Int.self, forKey: .protocolVersion)
+        guard protocolVersion == 1 else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .protocolVersion,
+                in: c,
+                debugDescription: "Unsupported protocolVersion \(protocolVersion); expected 1"
+            )
+        }
+        let msgId = try c.decode(String.self, forKey: .msgId)
+        guard !msgId.isEmpty else {
+            throw DecodingError.dataCorruptedError(forKey: .msgId, in: c, debugDescription: "msgId must be non-empty")
+        }
+        let sourceClient = try c.decode(SourceClient.self, forKey: .sourceClient)
+        let generation = try c.decode(Int.self, forKey: .generation)
+        guard generation >= 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .generation, in: c, debugDescription: "generation must be >= 0")
+        }
+        let sentAtMs = try c.decode(Int64.self, forKey: .sentAtMs)
+        guard sentAtMs >= 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .sentAtMs, in: c, debugDescription: "sentAtMs must be >= 0")
+        }
+        let type = try c.decode(MessageType.self, forKey: .type)
+        let butlerInitiated = try c.decodeIfPresent(Bool.self, forKey: .butlerInitiated)
+        let inReplyTo = try c.decodeIfPresent(String.self, forKey: .inReplyTo)
+        if let inReplyTo, inReplyTo.isEmpty {
+            throw DecodingError.dataCorruptedError(forKey: .inReplyTo, in: c, debugDescription: "inReplyTo must be non-empty when present")
+        }
+        let typedPayload = try BridgePayload.decode(type: type, from: c, forKey: .payload)
+
         self.protocolVersion = protocolVersion
         self.msgId = msgId
         self.sourceClient = sourceClient
@@ -826,7 +891,22 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         self.sentAtMs = sentAtMs
         self.type = type
         self.butlerInitiated = butlerInitiated
-        self.payload = payload
+        self.inReplyTo = inReplyTo
+        self.typedPayload = typedPayload
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(protocolVersion, forKey: .protocolVersion)
+        try c.encode(msgId, forKey: .msgId)
+        try c.encode(sourceClient, forKey: .sourceClient)
+        try c.encode(generation, forKey: .generation)
+        try c.encode(sentAtMs, forKey: .sentAtMs)
+        try c.encode(type, forKey: .type)
+        try c.encodeIfPresent(butlerInitiated, forKey: .butlerInitiated)
+        try c.encodeIfPresent(inReplyTo, forKey: .inReplyTo)
+        let payloadEncoder = c.superEncoder(forKey: .payload)
+        try typedPayload.encode(to: payloadEncoder)
     }
 }
 

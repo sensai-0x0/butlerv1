@@ -11,8 +11,7 @@ public enum BridgeHostStatus {
             sourceClient: .macos,
             generation: 0,
             sentAtMs: nowMs,
-            type: .hostStatus,
-            payload: ["status": .string(macNotRunningStatus)]
+            typedPayload: .hostStatus(HostStatusPayload(status: .macNotRunning))
         )
     }
 

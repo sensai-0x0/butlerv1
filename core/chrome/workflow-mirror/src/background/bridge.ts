@@ -6,15 +6,27 @@ import {
   makeEnvelope,
   type BridgeEnvelope,
   type BridgeMessageType,
+  type BridgePayloadByType,
 } from '@/contracts/bridge';
 import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
 
+const PROTOCOL_VERSION = 1;
 const BACKOFF_MS = [1_000, 5_000, 15_000, 60_000] as const;
 const MAX_BACKOFF_MS = 300_000;
 const MAC_NOT_RUNNING = 'mac_not_running';
 
 /** Candidate messages from an older generation describe a context that has moved on. */
 const GENERATION_GATED: ReadonlySet<BridgeMessageType> = new Set(['candidate_offer', 'candidate_clear', 'action_result']);
+
+function isUnsupportedVersionReply(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const rec = raw as { type?: unknown; sourceClient?: unknown; payload?: unknown };
+  if (rec.type !== 'hello_ack' || rec.sourceClient !== 'macos' || !rec.payload || typeof rec.payload !== 'object') {
+    return false;
+  }
+  const versions = (rec.payload as { supportedVersions?: unknown }).supportedVersions;
+  return Array.isArray(versions) && versions.length > 0 && !versions.includes(PROTOCOL_VERSION);
+}
 
 /** Chrome's lastError text for the two setup problems the popup can explain. */
 function reasonFromError(message: string | undefined): BridgeOfflineReason | null {
@@ -69,7 +81,7 @@ export class BridgeClient {
     }
   }
 
-  send(type: BridgeMessageType, payload: Record<string, unknown>, butlerInitiated?: boolean): boolean {
+  send<T extends BridgeMessageType>(type: T, payload: BridgePayloadByType[T], butlerInitiated?: boolean): boolean {
     if (!this.port) return false;
     try {
       this.port.postMessage(makeEnvelope(type, payload, this.generation, Date.now(), butlerInitiated));
@@ -81,6 +93,10 @@ export class BridgeClient {
   }
 
   private receive(raw: unknown): void {
+    if (isUnsupportedVersionReply(raw)) {
+      this.goOffline('update_required');
+      return;
+    }
     const parsed = BridgeEnvelopeSchema.safeParse(raw);
     if (!parsed.success || parsed.data.sourceClient !== 'macos') {
       log.warn('bridge dropped malformed envelope');

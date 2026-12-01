@@ -1,0 +1,17 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_candidate_offer",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "candidate_offer",
+  "payload": {
+    "candidateId": "c1",
+    "targetSummary": "s",
+    "targetKind": "workflow",
+    "targetRef": "https://linear.app",
+    "reason": "r",
+    "expiresAtMs": "soon",
+    "allowedAction": "open-workflow-console"
+  }
+}

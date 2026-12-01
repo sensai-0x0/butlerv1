@@ -109,8 +109,7 @@ struct ButlerMacHostTests {
             sourceClient: .chrome,
             generation: 1,
             sentAtMs: 1_700_000_000_000,
-            type: .hello,
-            payload: [:]
+            typedPayload: .hello(HelloPayload(client: .chromeExtension))
         )
 
         let encoded = try NativeMessagingFraming.encode(hello)
@@ -118,6 +117,7 @@ struct ButlerMacHostTests {
 
         let ack = await server.handleEnvelope(hello)
         #expect(ack?.type == .helloAck)
+        #expect(ack?.inReplyTo == "msg_1")
         #expect(ack?.payload["enabled"] == .bool(true))
         #expect(ack?.payload["learningEnabled"] == .bool(false))
 
@@ -127,18 +127,21 @@ struct ButlerMacHostTests {
             sourceClient: .chrome,
             generation: 2,
             sentAtMs: 1_700_000_001_000,
-            type: .contextEvent,
-            payload: [
-                "rootKey": .string("chrome"),
-                "contextKey": .string("notion-meeting"),
-                "origin": .string("https://www.notion.so"),
-                "normalizedPath": .string("/meeting-1"),
-                "domVersion": .int(1),
-                "selectionText": .string("Client call — December 1\nWe agreed to use a phased rollout.")
-            ]
+            typedPayload: .contextEvent(
+                ContextEventPayload(
+                    rootKey: "chrome",
+                    contextKey: "notion-meeting",
+                    origin: "https://www.notion.so",
+                    normalizedPath: "/meeting-1",
+                    domVersion: 1,
+                    isFocused: true,
+                    selectionText: "Client call — December 1\nWe agreed to use a phased rollout."
+                )
+            )
         )
         let offer = await server.handleEnvelope(contextEvt)
         #expect(offer?.type == .candidateOffer)
+        #expect(offer?.inReplyTo == "msg_2")
         #expect(offer?.payload["allowedAction"] == .string("open-workflow-console"))
 
         let openDecision = BridgeEnvelope(
@@ -146,8 +149,7 @@ struct ButlerMacHostTests {
             sourceClient: .chrome,
             generation: 2,
             sentAtMs: 1_700_000_002_000,
-            type: .previewDecision,
-            payload: ["choice": .string("open")]
+            typedPayload: .previewDecision(PreviewDecisionPayload(choice: .open))
         )
         let result = await server.handleEnvelope(openDecision)
         #expect(result?.type == .actionResult)
@@ -260,8 +262,7 @@ struct ButlerMacHostTests {
             sourceClient: .chrome,
             generation: 1,
             sentAtMs: 1_700_000_000_000,
-            type: .hello,
-            payload: [:]
+            typedPayload: .hello(HelloPayload(client: .chromeExtension))
         )
         try NativeMessagingFraming.writeFrame(hello, to: fd)
         let reply = try NativeMessagingFraming.readFrame(from: fd)

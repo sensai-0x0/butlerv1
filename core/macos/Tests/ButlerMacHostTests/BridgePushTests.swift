@@ -243,6 +243,30 @@ struct BridgeRobustReadTests {
         await bridge.stop()
     }
 
+    @Test("An unsupported protocolVersion wire frame receives hello_ack with supportedVersions and keeps connection open")
+    func unsupportedWireVersionGetsSupportedVersions() async throws {
+        let bridge = try await LiveBridge.start()
+        let fd = try bridge.connect()
+        defer { Darwin.close(fd) }
+
+        let v2Hello = Array("{\"protocolVersion\":2,\"msgId\":\"wire_v2\",\"sourceClient\":\"chrome\",\"generation\":0,\"sentAtMs\":1,\"type\":\"hello\",\"payload\":{\"client\":\"chrome-extension\"}}".utf8)
+        let frame = lengthPrefix(UInt32(v2Hello.count)) + v2Hello
+        _ = frame.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, frame.count) }
+
+        let ack = try #require(try NativeMessagingFraming.readFrame(from: fd))
+        #expect(ack.type == .helloAck)
+        #expect(ack.inReplyTo == "wire_v2")
+        if case let .helloAck(payload) = ack.typedPayload {
+            #expect(payload.supportedVersions == [1])
+        } else {
+            Issue.record("Expected helloAck payload")
+        }
+
+        try NativeMessagingFraming.writeFrame(makeEnvelope(.hello), to: fd)
+        #expect(try NativeMessagingFraming.readFrame(from: fd)?.type == .helloAck)
+        await bridge.stop()
+    }
+
     @Test("A broken length prefix still closes the connection")
     func framingErrorCloses() async throws {
         let bridge = try await LiveBridge.start()
