@@ -37,6 +37,8 @@ final class ButlerPanel: NSPanel {
 @MainActor
 public final class ButlerPanelController {
     public let model: ButlerPanelModel
+    let library: RoutineLibrary
+    let runner: RoutineRunner
     let tracker = FrontmostAppTracker()
     private let panel = ButlerPanel()
     private let settings: PanelSettingsModel
@@ -44,9 +46,11 @@ public final class ButlerPanelController {
 
     public var isVisible: Bool { panel.isVisible }
 
-    public init(model: ButlerPanelModel, settings: PanelSettingsModel) {
+    public init(model: ButlerPanelModel, settings: PanelSettingsModel, library: RoutineLibrary, runner: RoutineRunner) {
         self.model = model
         self.settings = settings
+        self.library = library
+        self.runner = runner
         panel.onEscape = { [weak self] in self?.hide() }
     }
 
@@ -56,7 +60,17 @@ public final class ButlerPanelController {
 
     /// Opens the panel. `full` forces all three regions even in palette placement
     /// (used by "What Butler can see now…" and Settings…).
+    /// Opens the Routines tab and starts the routine (from a suggestion chip).
+    public func showRoutine(_ routine: Routine) {
+        runner.start(routine)
+        show(full: true, tab: .routines)
+    }
+
     public func show(full: Bool = false, settingsTab: Bool = false) {
+        show(full: full, tab: settingsTab ? .settings : .butler)
+    }
+
+    func show(full: Bool, tab: ButlerPanelView.Tab) {
         placement = PanelPlacement.stored()
         if full, placement == .palette { placement = .dockedRight }
         let root = ButlerPanelView(
@@ -65,7 +79,9 @@ public final class ButlerPanelController {
             settings: settings,
             tracker: tracker,
             compact: placement == .palette,
-            initialTab: settingsTab ? .settings : .butler,
+            initialTab: tab,
+            library: library,
+            runner: runner,
             onPlacement: { [weak self] in self?.setPlacement($0) },
             onClose: { [weak self] in self?.hide() }
         )

@@ -28,6 +28,12 @@ public struct PalettePlan: Equatable, Sendable {
     public var steps: [PaletteStep]
     /// Plain-language affected scope ("this selection in Mail").
     public var scope: String
+
+    public init(steps: [PaletteStep], scope: String) {
+        self.steps = steps
+        self.scope = scope
+    }
+
     /// Confirmation is mandatory whenever this is true.
     public var modifiesExternalState: Bool { steps.contains { $0.modifiesExternalState } }
     public var needsSelection: Bool { steps.contains { if case .assist = $0 { return true }; return false } }

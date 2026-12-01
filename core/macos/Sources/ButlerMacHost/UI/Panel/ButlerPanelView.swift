@@ -5,7 +5,7 @@ import SwiftUI
 /// In palette placement only the instruction field and its outcome are shown.
 struct ButlerPanelView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case butler = "Butler", settings = "Settings"
+        case butler = "Butler", routines = "Routines", settings = "Settings"
         var id: String { rawValue }
     }
 
@@ -15,6 +15,8 @@ struct ButlerPanelView: View {
     @ObservedObject var tracker: FrontmostAppTracker
     let compact: Bool
     let initialTab: Tab
+    @ObservedObject var library: RoutineLibrary
+    @ObservedObject var runner: RoutineRunner
     let onPlacement: (PanelPlacement) -> Void
     let onClose: () -> Void
 
@@ -24,7 +26,9 @@ struct ButlerPanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
             header
-            if tab == .settings {
+            if tab == .routines {
+                RoutinesView(library: library, runner: runner)
+            } else if tab == .settings {
                 PanelSettingsView(settings: settings, policy: assist.policy,
                                   placement: PanelPlacement.stored(), onPlacement: onPlacement)
             } else {
@@ -92,8 +96,13 @@ struct ButlerPanelView: View {
                     ScrollView { Text(output).font(ButlerStyle.body).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                         .frame(maxHeight: 220)
                 }
-                if !assist.history.isEmpty, compact {
-                    Button(ButlerCopy.actionUndo) { assist.undo() }
+                HStack {
+                    if !assist.history.isEmpty, compact {
+                        Button(ButlerCopy.actionUndo) { assist.undo() }
+                    }
+                    if let plan = model.completedPlan {
+                        Button(ButlerCopy.routineSaveAs) { saveRoutine(from: plan) }
+                    }
                 }
             }
         case let .needsInput(question):
@@ -119,6 +128,22 @@ struct ButlerPanelView: View {
                 }
                 Button(ButlerCopy.actionUndo) { assist.undo() }
             }
+        }
+    }
+}
+
+extension ButlerPanelView {
+    /// The palette run just completed by hand counts as the first manual completion.
+    func saveRoutine(from plan: PalettePlan) {
+        let app = tracker.bundleID.map { (bundleID: $0, name: tracker.name) }
+        let name = model.instruction.trimmingCharacters(in: .whitespaces).prefix(40)
+        let routine = RoutinePolicy.fromCompletedPlan(
+            plan, name: name.isEmpty ? "Routine" : String(name), app: app,
+            nowMs: Int64(Date().timeIntervalSince1970 * 1000)
+        )
+        Task {
+            await library.save(routine)
+            tab = .routines
         }
     }
 }

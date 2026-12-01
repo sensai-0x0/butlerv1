@@ -9,10 +9,13 @@ struct ChipView: View {
     let appName: String
     let onOpen: () -> Void
     let onDisableApp: () -> Void
+    /// Replaces the action label, e.g. "Run your Inbox digest routine?".
+    var labelOverride: String?
 
     @State private var shown = false
 
     private var label: String {
+        if let labelOverride { return labelOverride }
         switch style {
         case let .direct(action): return action.title
         case .neutral: return ButlerCopy.chipNeutral
@@ -37,7 +40,9 @@ struct ChipView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button(ButlerCopy.menuDontHelpIn(app: appName), action: onDisableApp)
+            // Routine chips dismiss the suggestion; selection chips turn Butler off for the app.
+            Button(labelOverride == nil ? ButlerCopy.menuDontHelpIn(app: appName) : ButlerCopy.actionDismiss,
+                   action: onDisableApp)
         }
         .fixedSize()
         .padding(4)

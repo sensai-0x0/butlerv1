@@ -45,10 +45,17 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private let appPolicy = AppPolicy()
     private lazy var assist = SelectionAssistController(permission: permission, policy: appPolicy)
     private let panelSettings = PanelSettingsModel()
+    private lazy var routineLibrary = RoutineLibrary(store: viewModel.store)
+    private lazy var routineRunner = RoutineRunner(library: routineLibrary, assist: assist, notes: viewModel.notesConnector)
     private lazy var butlerPanel = ButlerPanelController(
         model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
-        settings: panelSettings
+        settings: panelSettings,
+        library: routineLibrary,
+        runner: routineRunner
     )
+    private lazy var routineSuggester = RoutineSuggester(library: routineLibrary, assist: assist) { [weak self] routine in
+        self?.butlerPanel.showRoutine(routine)
+    }
 
     private let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
@@ -92,6 +99,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         }
         // AXIsProcessTrusted() never prompts, so starting here keeps launch free of TCC prompts.
         assist.start()
+        assist.onApplied = { [weak self] app in
+            Task { await self?.routineLibrary.record(app: app, summary: ButlerCopy.applyDone) }
+        }
         privacyWatch = assist.$privacy.removeDuplicates().sink { [weak self] _ in
             Task { @MainActor in self?.refreshStatusBadge() }
         }
@@ -106,6 +116,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
                 appLogger.error("Failed to start butler-bridge AF_UNIX listener.")
             }
             await viewModel.bootstrap()
+            await routineLibrary.load()
+            routineSuggester.start()
             refreshStatusBadge()
         }
     }

@@ -101,4 +101,24 @@ public enum ButlerCopy {
     public static let candidateOpen = "Open"
     public static let candidateDismiss = "Dismiss suggestion"
     public static let candidateEscapeHint = "Press Escape to keep this for later."
+    public static func routineAppMissing(app: String) -> String { "Butler couldn't find \(app) on this Mac." }
+    public static func routineAppOpenFailed(app: String) -> String { "Butler couldn't open \(app)." }
+    public static let routineLinkRejected = "Butler only opens secure https links. Edit this step's link to continue."
+    public static let routineNoteFailed = "Butler couldn't save the note in your notes folder. Check the folder in Workflow Mirror."
+    public static func routineRan(name: String) -> String { "Ran routine \(name)" }
+    public static let routineSaveAs = "Save as routine"
+    public static let routineRun = "Run routine"
+    public static let routineDelete = "Delete routine"
+    public static let routineEmpty = "No routines yet. Run a command in the palette, then save it as a routine."
+    public static let routineApps = "Apps"
+    public static let routineFields = "Fields"
+    public static let routineActions = "Actions"
+    public static let routineSchedule = "Suggest every day at"
+    public static func routineTrigger(app: String) -> String { "Suggest when \(app) is open" }
+    public static let routineApprove = "Approve and run"
+    public static let eventsAllow = "Allow and run"
+    public static let historyTitle = "History"
+    public static let historyRetention = "Keep history"
+    public static let historyClear = "Clear history"
+    public static let historyEmpty = "Nothing yet."
 }

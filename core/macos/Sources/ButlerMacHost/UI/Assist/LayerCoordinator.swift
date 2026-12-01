@@ -23,9 +23,9 @@ final class LayerCoordinator {
     // MARK: Chip
 
     func showChip(style: OfferStyle, shortcut: String, appName: String, anchor: CGRect?,
-                  onOpen: @escaping () -> Void, onDisableApp: @escaping () -> Void) {
+                  label: String? = nil, onOpen: @escaping () -> Void, onDisableApp: @escaping () -> Void) {
         let size = chip.host(ChipView(style: style, shortcut: shortcut, appName: appName,
-                                      onOpen: onOpen, onDisableApp: onDisableApp))
+                                      onOpen: onOpen, onDisableApp: onDisableApp, labelOverride: label))
         chip.setFrame(frame(for: size, anchor: anchor), display: true)
         chip.orderFrontRegardless()
         NSAccessibility.post(element: chip, notification: .created)

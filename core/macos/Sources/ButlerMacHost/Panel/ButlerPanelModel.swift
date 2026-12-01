@@ -65,6 +65,8 @@ public final class ButlerPanelModel: ObservableObject {
 
     @Published public var instruction = ""
     @Published public private(set) var phase: Phase = .idle
+    /// The last plan the user ran by hand; it can be saved as a routine (task-uiux 6.3).
+    @Published public private(set) var completedPlan: PalettePlan?
 
     let assist: SelectionAssistController
     private let notes: LocalMarkdownNotesConnector
@@ -92,6 +94,7 @@ public final class ButlerPanelModel: ObservableObject {
     public func reset() {
         instruction = ""
         phase = .idle
+        completedPlan = nil
     }
 
     private func run(_ plan: PalettePlan) {
@@ -124,6 +127,7 @@ public final class ButlerPanelModel: ObservableObject {
                     return fail(ButlerCopy.resultFailed)
                 }
             }
+            completedPlan = plan
             phase = .done(output: result?.output ?? "", summary: done.joined(separator: ". "))
         }
     }

@@ -20,6 +20,9 @@ public final class SelectionAssistController: ObservableObject, CardActions {
     public var shortcutLabel: () -> String = { "⌥Space" }
     /// Called when the hotkey is pressed with nothing to act on (opens the Butler panel).
     public var onOpenPanel: (() -> Void)?
+    /// Called after a change is written, for history (never receives the text itself).
+    public var onApplied: ((_ app: String) -> Void)?
+    private var routineChipShown = false
 
     private let reducer = InteractionReducer()
     private let reader: AccessibilityReader
@@ -106,6 +109,30 @@ public final class SelectionAssistController: ObservableObject, CardActions {
         snapshot = nil
         send(.appDisabled)
         reader.refresh()
+    }
+
+    /// Shows a routine suggestion chip when no selection chip or card is active, keeping
+    /// one chip per context (task-uiux 3.2, 6.3). Returns whether it was shown.
+    @discardableResult
+    public func offerRoutine(label: String, appName: String, onOpen: @escaping () -> Void, onDismiss: @escaping () -> Void) -> Bool {
+        guard !paused else { return false }
+        switch state {
+        case .offering, .working: return false
+        case .dormant, .aware: break
+        }
+        routineChipShown = true
+        layers.showChip(style: .neutral, shortcut: shortcutLabel(), appName: appName, anchor: nil, label: label,
+                        onOpen: { [weak self] in self?.clearRoutineChip(); onOpen() },
+                        onDisableApp: { [weak self] in self?.clearRoutineChip(); onDismiss() })
+        announcer.announce(label)
+        return true
+    }
+
+    public func clearRoutineChip() {
+        guard routineChipShown else { return }
+        routineChipShown = false
+        if case .offering = state { return }
+        layers.hideChip()
     }
 
     public func forgetSession() {
@@ -257,6 +284,7 @@ public final class SelectionAssistController: ObservableObject, CardActions {
             appliedAtMs: clock.nowMs()
         )
         history.append(change)
+        onApplied?(snap.context.app)
         layers.flash(over: snap.anchor)
         announcer.announce(ButlerCopy.applyDone)
         return change

@@ -462,3 +462,25 @@ All Butler surfaces are `NSPanel`s, not regular windows. `NonStealingCapturePane
 - [ ] No text outside the selection or approved field is read, logged or stored.
 - [ ] Light, dark, increased contrast, Reduce Motion and Reduce Transparency screenshots reviewed.
 - [ ] `python3 .agents/skills/butler-verify-gate/scripts/run_gate.py` passes; `plans/PROGRESS.md` updated.
+
+---
+
+## 13.0 Delivery status (`feat/uiux-phases`, 2026-12-02)
+
+| Phase | Commit | Built | Verified automatically |
+|---|---|---|---|
+| Phase 1 | `3e6c879` | 1.1–1.3, 2.1–2.2, 3.1–3.3, 3.5–3.6, 4.1, 4.3, 4.4, 5.1, 5.4, 6.1, 6.4, 7.1–7.2, 8.1–8.2, 9.1–9.2 | Reducer, confidence, sensitivity, diff, placement and contract tests; token contrast and copy lint in CI |
+| Phase 2 | `69a5741` | 4.2, 5.3, 5.5, 3.4, 6.2, 10.1–10.2 | Hierarchy and palette tests; panel model tests; Chrome candidate tests and popup e2e |
+| Phase 3 | this commit | 5.2, 6.3, history with retention, audit events for routine and consent changes | Routine policy tests; encrypted routine/history persistence; runner confirmation and consent gates |
+
+**Still needs hands-on QA (cannot be automated in this environment):**
+- Selection flow in real apps (Mail, Notes, TextEdit, Pages): chip placement, Apply, Undo, host ⌘Z interplay (8.2 step 2 relies on Butler's own Undo; registering with the host app's undo manager through Accessibility is not possible for most apps).
+- VoiceOver walkthrough of 6.1 and announcement timing while typing (9.1).
+- Instruments check that no Accessibility call runs on the main thread (4.1).
+- Light, dark, increased-contrast, Reduce Motion and Reduce Transparency screenshot review of chip, card, confirmation and panel (6.4 snapshot tests are not yet written).
+- `axe-core` run on the Chrome popup (9.2).
+- On-device model availability: Explain/Improve/Extract need Apple Intelligence on macOS 26; elsewhere Butler shows the Restricted state.
+
+**Known gaps:**
+- Chrome Building-mode recordings stay in `chrome.storage.local`; `butler-bridge` has no message type to hand them to macOS, so they cannot become routines yet.
+- The Accessibility selection-assistant exception is not yet written into `.agents/rules/macos.md` / `core/macos/AGENTS.md` (needs owner sign-off, see 0.0).
