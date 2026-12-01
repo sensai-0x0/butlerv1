@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { SITE_PRESETS } from '@/core/sites';
 import type { Settings, SettingsPatch } from '@/core/settings';
 import type { BridgeStatus } from '@/contracts/messages';
-import { SPRING } from '@/ui/tokens';
+import { TRANSITION } from '@/ui/tokens';
 import { Switch } from './Switch';
 import { SyncNote } from './SyncNote';
 import { releaseSites, requestSites } from './permissions';
@@ -32,7 +32,7 @@ export function SettingsSheet({ settings, bridge, onPatch, onSitesChanged, onClo
       initial={{ x: 24, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 24, opacity: 0 }}
-      transition={SPRING.ui}
+      transition={TRANSITION.base}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();

@@ -4,7 +4,7 @@ import Foundation
 
 /// The blocking part of reading a selection. Runs on the reader's background queue.
 /// Order matters: sensitivity is decided from structure before any text is read.
-enum SelectionReading {
+public enum SelectionReading {
     private static let editableRoles: Set<String> = ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"]
     private static let mailBundles: Set<String> = ["com.apple.mail", "com.microsoft.Outlook"]
 
@@ -29,8 +29,12 @@ enum SelectionReading {
 
         let editable = editableRoles.contains(traits.role) || focused.isSettable(kAXSelectedTextAttribute)
         let words = text.split(whereSeparator: \.isWhitespace).count
-        let task: ContextObject.LikelyTask? = editable && input.bundleID.map(mailBundles.contains) == true
-            ? .emailReply : nil
+        // Levels 2–3 of the context hierarchy; explicit intent (level 1) arrives later via the palette.
+        let resolved = ContextHierarchy.resolve(ContextEvidence(
+            activeSurface: editable && input.bundleID.map(mailBundles.contains) == true ? .emailReply : nil,
+            contentSemantics: ContextHierarchy.semantics(of: text, editable: editable)
+        ))
+        let task = resolved.task
         let score = ConfidenceScorer().score(
             ContextSignals(
                 appSupported: input.supported,
@@ -64,7 +68,7 @@ enum SelectionReading {
         return .selection(SelectionSnapshot(context: context, anchor: anchor, element: focused, range: range, pid: input.pid))
     }
 
-    enum WriteResult: Equatable {
+    public enum WriteResult: Equatable, Sendable {
         case written
         case selectionChanged
         case notWritable

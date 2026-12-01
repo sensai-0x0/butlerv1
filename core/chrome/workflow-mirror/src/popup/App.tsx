@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { PresenceView } from '@/contracts/messages';
 import type { SettingsPatch } from '@/core/settings';
+import { COPY } from '@/ui/copy.generated';
+import { TRANSITION } from '@/ui/tokens';
 import { BrandMark } from './BrandMark';
+import { CandidateCard } from './CandidateCard';
 import { BuildingPanel } from './BuildingPanel';
 import { ListeningPanel } from './ListeningPanel';
 import { ModeDial } from './ModeDial';
@@ -82,7 +85,7 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.16 }}
+            transition={TRANSITION.base}
           >
             {paused ? (
               <Paused onResume={() => patch({ enabled: true })} />
@@ -93,18 +96,27 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
                 onDiscard={() => send({ type: 'discard-recording' })}
               />
             ) : (
-              <ListeningPanel
+              <div className="space-y-3">
+                {view.candidate && (
+                  <CandidateCard
+                    candidate={view.candidate}
+                    onOpen={() => send({ type: 'candidate-decision', choice: 'open' })}
+                    onDismiss={() => send({ type: 'candidate-decision', choice: 'dismiss' })}
+                  />
+                )}
+                <ListeningPanel
                 trail={view.trail}
                 patterns={view.patterns}
                 learningEnabled={settings.learningEnabled}
                 onOpenSettings={() => setSettingsOpen(true)}
-              />
+                />
+              </div>
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      <SyncNote bridge={view.bridge} />
+      <SyncNote bridge={view.bridge} paused={paused} />
     </div>
   );
 }
@@ -112,9 +124,9 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
 function Paused({ onResume }: { onResume: () => void }) {
   return (
     <div className="space-y-2">
-      <p className="text-[12.5px]">Butler is paused. Nothing is being watched or recorded.</p>
+      <p className="text-[12.5px]">{COPY.pausedMessage}</p>
       <button type="button" onClick={onResume} className="h-8 rounded-lg bg-ink px-3 text-[12.5px] font-medium text-surface">
-        Resume Butler
+        {COPY.pausedResume}
       </button>
     </div>
   );

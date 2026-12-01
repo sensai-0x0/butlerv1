@@ -44,6 +44,11 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private let permission = AccessibilityPermission()
     private let appPolicy = AppPolicy()
     private lazy var assist = SelectionAssistController(permission: permission, policy: appPolicy)
+    private let panelSettings = PanelSettingsModel()
+    private lazy var butlerPanel = ButlerPanelController(
+        model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
+        settings: panelSettings
+    )
 
     private let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
@@ -75,7 +80,16 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             self?.assist.hotkeyPressed()
         }
         assist.shortcutLabel = { [weak self] in self?.hotkeyManager?.active?.label ?? "" }
-        assist.onOpenPanel = { [weak self] in self?.openConsoleFromMenu() }
+        assist.onOpenPanel = { [weak self] in self?.butlerPanel.toggle() }
+        panelSettings.onHotkeyChange = { [weak self] combo in
+            self?.hotkeyManager?.register(preferred: combo)
+            return self?.hotkeyManager?.fallbackMessage
+        }
+        panelSettings.onTogglePause = { [weak self] in self?.toggleButlerEnabledFromMenu() }
+        panelSettings.onOpenConsole = { [weak self] in
+            self?.butlerPanel.hide()
+            self?.openConsoleFromMenu()
+        }
         // AXIsProcessTrusted() never prompts, so starting here keeps launch free of TCC prompts.
         assist.start()
         privacyWatch = assist.$privacy.removeDuplicates().sink { [weak self] _ in
@@ -202,23 +216,29 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
 
         let shortcut = hotkeyManager?.active.map { " (\($0.label))" } ?? ""
-        menu.addItem(NSMenuItem(title: ButlerCopy.menuOpen + shortcut, action: #selector(openConsoleFromMenu), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuOpen + shortcut, action: #selector(openButlerPanel), keyEquivalent: ""))
         if let candidate = viewModel.activeCandidate {
             menu.addItem(NSMenuItem(title: "Butler · 1 — \(candidate.targetSummary)", action: #selector(openConsoleFromMenu), keyEquivalent: ""))
         }
         let pauseTitle = viewModel.butlerEnabled ? ButlerCopy.menuPause : ButlerCopy.menuResume
         menu.addItem(NSMenuItem(title: pauseTitle, action: #selector(toggleButlerEnabledFromMenu), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuWhatCanSee, action: #selector(openWhatButlerSees), keyEquivalent: ""))
         if !permission.isTrusted || !appPolicy.onboarded {
             menu.addItem(NSMenuItem(title: ButlerCopy.permissionAccessibilityOpen + "…", action: #selector(showAccessibilityOnboarding), keyEquivalent: ""))
         }
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: ButlerCopy.menuSettings, action: #selector(openConsoleFromMenu), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuSettings, action: #selector(openButlerSettings), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuWorkflowMirror, action: #selector(openConsoleFromMenu), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: ButlerCopy.menuQuit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
 
         statusItem?.menu = menu
         button.performClick(nil)
         statusItem?.menu = nil
     }
+
+    @objc private func openButlerPanel() { butlerPanel.show() }
+    @objc private func openWhatButlerSees() { butlerPanel.show(full: true) }
+    @objc private func openButlerSettings() { butlerPanel.show(full: true, settingsTab: true) }
 
     /// Explains Accessibility access before opening System Settings (task-uiux 5.1).
     @objc private func showAccessibilityOnboarding() {
@@ -245,6 +265,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await viewModel.setButlerEnabled(!viewModel.butlerEnabled)
             assist.setPaused(!viewModel.butlerEnabled)
+            panelSettings.setPaused(!viewModel.butlerEnabled)
             refreshStatusBadge()
         }
     }

@@ -87,4 +87,18 @@ public enum ButlerCopy {
     public static let settingsHotkey = "Shortcut"
     public static func settingsHotkeyFallback(wanted: String, active: String) -> String { "\(wanted) is used by another app, so Butler is using \(active)." }
     public static let settingsApps = "Apps Butler can help in"
+    public static let menuWorkflowMirror = "Workflow Mirror…"
+    public static let panelSession = "This session"
+    public static func panelReplaced(text: String) -> String { "Replaced “\(text)”" }
+    public static let panelNotesFolderMissing = "Choose a notes folder in Workflow Mirror first, then try again."
+    public static let panelPlacement = "Panel position"
+    public static let syncConnected = "Settings synced with Butler for Mac"
+    public static let syncConnecting = "Connecting to Butler for Mac"
+    public static let syncOffline = "Butler for Mac isn’t running. Showing your last synced settings."
+    public static let pausedMessage = "Butler is paused. Nothing is being watched or recorded."
+    public static let pausedResume = "Resume Butler"
+    public static let candidateLabel = "Suggested next step"
+    public static let candidateOpen = "Open"
+    public static let candidateDismiss = "Dismiss suggestion"
+    public static let candidateEscapeHint = "Press Escape to keep this for later."
 }

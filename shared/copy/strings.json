@@ -6,7 +6,6 @@
   "context.uncertain": "Butler isn't sure what this is. What would you like to do?",
   "chip.neutral": "Butler can help",
   "chip.accessibilityHelp": "Opens Butler's actions for this selection. Shortcut {shortcut}.",
-
   "action.explain": "Explain",
   "action.improve": "Improve wording",
   "action.extract": "Extract key points",
@@ -21,26 +20,21 @@
   "action.cancel": "Cancel",
   "action.continue": "Continue",
   "action.copyResult": "Copy result",
-
   "apply.confirm": "Replace selected text with the suggested revision?",
   "apply.done": "Replaced selection.",
   "apply.undone": "Restored the original text.",
   "apply.selectionChanged": "Butler couldn't apply this because the selection changed. Select the text again to retry.",
   "apply.writeFailed": "{app} doesn't let Butler edit this field. Copy the result and paste it instead.",
-
   "result.thinking": "Working on this selection…",
   "result.ready": "Review the suggestion before applying it.",
   "result.needsInput": "Which part should Butler focus on?",
   "result.failed": "Butler couldn't finish this. Try again, or copy the text and edit it by hand.",
   "result.restricted.model": "On-device processing isn't available on this Mac, so selection actions are off. Turn on Apple Intelligence in System Settings to use them.",
   "result.restricted.permission": "Butler needs Accessibility access to read your selection. Open Privacy & Security to allow it.",
-
   "diff.removed": "Removed",
   "diff.added": "Added",
   "diff.showFull": "Show full change",
-
   "failure.readField": "Butler couldn't read this field. Try selecting the text instead.",
-
   "permission.accessibility.title": "Butler needs Accessibility access to understand the app you're using.",
   "permission.accessibility.body": "It can read the active window's structure and text context to offer relevant help. Butler does not need this permission to use its own notes, settings, or manually pasted text.",
   "permission.accessibility.open": "Open Privacy & Security",
@@ -49,7 +43,6 @@
   "permission.accessibility.granted": "Access granted. Select some text in any app to try Butler.",
   "permission.events.title": "Butler needs permission to interact with apps on your behalf.",
   "permission.events.body": "This lets it apply an edit, fill a form, or complete an action only after you approve it.",
-
   "privacy.localOnly": "Local only",
   "privacy.localOnly.detail": "Context is processed on this Mac.",
   "privacy.cloud": "Cloud processing",
@@ -61,7 +54,6 @@
   "privacy.sensitive": "Sensitive content",
   "privacy.sensitive.detail": "This looks private. Butler won't read it unless you allow it.",
   "privacy.sensitive.allow": "Allow once",
-
   "menu.open": "Open Butler",
   "menu.pause": "Pause Butler",
   "menu.resume": "Resume Butler",
@@ -69,7 +61,6 @@
   "menu.settings": "Settings…",
   "menu.quit": "Quit Butler",
   "menu.dontHelpIn": "Don't help in {app}",
-
   "see.title": "What Butler can see now",
   "see.app": "Focused app",
   "see.enabled": "Butler in this app",
@@ -80,21 +71,32 @@
   "see.destination": "Where it's processed",
   "see.retention": "How long it's kept",
   "see.forget": "Forget this session",
-
   "palette.placeholder": "Tell Butler what to do",
   "palette.planTitle": "Butler will",
   "palette.scope": "Affects {scope}",
   "palette.confirm": "Continue?",
   "palette.readOnly": "Nothing will be changed.",
-
   "routine.suggest": "Run your {name} routine?",
   "routine.firstRun": "Review what this routine will touch before its first run.",
   "routine.scopeChanged": "This routine's scope changed. Review it before running.",
   "routine.touches": "Touches {count} apps and {actions} actions",
   "routine.saved": "Saved routine {name}.",
   "routine.deleted": "Deleted routine {name}.",
-
   "settings.hotkey": "Shortcut",
   "settings.hotkeyFallback": "{wanted} is used by another app, so Butler is using {active}.",
-  "settings.apps": "Apps Butler can help in"
+  "settings.apps": "Apps Butler can help in",
+  "menu.workflowMirror": "Workflow Mirror…",
+  "panel.session": "This session",
+  "panel.replaced": "Replaced “{text}”",
+  "panel.notesFolderMissing": "Choose a notes folder in Workflow Mirror first, then try again.",
+  "panel.placement": "Panel position",
+  "sync.connected": "Settings synced with Butler for Mac",
+  "sync.connecting": "Connecting to Butler for Mac",
+  "sync.offline": "Butler for Mac isn’t running. Showing your last synced settings.",
+  "paused.message": "Butler is paused. Nothing is being watched or recorded.",
+  "paused.resume": "Resume Butler",
+  "candidate.label": "Suggested next step",
+  "candidate.open": "Open",
+  "candidate.dismiss": "Dismiss suggestion",
+  "candidate.escapeHint": "Press Escape to keep this for later."
 }

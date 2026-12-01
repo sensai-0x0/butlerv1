@@ -1,33 +1,18 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/schibsted-grotesk';
+@import '../../ui/tokens.generated.css';
 
-/* Colours from the enso logo. Light: paper and ink. Dark: ink-green cloth, paper text.
-   Enso green = listening, seal red = recording. */
+/* Popup aliases over the generated tokens (shared/design/tokens.json).
+   Enso green = listening (accent), seal red = recording. */
 :root {
-  --surface: #f7f8f7;
-  --raised: #ffffff;
-  --ink: #2f4437;
-  --muted: #5d6a62;
-  --line: #dbe1dc;
-  --listen: #4a6656;
-  --record: #b5412f;
-  --on-accent: #ffffff;
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --listen: var(--accent);
   --mark-plate: transparent;
-  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #17201b;
-    --raised: #212c26;
-    --ink: #e7ece8;
-    --muted: #9aa79f;
-    --line: #2f3b34;
-    --listen: #8fb09b;
-    --record: #e2705b;
-    --on-accent: #17201b;
     --mark-plate: #f7f8f7;
-    color-scheme: dark;
   }
 }
 
@@ -40,7 +25,7 @@
   --color-listen: var(--listen);
   --color-record: var(--record);
   --color-on-accent: var(--on-accent);
-  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
 }
 
 html,

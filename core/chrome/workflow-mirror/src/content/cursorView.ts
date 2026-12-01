@@ -1,5 +1,5 @@
 import { animate } from 'motion';
-import { COLORS, SPRING } from '@/ui/tokens';
+import { COLORS, SPRING, TRANSITION } from '@/ui/tokens';
 import type { CursorConfig } from '@/contracts/messages';
 
 /** Offset from the real pointer so Butler never covers what the user is pointing at. */
@@ -114,7 +114,7 @@ export class CursorView {
     if (!this.present) {
       this.present = true;
       this.bead.style.transform = `translate(${target.x}px, ${target.y}px)`;
-      animate(this.bead, { opacity: 1, scale: [0.4, 1] }, { duration: this.reduced ? 0 : 0.18 });
+      animate(this.bead, { opacity: 1, scale: [0.4, 1] }, this.reduced ? { duration: 0 } : TRANSITION.fast);
       return;
     }
     if (this.reduced) {
@@ -127,7 +127,7 @@ export class CursorView {
   leave(): void {
     if (!this.present) return;
     this.present = false;
-    animate(this.bead, { opacity: 0 }, { duration: this.reduced ? 0 : 0.18 });
+    animate(this.bead, { opacity: 0 }, this.reduced ? { duration: 0 } : TRANSITION.fast);
   }
 
   stitch(x: number, y: number): void {
@@ -170,7 +170,7 @@ export class CursorView {
         backgroundColor: building ? COLORS.record : `${COLORS.record}00`,
         boxShadow: building ? `0 1px 6px ${COLORS.record}55` : `0 0 0 ${COLORS.record}00`,
       },
-      this.reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 32 },
+      this.reduced ? { duration: 0 } : TRANSITION.base,
     );
     if (!building && !this.reduced) {
       animate(this.dot, { scale: [1, 1.18, 1] }, { duration: 2.4, repeat: Infinity, ease: 'easeInOut' });
@@ -181,7 +181,7 @@ export class CursorView {
 
   private bumpCount(value: number): void {
     this.count.textContent = String(value);
-    if (!this.reduced) animate(this.count, { y: [-6, 0], opacity: [0, 1] }, { duration: 0.2 });
+    if (!this.reduced) animate(this.count, { y: [-6, 0], opacity: [0, 1] }, TRANSITION.fast);
   }
 
   private drawThread(): void {

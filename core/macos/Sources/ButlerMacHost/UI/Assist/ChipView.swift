@@ -6,7 +6,9 @@ import SwiftUI
 struct ChipView: View {
     let style: OfferStyle
     let shortcut: String
+    let appName: String
     let onOpen: () -> Void
+    let onDisableApp: () -> Void
 
     @State private var shown = false
 
@@ -34,6 +36,9 @@ struct ChipView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button(ButlerCopy.menuDontHelpIn(app: appName), action: onDisableApp)
+        }
         .fixedSize()
         .padding(4)
         .opacity(shown ? 1 : 0)

@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import Foundation
 
 /// A global shortcut Butler can register.
-public struct HotkeyCombo: Equatable, Sendable, Identifiable {
+public struct HotkeyCombo: Hashable, Sendable, Identifiable {
     public let id: String
     public let keyCode: UInt32
     public let modifiers: UInt32

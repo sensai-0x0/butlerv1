@@ -75,6 +75,39 @@ public final class SelectionAssistController: ObservableObject, CardActions {
         }
     }
 
+    /// The selection Butler can currently act on, if any.
+    public var currentContext: ContextObject? { snapshot?.context }
+
+    /// Runs an action on the current selection with the on-device model (used by the palette).
+    public func runModel(_ action: AssistAction) async throws -> AssistResult {
+        guard let text = snapshot?.context.textBlock?.text else { throw OnDeviceModelError.unavailable }
+        guard case .available = await model.availability() else { throw OnDeviceModelError.unavailable }
+        return AssistResult(action: action, original: text, output: try await model.run(action, text: text))
+    }
+
+    /// Writes an already-confirmed result over the current selection and records it for Undo.
+    public func writeConfirmed(_ result: AssistResult) async -> SelectionReading.WriteResult {
+        guard let snap = snapshot else { return .selectionChanged }
+        let outcome = await withCheckedContinuation { continuation in
+            axQueue.async {
+                continuation.resume(returning: SelectionReading.replace(
+                    in: snap.element, range: snap.range, expected: result.original, with: result.output
+                ))
+            }
+        }
+        if outcome == .written { recordApplied(result, snapshot: snap) }
+        return outcome
+    }
+
+    /// "Don't help in {App}" from the chip's context menu (task-uiux 5.5).
+    public func disableCurrentApp() {
+        guard let bundleID = snapshot?.context.bundleID ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
+        policy.setEnabled(false, bundleID: bundleID)
+        snapshot = nil
+        send(.appDisabled)
+        reader.refresh()
+    }
+
     public func forgetSession() {
         history = []
         suppressed = []
@@ -130,9 +163,14 @@ public final class SelectionAssistController: ObservableObject, CardActions {
             if case .working = previous { undoTask?.cancel() }
         case let .offering(_, style):
             layers.hideCard()
-            layers.showChip(style: style, shortcut: shortcutLabel(), anchor: snapshot?.anchor) { [weak self] in
-                self?.send(.openChip)
-            }
+            layers.showChip(
+                style: style,
+                shortcut: shortcutLabel(),
+                appName: snapshot?.context.app ?? "",
+                anchor: snapshot?.anchor,
+                onOpen: { [weak self] in self?.send(.openChip) },
+                onDisableApp: { [weak self] in self?.disableCurrentApp() }
+            )
             if case .offering = previous {} else { announcer.announce(ButlerCopy.contextDetected) }
         case let .working(session):
             guard let ctx = session.context else {
@@ -199,23 +237,29 @@ public final class SelectionAssistController: ObservableObject, CardActions {
     private func finishWrite(_ outcome: SelectionReading.WriteResult, result: AssistResult, snapshot snap: SelectionSnapshot) {
         switch outcome {
         case .written:
-            let change = AppliedChange(
-                contextVersion: snap.context.versionKey,
-                originalText: result.original,
-                originalRange: [snap.range.location, snap.range.length],
-                replacement: result.output,
-                appliedAtMs: clock.nowMs()
-            )
-            history.append(change)
-            layers.flash(over: snap.anchor)
+            let change = recordApplied(result, snapshot: snap)
             send(.resultChanged(.applied(change)))
-            announcer.announce(ButlerCopy.applyDone)
             scheduleUndoExpiry()
         case .selectionChanged:
             send(.resultChanged(.failed(reason: ButlerCopy.applySelectionChanged)))
         case .notWritable:
             send(.resultChanged(.failed(reason: ButlerCopy.applyWriteFailed(app: snap.context.app))))
         }
+    }
+
+    @discardableResult
+    private func recordApplied(_ result: AssistResult, snapshot snap: SelectionSnapshot) -> AppliedChange {
+        let change = AppliedChange(
+            contextVersion: snap.context.versionKey,
+            originalText: result.original,
+            originalRange: [snap.range.location, snap.range.length],
+            replacement: result.output,
+            appliedAtMs: clock.nowMs()
+        )
+        history.append(change)
+        layers.flash(over: snap.anchor)
+        announcer.announce(ButlerCopy.applyDone)
+        return change
     }
 
     private func scheduleUndoExpiry() {
@@ -227,7 +271,7 @@ public final class SelectionAssistController: ObservableObject, CardActions {
         }
     }
 
-    func undo() {
+    public func undo() {
         guard let snap = snapshot, let change = history.last else { return }
         let range = CFRange(location: change.replacementRange[0], length: change.replacementRange[1])
         axQueue.async { [weak self] in
