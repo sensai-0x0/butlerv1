@@ -1,0 +1,69 @@
+import { expect, test } from './fixtures';
+
+const SHOTS = process.env.BUTLER_SCREENSHOTS;
+
+/** Saves a settled screenshot when BUTLER_SCREENSHOTS points at a directory. */
+async function shoot(page: import('@playwright/test').Page, name: string) {
+  if (!SHOTS) return;
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+async function openPopup(context: import('@playwright/test').BrowserContext, extensionId: string) {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 288, height: 420 });
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  return page;
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`popup (${scheme})`, () => {
+    test.use({ colorScheme: scheme });
+
+    test('first run offers a starter set of sites, then lands in listening', async ({ context, extensionId }) => {
+      const page = await openPopup(context, extensionId);
+      await expect(page.getByRole('heading', { name: 'Where should Butler listen?' })).toBeVisible();
+      await expect(page.getByRole('checkbox', { name: 'GitHub' })).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByRole('checkbox', { name: 'Notion' })).toHaveAttribute('aria-checked', 'false');
+      await expect(page.getByRole('switch', { name: /Learn my habits/ })).toHaveAttribute('aria-checked', 'false');
+      await shoot(page, `onboarding-${scheme}`);
+
+      await page.getByRole('button', { name: 'Not now' }).click();
+      await expect(page.getByRole('radio', { name: /Listening/ })).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByRole('status')).toContainText('Butler for Mac isn’t running');
+      await shoot(page, `listening-${scheme}`);
+    });
+
+    test('switches to building with the keyboard and back with discard', async ({ context, extensionId }) => {
+      const page = await openPopup(context, extensionId);
+      await page.getByRole('button', { name: 'Not now' }).click();
+
+      await page.getByRole('radio', { name: /Listening/ }).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByRole('radio', { name: /Building/ })).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByRole('button', { name: 'Save workflow' })).toBeDisabled();
+      await shoot(page, `building-${scheme}`);
+
+      await page.getByRole('button', { name: 'Discard' }).click();
+      await expect(page.getByRole('radio', { name: /Listening/ })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    test('settings sheet opens, pauses Butler, and closes with Escape', async ({ context, extensionId }) => {
+      const page = await openPopup(context, extensionId);
+      await page.getByRole('button', { name: 'Not now' }).click();
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+
+      const sheet = page.getByRole('region', { name: 'Settings' });
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole('switch', { name: /GitHub/ })).toHaveAttribute('aria-checked', 'false');
+      await shoot(page, `settings-${scheme}`);
+
+      await sheet.getByRole('switch', { name: 'Butler is on' }).click();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(page.getByText('Butler is paused.')).toBeVisible();
+      await expect(page.getByRole('radio', { name: /Building/ })).toBeDisabled();
+      await shoot(page, `paused-${scheme}`);
+    });
+  });
+}

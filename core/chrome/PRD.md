@@ -46,9 +46,16 @@ The **Butler Chrome Extension** (`core/chrome/`) is a thin, least-privilege **ca
 ### Explicitly Out of Scope (v1 Non-Goals)
 - Forbidden MV3 permissions: `tabs`, `cookies`, `webRequest`, `webRequestBlocking`, `clipboardRead`, `<all_urls>`, or broad `host_permissions`.
 - Generic cross-site DOM automation or auto-submitting forms/comments/posts.
-- Passive background page scraping, continuous `MutationObserver` scanning, or keystroke/IME listeners.
+- Passive background page scraping, continuous `MutationObserver` scanning, or keystroke/IME listeners. (The hybrid listening mode in §2.1 observes structural navigation signals only, never page content.)
 - Injecting persistent wrapper DOM nodes (`<span>`, `<mark>`) into host or `contenteditable` elements.
 - Storing long-term workflow memory, LLM keys, or credentials inside the browser extension.
+
+### 2.1 Presence: Listening ⇄ Building (hybrid, approved 2026-12-02)
+- **Compact popup (288 px):** a two-position mode dial (Listening / Building), a one-line window/tab context summary across all windows, then either the listening trail + learned habits or the in-progress recording with Save / Discard. Settings are a single in-place view: kill switch, learning opt-in, cursor visibility, watched sites.
+- **Starter options:** first run offers preset sites (GitHub, Linear suggested; Notion, Google Docs, ChatGPT, Claude available) plus cursor and learning toggles. Nothing runs until Chrome grants each origin.
+- **On-page presence cursor:** brass bead while listening; carmine pill with step count while building, leaving cross-stitches joined by a dashed thread that age out after 9 s. Granted origins only, closed shadow root, `pointer-events: none`.
+- **Settings mirror Butler for Mac:** `enabled`, `learningEnabled`, `consentGeneration` come from `hello_ack`/`consent_update` and are written back as `consent_update`; a `chrome.storage.local` cache covers the Mac app being offline. Chrome-only keys: `showCursor`, `siteIds`, `onboarded`.
+- **Open item:** saved workflow recordings are held in `chrome.storage.local` (max 20) until `butler-bridge` gains a message type for workflow drafts.
 
 ---
 

@@ -131,7 +131,7 @@ def scan_directory(root: Path) -> int:
         return 0
 
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in {".git", "node_modules", "dist", "build"}]
+        dirnames[:] = [d for d in dirnames if d not in {".git", "node_modules", "dist", "build", ".output", ".wxt"}]
         for filename in filenames:
             file_path = Path(dirpath) / filename
             if not is_chrome_target(str(file_path)):

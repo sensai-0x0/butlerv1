@@ -6,11 +6,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Butler is a "Grammarly for workflows" engine: it notices the workflows a user repeats (across IDEs, harnesses like Claude Code, LLM chats, and document writing) and offers the right next step just in time — a quiet cue, a reason on request, and an explicit choice before anything happens.
 
-**There is no code yet.** The repo currently holds design docs only:
+Code lives in `core/` (see `README.md`, `AGENTS.md`, and each `core/*/AGENTS.md`, which take precedence for their directory):
 
-- `docs/*.pdf` — source design documents (do not edit).
-- `docs/processed/*.md` — Markdown conversions of those PDFs (frontmatter `title` + `source`). Read these instead of the PDFs. Tables and diagrams came through OCR/layout extraction, so cross-check the PDF when a table cell looks garbled.
-- `plans/` — empty; intended for implementation plans.
+- `core/macos/` — Swift `Butler.app` (owns planning, memory, consent) plus `butler-bridge-host`.
+- `core/chrome/workflow-mirror/` — WXT + React 19 + Tailwind v4 MV3 extension: compact popup (Listening ⇄ Building), runtime-registered presence cursor on user-granted sites, settings mirrored from the Mac app over `butler-bridge`.
+- `shared/schemas/` — canonical JSON Schemas; TS/Swift types mirror them.
+- `docs/processed/*.md` — Markdown conversions of the design PDFs in `docs/` (OCR'd tables may be garbled; cross-check the PDF).
+
+Chrome extension commands (run in `core/chrome/workflow-mirror/`, bun only):
+
+```sh
+bun install            # also runs `wxt prepare`
+bun run dev            # WXT dev build with reload
+bun run build          # production MV3 bundle in .output/chrome-mv3
+bun run lint && bun run typecheck
+bun run test           # Vitest unit tests (src/**/*.test.ts)
+bunx vitest run src/core/presence.test.ts -t "learns transitions"   # single test
+bun run test:e2e       # build + Playwright: loads the unpacked extension, drives the popup
+```
+
+From the repo root, `python3 .agents/hooks/chrome-guard.py --scan core/chrome` enforces the MV3 guardrails.
 
 Key docs, in reading order:
 1. `butler-your-work-one-step-ahead.md` — product vision and the three generations.
