@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { SITE_PRESETS } from '@/core/sites';
 import type { Settings, SettingsPatch } from '@/core/settings';
-import type { BridgeStatus } from '@/contracts/messages';
+import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
 import { SPRING } from '@/ui/tokens';
 import { Switch } from './Switch';
 import { SyncNote } from './SyncNote';
@@ -11,13 +11,14 @@ import { releaseSites, requestSites } from './permissions';
 type Props = Readonly<{
   settings: Settings;
   bridge: BridgeStatus;
+  bridgeOffline: BridgeOfflineReason | null;
   onPatch: (patch: SettingsPatch) => void;
   onSitesChanged: () => void;
   onClose: () => void;
 }>;
 
 /** Replaces the main view; the popup resizes to fit. Three switches and a site list. */
-export function SettingsSheet({ settings, bridge, onPatch, onSitesChanged, onClose }: Props) {
+export function SettingsSheet({ settings, bridge, bridgeOffline, onPatch, onSitesChanged, onClose }: Props) {
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => backRef.current?.focus(), []);
 
@@ -91,7 +92,7 @@ export function SettingsSheet({ settings, bridge, onPatch, onSitesChanged, onClo
         </div>
       </div>
 
-      <SyncNote bridge={bridge} />
+      <SyncNote bridge={bridge} offline={bridgeOffline} />
     </motion.section>
   );
 }

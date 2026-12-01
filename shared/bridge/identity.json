@@ -1,0 +1,8 @@
+{
+  "$comment": "Single source of truth for how Butler for Mac and the Chrome extension recognise each other. The extension ID is derived from publicKey (SHA-256 of the DER key, first 32 hex digits mapped 0-f -> a-p). Both test suites check their constants against this file.",
+  "nativeHostName": "com.metacogna.butler.bridge",
+  "chromeExtension": {
+    "id": "copcmgjiilhjekhdfafomgmflmjddaoj",
+    "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6RiPOkzn25b+y+MbG6bfEdVn+mytJAsb2TXLPi+kyltwRcqP70l4EB1rZzmWLgopj+tn9khDMHfSsqslKmW4FMunAVIvK1FhKyRBjVqSOmLpiQz7V9FU3qnf5cjHqGcZn1GRzJnHSsZXlTB5SWS7Klp75r+15EviaHTPlBTsB/9DCJp6pki+6LOkHvpjx4+kOZJyvyTsiEH/Mat5jkG+EPftWk4QId1RMrq2XfMe3FssB0N+6ZVCPjQH5JRBjiArHp2nm0SuulwXUoKh6LyqGGeyPvzSASou4vy/2EpCfTBQ+8iAdlsgpUJyf0RuNU3R5TjzM1BBlVvl9sUlPkjczwIDAQAB"
+  }
+}

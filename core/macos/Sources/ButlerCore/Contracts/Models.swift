@@ -796,6 +796,8 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         case executeAction = "execute_action"
         case actionResult = "action_result"
         case consentUpdate = "consent_update"
+        /// Sent by `butler-bridge-host` itself (not the Mac app) when it can't reach the app.
+        case hostStatus = "host_status"
     }
 
     public var protocolVersion: Int

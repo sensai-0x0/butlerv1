@@ -1,3 +1,4 @@
+import ButlerCore
 import Darwin
 import Foundation
 
@@ -13,7 +14,7 @@ private enum BridgeHostShim {
 
         let sockFD = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard sockFD >= 0 else {
-            writeStructuredError("socket_create_failed")
+            // Internal failure: exit non-zero so Chrome reports an unknown offline reason.
             return 1
         }
         defer { Darwin.close(sockFD) }
@@ -22,7 +23,6 @@ private enum BridgeHostShim {
         addr.sun_family = sa_family_t(AF_UNIX)
         let bytes = Array(sockPath.utf8CString)
         guard bytes.count <= MemoryLayout.size(ofValue: addr.sun_path) else {
-            writeStructuredError("socket_path_too_long")
             return 1
         }
         withUnsafeMutableBytes(of: &addr.sun_path) { dest in
@@ -37,7 +37,7 @@ private enum BridgeHostShim {
             }
         }
         guard connectRes == 0 else {
-            writeStructuredError("mac_host_unavailable")
+            writeMacNotRunning()
             return 0
         }
 
@@ -64,6 +64,13 @@ private enum BridgeHostShim {
 
         group.wait()
         return 0
+    }
+
+    /// Tells Chrome the Mac app isn't running, as a schema-valid `host_status` envelope.
+    private static func writeMacNotRunning() {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        guard let frame = try? BridgeHostStatus.frame(BridgeHostStatus.macNotRunning(nowMs: nowMs)) else { return }
+        _ = writeAll(frame, to: STDOUT_FILENO)
     }
 
     private static func readFrame(from fd: Int32) -> Data? {
@@ -110,14 +117,6 @@ private enum BridgeHostShim {
         }
     }
 
-    private static func writeStructuredError(_ status: String) {
-        let json = "{\"protocolVersion\":1,\"status\":\"\(status)\"}"
-        let body = Data(json.utf8)
-        var len = UInt32(body.count).littleEndian
-        var frame = Data(bytes: &len, count: 4)
-        frame.append(body)
-        _ = writeAll(frame, to: STDOUT_FILENO)
-    }
 }
 
 exit(BridgeHostShim.run())

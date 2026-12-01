@@ -7,7 +7,7 @@ scope: core/chrome/workflow-mirror
 
 How to test, build, load, and run the Butler MV3 extension (`core/chrome/workflow-mirror/`), and how to link it to Butler for Mac.
 
-> **Branch note.** The WXT extension described here lives on `feat/brand-logo` (commit `222a80e`) and has not been merged to `main` yet. On `main`, `workflow-mirror/` is still the old Vite scaffold. Run `git switch feat/brand-logo` before following these steps.
+> **Branch note.** The WXT extension is on `develop`. Automatic bridge setup (pinned ID, manifest install on launch, offline reasons) comes from `feat/sun-14-bridge-setup` until that merges.
 
 ## What you get
 
@@ -101,25 +101,34 @@ The **Settings** sheet (gear icon) lets you pause Butler, hide the cursor, chang
 
 ## Linking to Butler for Mac
 
-Without the Mac app the extension works on its own. The sync line reads *"Butler for Mac isn't running. Showing your last synced settings."* To link the two:
+Without the Mac app the extension works on its own. To link the two:
 
 1. Build and launch the Mac app (from `core/macos/`):
    ```sh
    make app && open .build/Butler.app
    ```
    (or build the `Butler` scheme in Xcode). The menu-bar logo appears.
-2. In `chrome://extensions`, copy Butler's **ID**.
-3. Open the Butler console with **⌘⇧B** (or click the menu-bar logo). Paste the ID into **Chrome Extension ID (for Native Messaging)** and click **Install Bridge Manifest**.
-   This writes `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.metacogna.butler.bridge.json`, which points at `Butler.app/Contents/Helpers/butler-bridge-host`.
-4. Reload the extension on `chrome://extensions`. The extension also retries by itself after 1 s, 5 s, 15 s, 60 s, and then every 5 min.
-5. The sync line should now read **Settings synced with Butler for Mac**.
+2. That's it. On every launch Butler for Mac writes or repairs the bridge manifest for each installed Chromium-family browser: Google Chrome (plus Beta and Canary), Chromium, Microsoft Edge, Brave, and Vivaldi. The manifest allows the extension's pinned ID, `copcmgjiilhjekhdfafomgmflmjddaoj`.
+3. The extension retries on its own after 1 s, 5 s, 15 s, 60 s, and then every 5 min. To connect right away, reload it on `chrome://extensions`.
+4. The sync line reads **Settings synced with Butler for Mac**.
 
-### Gotchas
+The Butler console (**⌘⇧B**) shows the setup result under *Chrome connection*, for example "Chrome connection ready for Google Chrome." **Repair Chrome Connection** runs the setup again. **Advanced: extra Chrome extension ID** allows one more extension ID; it's only needed for a build signed with a different key.
 
-- **The extension ID depends on the folder.** There is no pinned `key` in the manifest, so the ID comes from the absolute path of the unpacked folder. `bun run dev` (`chrome-mv3-dev`) and `bun run build` (`chrome-mv3`) get **different IDs**, and so does a checkout somewhere else. Install the bridge manifest again for whichever one you load.
-- **The manifest points at one specific `Butler.app`.** If you move the app or rebuild it elsewhere (for example Xcode's DerivedData instead of `.build/`), click **Install Bridge Manifest** again from the copy you'll run.
-- **Only Google Chrome is supported.** The manifest goes in Chrome's folder only. `bun run dev` opens Google Chrome, so it can connect once you install the manifest with the *dev* ID. Chromium (including the Playwright browser), Chrome Canary, Edge, Brave, and Arc look in their own folders, so they stay offline.
-- **"Offline" covers several different causes.** The popup can't yet tell apart "host not installed", "ID mismatch", and "Mac app not running". Check the service-worker console (`chrome://extensions` → Butler → *service worker*) for the `bridge disconnected` reason.
+### What the sync line means
+
+| Sync line | Cause | What to do |
+|---|---|---|
+| Settings synced with Butler for Mac | Connected. | Nothing. |
+| Open Butler for Mac once to connect it to this browser. | No bridge manifest for this browser. | Launch Butler for Mac (it sets the browser up on launch), then reload the extension. |
+| Butler for Mac doesn’t recognise this copy of the extension… | The manifest doesn't allow this extension's ID. | In the console, choose **Repair Chrome Connection**. For a differently signed build, add its ID under *Advanced*. |
+| Butler for Mac isn’t running. Showing your last synced settings. | The manifest is fine but the app isn't running. | Start Butler for Mac. |
+| Can’t reach Butler for Mac. Showing your last synced settings. | Anything else. | Check the service-worker console (`chrome://extensions` → Butler → *service worker*) for the `bridge disconnected` message. |
+
+### Notes
+
+- **One ID everywhere.** The manifest `key` (public key in `shared/bridge/identity.json`) pins the ID, so `bun run dev`, `bun run build`, and any checkout location all get the same ID. The private key in `core/chrome/workflow-mirror/.keys/` is gitignored; it's only needed to pack a `.crx`.
+- **Moving the app is fine.** The manifest points at the helper inside one specific `Butler.app`, but launching the app from its new location repairs it.
+- **Chrome for Testing is left alone.** Playwright runs Google Chrome for Testing, and the e2e suite owns that browser's host folder, so tests never talk to a real Butler. Arc isn't covered yet.
 
 See [`bridge-macos-chrome.md`](./bridge-macos-chrome.md) for what the bridge does and doesn't do yet.
 
@@ -131,4 +140,4 @@ See [`bridge-macos-chrome.md`](./bridge-macos-chrome.md) for what the bridge doe
 | No cursor on a site | The site is granted in Settings, Butler isn't paused, and "Show Butler on pages" is on. Reload the tab after granting. |
 | `test:e2e` can't find Chromium | `bunx playwright install chromium` |
 | `typecheck` complains about `.wxt` types | `bunx wxt prepare` |
-| Sync stays offline | See [Gotchas](#gotchas). Confirm the JSON file exists and its `allowed_origins` matches `chrome-extension://<current-id>/`. |
+| Sync stays offline | See [What the sync line means](#what-the-sync-line-means). The manifest is at `~/Library/Application Support/<browser>/NativeMessagingHosts/com.metacogna.butler.bridge.json`; its `allowed_origins` must include `chrome-extension://copcmgjiilhjekhdfafomgmflmjddaoj/`. |

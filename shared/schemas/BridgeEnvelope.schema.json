@@ -43,7 +43,8 @@
         "preview_decision",
         "execute_action",
         "action_result",
-        "consent_update"
+        "consent_update",
+        "host_status"
       ]
     },
     "butlerInitiated": { "type": "boolean" },

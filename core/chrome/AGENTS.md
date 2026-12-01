@@ -30,3 +30,9 @@ Inherits root [AGENTS.md](../../AGENTS.md) and [.agents/rules/chrome.md](../../.
   - `python3 .agents/hooks/chrome-guard.py --scan`
   - `python3 .agents/skills/butler-chrome-dev/scripts/verify_chrome.py` (add `--run-tests` when running `bun` build/lint/test checks)
 - Record completed work in [plans/PROGRESS.md](../../plans/PROGRESS.md) and update [plans/STATE.md](../../plans/STATE.md).
+
+## Extension identity
+
+- The manifest `key` in `wxt.config.ts` pins the extension ID (`copcmgjiilhjekhdfafomgmflmjddaoj`). Its source of truth is `shared/bridge/identity.json`; `src/contracts/identity.ts` and Swift `BridgeIdentity` are tested against it.
+- The matching private key lives in `workflow-mirror/.keys/butler-extension-dev.pem` and is gitignored. It is only needed to pack a `.crx`. Never commit it; if it's lost, unpacked builds keep working because only the public key affects the ID.
+- Never change the key casually: a new key means a new ID, and every installed Butler for Mac would need to allow it.

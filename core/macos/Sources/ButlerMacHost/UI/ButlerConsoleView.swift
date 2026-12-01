@@ -42,6 +42,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
     @Published public var hasGeminiCredential: Bool = false
     @Published public var geminiInput: String = ""
     @Published public var chromeExtensionID: String = ""
+    @Published public var nativeMessagingStatus: String = "Chrome connection not checked yet"
     @Published public var bridgeListening: Bool = false
     @Published public var bridgeSocketPath: String = ""
     @Published public var activeCandidate: Candidate?
@@ -89,6 +90,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
             bridgeListening = await bridgeServer.isListening
             bridgeSocketPath = await bridgeServer.socketPath
         }
+        await syncNativeMessagingHosts()
         await refreshPersistedViews()
     }
 
@@ -542,33 +544,6 @@ public final class ButlerConsoleViewModel: ObservableObject {
         await refreshPersistedViews()
     }
 
-    public func installNativeMessagingManifest() async {
-        guard let helperPath = BridgeServerActor.resolveBundledHelperPath() else {
-            statusBanner = "Helper binary not bundled here; build Butler.app or release binary first."
-            return
-        }
-        let trimmed = chromeExtensionID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            statusBanner = "Enter Chrome extension ID before installing Native Messaging manifest."
-            return
-        }
-        let origin = trimmed.hasPrefix("chrome-extension://") ? trimmed : "chrome-extension://\(trimmed)/"
-        do {
-            let url = try BridgeServerActor.installNativeMessagingManifest(helperPath: helperPath, allowedOrigins: [origin])
-            statusBanner = "Installed Native Messaging manifest at \(url.lastPathComponent)"
-            try? await store.appendAuditEvent(AuditEvent(
-                eventID: UUID().uuidString,
-                timestamp: clock.iso8601Now(),
-                eventType: "bridge.manifest_installed",
-                actor: "user",
-                summary: "Installed Chrome Native Messaging manifest"
-            ))
-            await refreshPersistedViews()
-        } catch {
-            statusBanner = "Manifest install failed: \(error.localizedDescription)"
-        }
-    }
-
     public func saveGeminiCredential() async {
         let trimmed = geminiInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -849,11 +824,16 @@ public struct ButlerConsoleView: View {
                 }
             }
 
+            Text(viewModel.nativeMessagingStatus)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Chrome connection setup: \(viewModel.nativeMessagingStatus)")
+
             HStack {
-                TextField("Chrome Extension ID (for Native Messaging)", text: $viewModel.chromeExtensionID)
+                TextField("Advanced: extra Chrome extension ID", text: $viewModel.chromeExtensionID)
                     .textFieldStyle(.roundedBorder)
-                Button("Install Bridge Manifest") {
-                    Task { await viewModel.installNativeMessagingManifest() }
+                Button("Repair Chrome Connection") {
+                    Task { await viewModel.syncNativeMessagingHosts() }
                 }
             }
 

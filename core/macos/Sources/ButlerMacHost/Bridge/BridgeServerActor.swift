@@ -404,43 +404,4 @@ public actor BridgeServerActor {
             return nil
         }
     }
-
-    /// Resolves the bundled `butler-bridge-host` binary inside `Butler.app/Contents/Helpers/`
-    /// or adjacent build directories during local development.
-    public static func resolveBundledHelperPath() -> String? {
-        let fm = FileManager.default
-        let candidates = [
-            Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/butler-bridge-host").path,
-            Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("butler-bridge-host").path,
-            Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("../Helpers/butler-bridge-host").standardized.path
-        ].compactMap { $0 }
-
-        for path in candidates where fm.isExecutableFile(atPath: path) {
-            return path
-        }
-        return nil
-    }
-
-    /// Writes the Chrome Native Messaging manifest pinned to explicit extension `allowed_origins`.
-    public static func installNativeMessagingManifest(
-        helperPath: String,
-        allowedOrigins: [String]
-    ) throws -> URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let hostsDir = appSupport
-            .appendingPathComponent("Google/Chrome/NativeMessagingHosts", isDirectory: true)
-        try FileManager.default.createDirectory(at: hostsDir, withIntermediateDirectories: true)
-
-        let manifestURL = hostsDir.appendingPathComponent("com.metacogna.butler.bridge.json")
-        let manifest: [String: Any] = [
-            "name": "com.metacogna.butler.bridge",
-            "description": "Butler local workflow companion bridge",
-            "path": helperPath,
-            "type": "stdio",
-            "allowed_origins": allowedOrigins
-        ]
-        let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
-        try data.write(to: manifestURL, options: .atomic)
-        return manifestURL
-    }
 }

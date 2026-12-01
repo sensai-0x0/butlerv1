@@ -140,7 +140,7 @@ struct BridgeContractFixtureTests {
     @Test("Every valid fixture decodes and re-encodes to identical JSON")
     func validFixturesRoundTrip() throws {
         let files = try BridgeFixtures.files("valid")
-        #expect(files.count == 9, "one valid fixture per message type")
+        #expect(files.count == 10, "one valid fixture per message type")
         for file in files {
             let data = try Data(contentsOf: file)
             let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -273,12 +273,24 @@ struct BridgeFramingTests {
     func rejectsNonEnvelopeJSON() throws {
         let pipe = try Pipe()
         defer { pipe.closeAll() }
-        // The shim's own "mac_host_unavailable" status frame has this shape (gap 1.5).
         let body = Array("{\"protocolVersion\":1,\"status\":\"mac_host_unavailable\"}".utf8)
         pipe.send(lengthPrefix(UInt32(body.count)) + body)
         #expect(throws: DecodingError.self) {
             _ = try NativeMessagingFraming.readFrame(from: pipe.read)
         }
+    }
+
+    @Test("The helper's 'Mac app not running' frame is a valid host_status envelope")
+    func hostStatusFrameIsAnEnvelope() throws {
+        let envelope = BridgeHostStatus.macNotRunning(nowMs: 1_764_633_600_000, msgId: "fixed")
+        #expect(envelope.type == .hostStatus)
+        #expect(envelope.sourceClient == .macos)
+        #expect(envelope.payload["status"] == .string(BridgeHostStatus.macNotRunningStatus))
+
+        let pipe = try Pipe()
+        defer { pipe.closeAll() }
+        pipe.send(Array(try BridgeHostStatus.frame(envelope)))
+        #expect(try NativeMessagingFraming.readFrame(from: pipe.read) == envelope)
     }
 }
 
@@ -312,7 +324,7 @@ struct BridgeServerHandlingTests {
     @Test("Replies to Mac-only message types sent by a client are ignored")
     func ignoresServerOnlyTypes() async {
         let (server, _, _) = makeServer()
-        for type in [BridgeEnvelope.MessageType.helloAck, .candidateOffer, .candidateClear, .actionResult] {
+        for type in [BridgeEnvelope.MessageType.helloAck, .candidateOffer, .candidateClear, .actionResult, .hostStatus] {
             #expect(await server.handleEnvelope(makeEnvelope(type)) == nil, "\(type.rawValue)")
         }
     }

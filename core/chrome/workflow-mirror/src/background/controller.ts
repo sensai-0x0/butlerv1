@@ -172,6 +172,7 @@ export class Controller {
       settings,
       mode: presence.mode,
       bridge: this.bridge.status,
+      bridgeOffline: this.bridge.offlineReason,
       context: this.context,
       trail: presence.trail,
       recording: presence.recording,

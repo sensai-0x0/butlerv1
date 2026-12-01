@@ -1,12 +1,9 @@
-import type { BridgeStatus } from '@/contracts/messages';
+import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
+import { syncNoteText } from './labels';
 
-const COPY: Readonly<Record<BridgeStatus, string>> = {
-  connected: 'Settings synced with Butler for Mac',
-  connecting: 'Connecting to Butler for Mac',
-  offline: 'Butler for Mac isn’t running. Showing your last synced settings.',
-};
+type Props = Readonly<{ bridge: BridgeStatus; offline: BridgeOfflineReason | null }>;
 
-export function SyncNote({ bridge }: { bridge: BridgeStatus }) {
+export function SyncNote({ bridge, offline }: Props) {
   return (
     <p className="flex items-center gap-2 border-t border-line px-3 py-2 text-[11.5px] text-muted" role="status">
       <span
@@ -14,7 +11,7 @@ export function SyncNote({ bridge }: { bridge: BridgeStatus }) {
         className="block size-1.5 shrink-0 rounded-full"
         style={{ background: bridge === 'connected' ? 'var(--listen)' : 'var(--line)' }}
       />
-      {COPY[bridge]}
+      {syncNoteText(bridge, offline)}
     </p>
   );
 }
