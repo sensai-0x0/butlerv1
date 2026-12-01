@@ -3,4 +3,4 @@
 plans/
 __pycache__/
 *.pyc
-
+synthetic/*.jsonl
