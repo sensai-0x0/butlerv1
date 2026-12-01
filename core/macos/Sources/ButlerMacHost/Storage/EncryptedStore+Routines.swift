@@ -3,6 +3,19 @@ import Foundation
 import GRDB
 
 /// Routines and applied-change history, sealed like every other table (task-uiux 6.3).
+extension EncryptedStore: WorkflowDraftSink {
+    /// `INSERT OR REPLACE` keyed by draftId, so a resent draft never duplicates.
+    public func saveWorkflowDraft(_ draft: WorkflowDraft) async throws {
+        let blob = try seal(draft)
+        try await dbPool.write { db in
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO workflow_drafts (id, created_at_ms, payload) VALUES (?, ?, ?)",
+                arguments: [draft.draftId, draft.createdAtMs, blob]
+            )
+        }
+    }
+}
+
 extension EncryptedStore {
     public func saveRoutine(_ routine: Routine, updatedAt: String) async throws {
         let blob = try seal(routine)
@@ -42,6 +55,21 @@ extension EncryptedStore {
             try Data.fetchAll(db, sql: "SELECT payload FROM history_entries ORDER BY at_ms DESC LIMIT ?", arguments: [limit])
         }
         return decodeRows(blobs, as: HistoryEntry.self, table: "history_entries")
+    }
+
+    // MARK: Workflow drafts from Chrome
+
+    public func listWorkflowDrafts() async throws -> [WorkflowDraft] {
+        let blobs: [Data] = try await dbPool.read { db in
+            try Data.fetchAll(db, sql: "SELECT payload FROM workflow_drafts ORDER BY created_at_ms DESC")
+        }
+        return decodeRows(blobs, as: WorkflowDraft.self, table: "workflow_drafts")
+    }
+
+    public func deleteWorkflowDraft(id: String) async throws {
+        try await dbPool.write { db in
+            try db.execute(sql: "DELETE FROM workflow_drafts WHERE id = ?", arguments: [id])
+        }
     }
 
     /// Enforces the retention window; `nil` cutoff deletes everything (session-only or Clear).

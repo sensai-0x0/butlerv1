@@ -19,10 +19,17 @@
       "type": "integer",
       "const": 1
     },
-    "msgId": { "type": "string", "minLength": 1 },
+    "msgId": {
+      "type": "string",
+      "minLength": 1
+    },
     "sourceClient": {
       "type": "string",
-      "enum": ["chrome", "vscode", "macos"]
+      "enum": [
+        "chrome",
+        "vscode",
+        "macos"
+      ]
     },
     "generation": {
       "type": "integer",
@@ -43,10 +50,57 @@
         "preview_decision",
         "execute_action",
         "action_result",
-        "consent_update"
+        "consent_update",
+        "workflow_draft",
+        "workflow_draft_ack"
       ]
     },
-    "butlerInitiated": { "type": "boolean" },
-    "payload": { "type": "object" }
-  }
+    "butlerInitiated": {
+      "type": "boolean"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Message-specific body. `workflow_draft` and `workflow_draft_ack` payloads are validated against their own schemas (see allOf)."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "workflow_draft"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "WorkflowDraft.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "workflow_draft_ack"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "WorkflowDraftAck.schema.json"
+          }
+        }
+      }
+    }
+  ]
 }

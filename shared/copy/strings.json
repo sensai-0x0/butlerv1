@@ -118,5 +118,11 @@
   "history.title": "History",
   "history.retention": "Keep history",
   "history.clear": "Clear history",
-  "history.empty": "Nothing yet."
+  "history.empty": "Nothing yet.",
+  "chromeDrafts.title": "Recorded in Chrome",
+  "chromeDrafts.note": "These are the steps you recorded in Chrome's Building mode. Butler can't replay browser steps yet, so use them as a reference.",
+  "chromeDrafts.steps": "{count} steps",
+  "chromeDrafts.delete": "Delete recording",
+  "chromeDrafts.pending": "{count} recordings waiting for Butler for Mac",
+  "chromeDrafts.rejected": "Butler for Mac couldn't accept {count} recordings."
 }

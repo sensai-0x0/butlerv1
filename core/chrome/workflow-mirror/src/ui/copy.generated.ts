@@ -120,4 +120,10 @@ export const COPY = {
   historyRetention: "Keep history",
   historyClear: "Clear history",
   historyEmpty: "Nothing yet.",
+  chromeDraftsTitle: "Recorded in Chrome",
+  chromeDraftsNote: "These are the steps you recorded in Chrome's Building mode. Butler can't replay browser steps yet, so use them as a reference.",
+  chromeDraftsSteps: (count: string) => `${count} steps`,
+  chromeDraftsDelete: "Delete recording",
+  chromeDraftsPending: (count: string) => `${count} recordings waiting for Butler for Mac`,
+  chromeDraftsRejected: (count: string) => `Butler for Mac couldn't accept ${count} recordings.`,
 } as const;

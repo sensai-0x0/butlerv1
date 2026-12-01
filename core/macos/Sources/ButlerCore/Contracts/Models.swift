@@ -796,6 +796,10 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         case executeAction = "execute_action"
         case actionResult = "action_result"
         case consentUpdate = "consent_update"
+        /// Chrome -> Mac: a saved Building-mode recording (payload: WorkflowDraft.schema.json).
+        case workflowDraft = "workflow_draft"
+        /// Mac -> Chrome: accepted or rejected (payload: WorkflowDraftAck.schema.json).
+        case workflowDraftAck = "workflow_draft_ack"
     }
 
     public var protocolVersion: Int

@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_workflow_draft_ack",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600050,
+  "type": "workflow_draft_ack",
+  "payload": {
+    "draftId": "fx_draft_1",
+    "status": "accepted"
+  }
+}

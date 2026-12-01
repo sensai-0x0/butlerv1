@@ -121,4 +121,10 @@ public enum ButlerCopy {
     public static let historyRetention = "Keep history"
     public static let historyClear = "Clear history"
     public static let historyEmpty = "Nothing yet."
+    public static let chromeDraftsTitle = "Recorded in Chrome"
+    public static let chromeDraftsNote = "These are the steps you recorded in Chrome's Building mode. Butler can't replay browser steps yet, so use them as a reference."
+    public static func chromeDraftsSteps(count: String) -> String { "\(count) steps" }
+    public static let chromeDraftsDelete = "Delete recording"
+    public static func chromeDraftsPending(count: String) -> String { "\(count) recordings waiting for Butler for Mac" }
+    public static func chromeDraftsRejected(count: String) -> String { "Butler for Mac couldn't accept \(count) recordings." }
 }

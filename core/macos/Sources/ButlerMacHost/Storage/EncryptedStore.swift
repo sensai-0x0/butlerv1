@@ -250,6 +250,15 @@ public actor EncryptedStore: StorePort {
             }
         }
 
+        migrator.registerMigration("v4_workflow_drafts") { db in
+            // Building-mode recordings received from Chrome over butler-bridge (workflow_draft).
+            try db.create(table: "workflow_drafts", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("created_at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+        }
+
         try migrator.migrate(dbPool)
     }
 

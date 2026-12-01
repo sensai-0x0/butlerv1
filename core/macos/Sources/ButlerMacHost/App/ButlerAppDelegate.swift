@@ -322,6 +322,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             refreshStatusBadge()
         case .actionExecuted:
             refreshStatusBadge()
+        case .workflowDraftReceived:
+            await routineLibrary.reloadChromeDrafts()
         }
     }
 

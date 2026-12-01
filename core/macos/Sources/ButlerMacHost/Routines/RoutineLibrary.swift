@@ -11,6 +11,8 @@ private let routineLogger = Logger(subsystem: "com.metacogna.butler", category: 
 public final class RoutineLibrary: ObservableObject {
     @Published public private(set) var routines: [Routine] = []
     @Published public private(set) var history: [HistoryEntry] = []
+    /// Recordings received from Chrome (`workflow_draft`). Structural steps only.
+    @Published public private(set) var chromeDrafts: [WorkflowDraft] = []
     @Published public private(set) var retention: HistoryRetention
     /// Suggestions the user dismissed this session.
     @Published public private(set) var dismissedIDs: Set<String> = []
@@ -32,6 +34,7 @@ public final class RoutineLibrary: ObservableObject {
     public func load() async {
         do {
             routines = try await store.listRoutines()
+            chromeDrafts = try await store.listWorkflowDrafts()
             try await enforceRetention()
             history = try await store.listHistory()
         } catch {
@@ -56,6 +59,20 @@ public final class RoutineLibrary: ObservableObject {
             await audit("routine.deleted", ButlerCopy.routineDeleted(name: routine.name))
         } catch {
             routineLogger.error("Deleting routine failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
+    }
+
+    public func reloadChromeDrafts() async {
+        chromeDrafts = (try? await store.listWorkflowDrafts()) ?? chromeDrafts
+    }
+
+    public func deleteChromeDraft(_ draft: WorkflowDraft) async {
+        do {
+            try await store.deleteWorkflowDraft(id: draft.draftId)
+            chromeDrafts.removeAll { $0.draftId == draft.draftId }
+            await audit("workflow_draft.deleted", "Deleted a recording from Chrome (\(draft.steps.count) steps)")
+        } catch {
+            routineLogger.error("Deleting workflow draft failed: \(String(describing: type(of: error)), privacy: .public)")
         }
     }
 

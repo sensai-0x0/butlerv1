@@ -16,6 +16,7 @@ struct RoutinesView: View {
                 RoutineEditor(routine: routine, library: library, runner: runner) { selectedID = nil }
             } else {
                 list
+                ChromeDraftsSection(library: library)
             }
             Divider()
             HistorySection(library: library)
