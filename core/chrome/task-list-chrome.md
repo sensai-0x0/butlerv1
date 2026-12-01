@@ -13,7 +13,7 @@ Derived from [core/chrome/PRD.md](./PRD.md), [core/chrome/AGENTS.md](./AGENTS.md
 
 ## 0.0 Stage 0: Data Models & Cross-Boundary Contracts (Contract-First)
 - [x] **0.1 Canonical JSON Schemas:** Lock Draft 2020-12 schemas under `shared/schemas/` (`BridgeEnvelope`, `BrowserSnapshot`, `TaskEnvelope`, `ChromeConnectorContract`, `W3CAnchor`, `Candidate`, `OpenResult`).
-- [x] **0.2 `core/chrome/workflow-mirror/src/contracts/` TypeScript + Zod bindings:** Implement strict TypeScript interfaces and runtime Zod schemas mirroring `shared/schemas/`, plus Vitest unit tests verifying valid/invalid `BridgeEnvelope`, per-type payloads (`BridgePayloadByType`), and schema fixture parity.
+- [x] **0.2 `core/chrome/workflow-mirror/src/contracts/` TypeScript + Zod bindings:** Implement strict TypeScript interfaces and runtime Zod schemas mirroring all 15 `shared/schemas/*.schema.json` contracts, plus Vitest unit tests verifying valid/invalid `BridgeEnvelope`, per-type payloads (`BridgePayloadByType`), `BrowserSnapshot`, and schema fixture parity.
 - [x] **0.3 Build & test scaffold:** Configure `core/chrome/workflow-mirror/package.json` (`TypeScript ~5.8 strict`, `Vite 6`, `React 19`, `Tailwind CSS v4`, `Zod`, `Zustand`, `WXT`, `Vitest`, `Playwright`, `Bun only`) with `bun run build` and `bun run lint` passing (`dist/`).
 
 ---
@@ -29,7 +29,7 @@ Derived from [core/chrome/PRD.md](./PRD.md), [core/chrome/AGENTS.md](./AGENTS.md
 
 ## 2.0 Phase 2 (`[MVP]`): Side Panel Console, `butler-bridge` Client & Connectors (`M3`)
 - [ ] **2.1 `BridgeClient` (`connectNative`):** Connect MV3 Service Worker to `"com.metacogna.butler.bridge"`, run `hello` -> `hello_ack` policy sync, send `context_event`, handle `candidate_offer`/`candidate_clear`, dispatch `preview_decision`, and honor `consent_update` / kill-switch immediately.
-- [ ] **2.2 Side Panel Workflow Console:** Build `ui/sidepanel/` (Preact) displaying detected intent, editable/reorderable DAG plan, extracted facts with source citations, generated draft, field-level `Projects` DB diff preview, explicit `Approve` / `Edit` / `Change target` / `Cancel`, and live task Audit Trail.
+- [ ] **2.2 Side Panel Workflow Console:** Build `ui/sidepanel/` (React 19) displaying detected intent, editable/reorderable DAG plan, extracted facts with source citations, generated draft, field-level `Projects` DB diff preview, explicit `Approve` / `Edit` / `Change target` / `Cancel`, and live task Audit Trail.
 - [ ] **2.3 `ChromeActionRunner` & `butlerInitiated` guard:** Isolate all browser side effects (`web.capture_selection`, `web.read_page_context`, `web.open_url`, `web.draft_content` without auto-submit) behind `generation`, active tab, and `https:`/localhost allowlist rechecks; stamp `butlerInitiated: true` on Butler-triggered tab actions.
 - [ ] **2.4 Connector Badge & scoped web connectors:** Show supported-site status & scope in Connector Badge; ship Notion web (or API via macOS) + one work tool (Linear, Jira, or Google Docs) under `optional_host_permissions` conforming to `ChromeConnectorContract` with **zero generic DOM automation**.
 - [ ] **2.5 End-to-end browser vertical gate:** Start `"Meeting note to project update"` from Chrome on the `Client call — December 1` fixture, review & approve in Side Panel, and verify macOS DB write completes in `< 3 minutes` with `0` unapproved writes.

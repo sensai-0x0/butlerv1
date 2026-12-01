@@ -1,4 +1,13 @@
 import { z } from 'zod';
+import {
+  CandidateEvidenceSchema,
+  CandidateSchema,
+  OpenResultSchema,
+  type Candidate,
+  type OpenResult,
+} from './candidate';
+import { CandidateActionSchema, CandidateTargetKindSchema } from './primitives';
+import { SourceSnapshotSchema } from './snapshots';
 
 /** Zod mirror of shared/schemas/BridgeEnvelope.schema.json and shared/schemas/bridge/*.schema.json. */
 export const BRIDGE_MESSAGE_TYPES = [
@@ -58,19 +67,59 @@ export const CandidateOfferPayloadSchema = z
   .object({
     candidateId: z.string().min(1),
     targetSummary: z.string().min(1),
-    targetKind: z.enum(['workflow', 'existing_file', 'browser_tab', 'database_record', 'note']),
+    targetKind: CandidateTargetKindSchema,
     targetRef: z.string().min(1),
     reason: z.string().min(1),
     expiresAtMs: z.number().int().min(0),
-    allowedAction: z.enum([
-      'open-existing-file',
-      'open-workflow-console',
-      'focus-tab',
-      'open-allowlisted-url',
-      'stage-draft',
-    ]),
+    allowedAction: CandidateActionSchema,
   })
   .strict();
+
+/** Alias matching Stage 0.2 flattened wire contract naming. */
+export const FlattenedCandidateOfferPayloadSchema = CandidateOfferPayloadSchema;
+export type FlattenedCandidateOfferPayload = z.infer<typeof FlattenedCandidateOfferPayloadSchema>;
+
+/** Dual-shape helper accepting either canonical Candidate or flattened wire CandidateOfferPayload. */
+export const CandidateOfferInputSchema = z.union([CandidateSchema, FlattenedCandidateOfferPayloadSchema]);
+export type CandidateOfferInput = z.infer<typeof CandidateOfferInputSchema>;
+
+export const NormalizedCandidateOfferSchema = z.strictObject({
+  candidateId: z.string().min(1),
+  targetSummary: z.string().min(1),
+  targetKind: CandidateTargetKindSchema,
+  targetRef: z.string().min(1),
+  reason: z.string().min(1),
+  expiresAtMs: z.int().min(0),
+  allowedAction: CandidateActionSchema,
+  source: SourceSnapshotSchema.optional(),
+  evidence: CandidateEvidenceSchema.optional(),
+});
+export type NormalizedCandidateOffer = z.infer<typeof NormalizedCandidateOfferSchema>;
+
+export function normalizeCandidateOffer(payload: Candidate | FlattenedCandidateOfferPayload): NormalizedCandidateOffer {
+  if ('candidateId' in payload) {
+    return {
+      candidateId: payload.candidateId,
+      targetSummary: payload.targetSummary,
+      targetKind: payload.targetKind,
+      targetRef: payload.targetRef,
+      reason: payload.reason,
+      expiresAtMs: payload.expiresAtMs,
+      allowedAction: payload.allowedAction,
+    };
+  }
+  return {
+    candidateId: payload.id,
+    targetSummary: payload.targetSummary,
+    targetKind: payload.targetKind,
+    targetRef: payload.targetRef,
+    reason: payload.evidence.reason,
+    expiresAtMs: payload.expiresAtMs,
+    allowedAction: payload.action,
+    source: payload.source,
+    evidence: payload.evidence,
+  };
+}
 
 export const CandidateClearPayloadSchema = z
   .object({
@@ -146,6 +195,25 @@ export const WorkflowDraftAckPayloadSchema = z
   .refine((v) => (v.status === 'rejected') === (v.reason !== undefined), {
     message: 'WorkflowDraftAck requires reason iff status is rejected',
   });
+
+/** Pre-envelope status frame emitted by legacy butler-bridge-host when bridge.sock is unavailable. */
+export const MacHostUnavailableFrameSchema = z.strictObject({
+  protocolVersion: z.literal(1),
+  status: z.literal('mac_host_unavailable'),
+});
+export type MacHostUnavailableFrame = z.infer<typeof MacHostUnavailableFrameSchema>;
+
+export const BRIDGE_HOST_ERROR_STATUSES = [
+  'mac_host_unavailable',
+  'socket_create_failed',
+  'socket_path_too_long',
+] as const;
+
+export const BridgeHostErrorFrameSchema = z.strictObject({
+  protocolVersion: z.literal(1),
+  status: z.enum(BRIDGE_HOST_ERROR_STATUSES),
+});
+export type BridgeHostErrorFrame = z.infer<typeof BridgeHostErrorFrameSchema>;
 
 export const BRIDGE_PAYLOAD_SCHEMAS = {
   hello: HelloPayloadSchema,
@@ -239,6 +307,8 @@ export type BridgePayloadByType = {
   workflow_draft_ack: WorkflowDraftAckPayload;
 };
 
+export type TypedBridgePayloadMap = BridgePayloadByType;
+
 export const NATIVE_HOST_NAME = 'com.metacogna.butler.bridge';
 
 export function makeEnvelope<T extends BridgeMessageType>(
@@ -260,4 +330,28 @@ export function makeEnvelope<T extends BridgeMessageType>(
     ...(inReplyTo === undefined ? {} : { inReplyTo }),
     payload,
   } as Extract<BridgeEnvelope, { type: T }>;
+}
+
+export function parseTypedBridgePayload<T extends BridgeMessageType>(
+  envelope: Extract<BridgeEnvelope, { type: T }>,
+): BridgePayloadByType[T] {
+  const schema = BRIDGE_PAYLOAD_SCHEMAS[envelope.type];
+  return schema.parse(envelope.payload) as BridgePayloadByType[T];
+}
+
+/**
+ * Hydrates OpenResult from an `action_result` BridgeEnvelope.
+ * BridgeServerActor emits `generation` on the outer envelope rather than inside `payload`.
+ */
+export function toOpenResult(envelope: BridgeEnvelope): OpenResult {
+  if (envelope.type !== 'action_result') {
+    throw new Error(`Expected action_result envelope, received ${envelope.type}`);
+  }
+  const payload = ActionResultPayloadSchema.parse(envelope.payload);
+  return OpenResultSchema.parse({
+    candidateId: payload.candidateId,
+    generation: envelope.generation,
+    status: payload.status,
+    butlerInitiated: payload.butlerInitiated,
+  });
 }
