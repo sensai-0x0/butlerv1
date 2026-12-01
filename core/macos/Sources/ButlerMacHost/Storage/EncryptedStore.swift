@@ -276,4 +276,30 @@ public actor EncryptedStore: StorePort {
             )
         }
     }
+
+    public func loadLatestRollbackSnapshot(recordID: String) async throws -> (snapshotID: String, record: ProjectsRecord)? {
+        let row: (String, Data)? = try await dbQueue.read { db in
+            if let r = try Row.fetchOne(
+                db,
+                sql: "SELECT id, payload FROM projects_snapshots WHERE record_id = ? ORDER BY created_at DESC LIMIT 1",
+                arguments: [recordID]
+            ) {
+                return (r["id"], r["payload"])
+            }
+            return nil
+        }
+        guard let row else { return nil }
+        return (row.0, try open(row.1, as: ProjectsRecord.self))
+    }
+
+    public func restoreLatestRollbackSnapshot(recordID: String) async throws -> ProjectsRecord? {
+        guard let latest = try await loadLatestRollbackSnapshot(recordID: recordID) else {
+            return nil
+        }
+        let restored = try await saveProjectRecord(latest.record)
+        try await dbQueue.write { db in
+            try db.execute(sql: "DELETE FROM projects_snapshots WHERE id = ?", arguments: [latest.snapshotID])
+        }
+        return restored
+    }
 }

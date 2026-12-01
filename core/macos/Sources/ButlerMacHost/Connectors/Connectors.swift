@@ -83,6 +83,14 @@ public struct MockLLMClient: LLMClientPort {
         )
     }
 
+    public func summarize(text: String) async throws -> String {
+        let lines = text
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return lines.prefix(3).joined(separator: " ")
+    }
+
     public func draftProjectUpdate(extraction: StructuredMeetingExtraction, templateHint: String?) async throws -> String {
         let decisions = extraction.decisions.map(\.value).joined(separator: "; ")
         let risks = extraction.risks.map(\.value).joined(separator: "; ")
@@ -90,6 +98,20 @@ public struct MockLLMClient: LLMClientPort {
         let dueText = extraction.dueDate.map { " Next milestone is \($0)." } ?? ""
         let riskText = risks.isEmpty ? "" : " Open risk: \(risks)."
         return "\(extraction.projectName) is \(extraction.status.lowercased()) (\(decisions))\(ownerText).\(dueText)\(riskText)"
+    }
+
+    public func critiqueDraft(draft: String, extraction: StructuredMeetingExtraction) async throws -> [String] {
+        var notes: [String] = []
+        if !draft.localizedCaseInsensitiveContains(extraction.projectName) {
+            notes.append("Draft should explicitly name project '\(extraction.projectName)'.")
+        }
+        if let owner = extraction.owner, !draft.localizedCaseInsensitiveContains(owner) {
+            notes.append("Draft omits accountable owner '\(owner)'.")
+        }
+        if !extraction.hasCompleteSourceTraceability {
+            notes.append("One or more extracted facts lack a verifiable source span.")
+        }
+        return notes
     }
 }
 
@@ -151,6 +173,20 @@ public final class GeminiLLMClient: LLMClientPort {
         return decoded
     }
 
+    public func summarize(text: String) async throws -> String {
+        guard let token = try await keychain.loadGeminiSecret(), !token.isEmpty else {
+            throw GeminiError.missingCredentials
+        }
+        let prompt = """
+        Summarize the note below in at most 2 factual sentences without inventing details.
+        Return JSON: {"summary": string}
+        Note: \(text)
+        """
+        let rawJSON = try await generateJSON(prompt: prompt, bearerToken: token)
+        struct SummaryPayload: Decodable { let summary: String }
+        return try JSONDecoder().decode(SummaryPayload.self, from: Data(rawJSON.utf8)).summary
+    }
+
     public func draftProjectUpdate(extraction: StructuredMeetingExtraction, templateHint: String?) async throws -> String {
         guard let token = try await keychain.loadGeminiSecret(), !token.isEmpty else {
             throw GeminiError.missingCredentials
@@ -165,6 +201,22 @@ public final class GeminiLLMClient: LLMClientPort {
         struct DraftPayload: Decodable { let draft: String }
         let decoded = try JSONDecoder().decode(DraftPayload.self, from: Data(rawJSON.utf8))
         return decoded.draft
+    }
+
+    public func critiqueDraft(draft: String, extraction: StructuredMeetingExtraction) async throws -> [String] {
+        guard let token = try await keychain.loadGeminiSecret(), !token.isEmpty else {
+            throw GeminiError.missingCredentials
+        }
+        let encodedFacts = String(data: try JSONEncoder().encode(extraction), encoding: .utf8) ?? "{}"
+        let prompt = """
+        Check whether the draft omits any decision, owner, due date, or risk present in the verified facts.
+        Return JSON: {"issues": [string]}
+        Draft: \(draft)
+        Facts: \(encodedFacts)
+        """
+        let rawJSON = try await generateJSON(prompt: prompt, bearerToken: token)
+        struct CritiquePayload: Decodable { let issues: [String] }
+        return try JSONDecoder().decode(CritiquePayload.self, from: Data(rawJSON.utf8)).issues
     }
 
     private func generateJSON(prompt: String, bearerToken: String) async throws -> String {
@@ -344,5 +396,31 @@ public actor LocalProjectsDatabaseConnector: DatabasePort {
         next.recordID = recordID
         let saved = try await store.saveProjectRecord(next)
         return (saved, existing)
+    }
+
+    public func appendPageContent(
+        recordID: String,
+        content: String,
+        idempotencyKey: String
+    ) async throws -> (updated: ProjectsRecord, rollbackSnapshot: ProjectsRecord) {
+        guard schemaInspected else { throw DatabaseError.schemaNotInspected }
+        guard let existing = try await store.loadProjectRecord(id: recordID) else {
+            throw DatabaseError.recordNotFound(recordID)
+        }
+        try await store.saveRollbackSnapshot(existing, idempotencyKey: idempotencyKey)
+        var next = existing
+        var items = existing.actionItems ?? []
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            items.append(trimmed)
+        }
+        next.actionItems = items
+        next.lastUpdated = ISO8601DateFormatter().string(from: Date())
+        let saved = try await store.saveProjectRecord(next)
+        return (saved, existing)
+    }
+
+    public func rollbackLatestWrite(recordID: String) async throws -> ProjectsRecord? {
+        try await store.restoreLatestRollbackSnapshot(recordID: recordID)
     }
 }

@@ -1,0 +1,516 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B10000010000000000000001 /* AppEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* AppEntry.swift */; };
+		B10000020000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000020000000000000001 /* main.swift */; };
+		B10000030000000000000001 /* ButlerCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000030000000000000001 /* ButlerCoreTests.swift */; };
+		B10000040000000000000001 /* ButlerMacHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000040000000000000001 /* ButlerMacHostTests.swift */; };
+		B20000010000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000010000000000000001 /* ButlerCore */; };
+		B20000020000000000000001 /* ButlerMacHostKit in Frameworks */ = {isa = PBXBuildFile; productRef = P20000020000000000000001 /* ButlerMacHostKit */; };
+		B20000030000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000030000000000000001 /* ButlerCore */; };
+		B20000040000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000040000000000000001 /* ButlerCore */; };
+		B20000050000000000000001 /* ButlerMacHostKit in Frameworks */ = {isa = PBXBuildFile; productRef = P20000050000000000000001 /* ButlerMacHostKit */; };
+		B30000010000000000000001 /* butler-bridge-host in Embed Helpers */ = {isa = PBXBuildFile; fileRef = F90000020000000000000001 /* butler-bridge-host */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C10000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = R10000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = T10000020000000000000001;
+			remoteInfo = "butler-bridge-host";
+		};
+		C10000020000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = R10000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = T10000010000000000000001;
+			remoteInfo = Butler;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D10000010000000000000001 /* Embed Helpers */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				B30000010000000000000001 /* butler-bridge-host in Embed Helpers */,
+			);
+			name = "Embed Helpers";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		F10000010000000000000001 /* AppEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEntry.swift; sourceTree = "<group>"; };
+		F10000020000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		F10000030000000000000001 /* ButlerCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButlerCoreTests.swift; sourceTree = "<group>"; };
+		F10000040000000000000001 /* ButlerMacHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButlerMacHostTests.swift; sourceTree = "<group>"; };
+		F10000050000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F10000060000000000000001 /* Butler.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Butler.entitlements; sourceTree = "<group>"; };
+		F90000010000000000000001 /* Butler.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Butler.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F90000020000000000000001 /* butler-bridge-host */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "butler-bridge-host"; sourceTree = BUILT_PRODUCTS_DIR; };
+		F90000030000000000000001 /* ButlerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ButlerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E10000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000010000000000000001 /* ButlerCore in Frameworks */,
+				B20000020000000000000001 /* ButlerMacHostKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000020000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000030000000000000001 /* ButlerCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000030000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000040000000000000001 /* ButlerCore in Frameworks */,
+				B20000050000000000000001 /* ButlerMacHostKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		G10000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				G10000020000000000000001 /* XcodeSupport */,
+				G10000030000000000000001 /* Resources */,
+				G10000040000000000000001 /* Sources */,
+				G10000060000000000000001 /* Tests */,
+				G10000090000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		G10000020000000000000001 /* XcodeSupport */ = {
+			isa = PBXGroup;
+			children = (
+				F10000010000000000000001 /* AppEntry.swift */,
+			);
+			path = XcodeSupport;
+			sourceTree = "<group>";
+		};
+		G10000030000000000000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F10000050000000000000001 /* Info.plist */,
+				F10000060000000000000001 /* Butler.entitlements */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		G10000040000000000000001 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				G10000050000000000000001 /* ButlerBridgeHost */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		G10000050000000000000001 /* ButlerBridgeHost */ = {
+			isa = PBXGroup;
+			children = (
+				F10000020000000000000001 /* main.swift */,
+			);
+			path = ButlerBridgeHost;
+			sourceTree = "<group>";
+		};
+		G10000060000000000000001 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				G10000070000000000000001 /* ButlerCoreTests */,
+				G10000080000000000000001 /* ButlerMacHostTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		G10000070000000000000001 /* ButlerCoreTests */ = {
+			isa = PBXGroup;
+			children = (
+				F10000030000000000000001 /* ButlerCoreTests.swift */,
+			);
+			path = ButlerCoreTests;
+			sourceTree = "<group>";
+		};
+		G10000080000000000000001 /* ButlerMacHostTests */ = {
+			isa = PBXGroup;
+			children = (
+				F10000040000000000000001 /* ButlerMacHostTests.swift */,
+			);
+			path = ButlerMacHostTests;
+			sourceTree = "<group>";
+		};
+		G10000090000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F90000010000000000000001 /* Butler.app */,
+				F90000020000000000000001 /* butler-bridge-host */,
+				F90000030000000000000001 /* ButlerTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		T10000010000000000000001 /* Butler */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000010000000000000001 /* Build configuration list for PBXNativeTarget "Butler" */;
+			buildPhases = (
+				S10000010000000000000001 /* Sources */,
+				E10000010000000000000001 /* Frameworks */,
+				D10000010000000000000001 /* Embed Helpers */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				TD0000010000000000000001 /* PBXTargetDependency */,
+			);
+			name = Butler;
+			packageProductDependencies = (
+				P20000010000000000000001 /* ButlerCore */,
+				P20000020000000000000001 /* ButlerMacHostKit */,
+			);
+			productName = Butler;
+			productReference = F90000010000000000000001 /* Butler.app */;
+			productType = "com.apple.product-type.application";
+		};
+		T10000020000000000000001 /* butler-bridge-host */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000020000000000000001 /* Build configuration list for PBXNativeTarget "butler-bridge-host" */;
+			buildPhases = (
+				S10000020000000000000001 /* Sources */,
+				E10000020000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "butler-bridge-host";
+			packageProductDependencies = (
+				P20000030000000000000001 /* ButlerCore */,
+			);
+			productName = "butler-bridge-host";
+			productReference = F90000020000000000000001 /* butler-bridge-host */;
+			productType = "com.apple.product-type.tool";
+		};
+		T10000030000000000000001 /* ButlerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000030000000000000001 /* Build configuration list for PBXNativeTarget "ButlerTests" */;
+			buildPhases = (
+				S10000030000000000000001 /* Sources */,
+				E10000030000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				TD0000020000000000000001 /* PBXTargetDependency */,
+			);
+			name = ButlerTests;
+			packageProductDependencies = (
+				P20000040000000000000001 /* ButlerCore */,
+				P20000050000000000000001 /* ButlerMacHostKit */,
+			);
+			productName = ButlerTests;
+			productReference = F90000030000000000000001 /* ButlerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		R10000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = L10000000000000000000001 /* Build configuration list for PBXProject "Butler" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = G10000010000000000000001;
+			packageReferences = (
+				PKG000010000000000000001 /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = G10000090000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				T10000010000000000000001 /* Butler */,
+				T10000020000000000000001 /* butler-bridge-host */,
+				T10000030000000000000001 /* ButlerTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		S10000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000010000000000000001 /* AppEntry.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S10000020000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000020000000000000001 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S10000030000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000030000000000000001 /* ButlerCoreTests.swift in Sources */,
+				B10000040000000000000001 /* ButlerMacHostTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		TD0000010000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = T10000020000000000000001 /* butler-bridge-host */;
+			targetProxy = C10000010000000000000001 /* PBXContainerItemProxy */;
+		};
+		TD0000020000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = T10000010000000000000001 /* Butler */;
+			targetProxy = C10000020000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		CF0000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		CF0000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		CF0000110000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/Butler.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacogna.butler;
+				PRODUCT_NAME = Butler;
+			};
+			name = Debug;
+		};
+		CF0000120000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/Butler.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacogna.butler;
+				PRODUCT_NAME = Butler;
+			};
+			name = Release;
+		};
+		CF0000210000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/Butler.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.metacogna.butler.bridge-host";
+				PRODUCT_NAME = "butler-bridge-host";
+			};
+			name = Debug;
+		};
+		CF0000220000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/Butler.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.metacogna.butler.bridge-host";
+				PRODUCT_NAME = "butler-bridge-host";
+			};
+			name = Release;
+		};
+		CF0000310000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacogna.butler.tests;
+				PRODUCT_NAME = ButlerTests;
+			};
+			name = Debug;
+		};
+		CF0000320000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacogna.butler.tests;
+				PRODUCT_NAME = ButlerTests;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		L10000000000000000000001 /* Build configuration list for PBXProject "Butler" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CF0000010000000000000001 /* Debug */,
+				CF0000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		L10000010000000000000001 /* Build configuration list for PBXNativeTarget "Butler" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CF0000110000000000000001 /* Debug */,
+				CF0000120000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		L10000020000000000000001 /* Build configuration list for PBXNativeTarget "butler-bridge-host" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CF0000210000000000000001 /* Debug */,
+				CF0000220000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		L10000030000000000000001 /* Build configuration list for PBXNativeTarget "ButlerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CF0000310000000000000001 /* Debug */,
+				CF0000320000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		PKG000010000000000000001 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		P20000010000000000000001 /* ButlerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PKG000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = ButlerCore;
+		};
+		P20000020000000000000001 /* ButlerMacHostKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PKG000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = ButlerMacHostKit;
+		};
+		P20000030000000000000001 /* ButlerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PKG000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = ButlerCore;
+		};
+		P20000040000000000000001 /* ButlerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PKG000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = ButlerCore;
+		};
+		P20000050000000000000001 /* ButlerMacHostKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PKG000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = ButlerMacHostKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = R10000010000000000000001 /* Project object */;
+}

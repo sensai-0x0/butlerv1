@@ -8,6 +8,7 @@ let package = Package(
     ],
     products: [
         .library(name: "ButlerCore", targets: ["ButlerCore"]),
+        .library(name: "ButlerMacHostKit", targets: ["ButlerMacHostKit"]),
         .executable(name: "ButlerMacHost", targets: ["ButlerMacHost"]),
         .executable(name: "butler-bridge-host", targets: ["ButlerBridgeHost"])
     ],
@@ -20,13 +21,20 @@ let package = Package(
             dependencies: [],
             path: "Sources/ButlerCore"
         ),
-        .executableTarget(
-            name: "ButlerMacHost",
+        .target(
+            name: "ButlerMacHostKit",
             dependencies: [
                 "ButlerCore",
                 .product(name: "GRDB", package: "GRDB.swift")
             ],
             path: "Sources/ButlerMacHost"
+        ),
+        .executableTarget(
+            name: "ButlerMacHost",
+            dependencies: [
+                "ButlerMacHostKit"
+            ],
+            path: "Sources/ButlerMacHostEntry"
         ),
         .executableTarget(
             name: "ButlerBridgeHost",
@@ -42,7 +50,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ButlerMacHostTests",
-            dependencies: ["ButlerCore", "ButlerMacHost"],
+            dependencies: ["ButlerCore", "ButlerMacHostKit"],
             path: "Tests/ButlerMacHostTests"
         )
     ]

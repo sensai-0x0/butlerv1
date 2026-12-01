@@ -15,11 +15,11 @@ app:
 	rm -rf $(APP_DIR)
 	mkdir -p $(APP_DIR)/Contents/MacOS
 	mkdir -p $(APP_DIR)/Contents/Helpers
-	cp Resources/Info.plist $(APP_DIR)/Contents/Info.plist
+	sed 's/$$(EXECUTABLE_NAME)/ButlerMacHost/' Resources/Info.plist > $(APP_DIR)/Contents/Info.plist
 	cp $(BUILD_DIR)/ButlerMacHost $(APP_DIR)/Contents/MacOS/ButlerMacHost
 	cp $(BUILD_DIR)/butler-bridge-host $(APP_DIR)/Contents/Helpers/butler-bridge-host
-	codesign --force --sign - --entitlements Resources/Butler.entitlements $(APP_DIR)/Contents/Helpers/butler-bridge-host
-	codesign --force --sign - --entitlements Resources/Butler.entitlements $(APP_DIR)
+	codesign --force --sign - --options runtime --entitlements Resources/Butler.entitlements $(APP_DIR)/Contents/Helpers/butler-bridge-host
+	codesign --force --sign - --options runtime --entitlements Resources/Butler.entitlements $(APP_DIR)
 
 clean:
 	swift package clean
