@@ -13,7 +13,7 @@ Ordered delivery roadmap integrating Butler's foundational UX/architecture specs
 - [x] Establish phased execution plans in [plans/macos/](file:///Users/nullzero/Metacogna/butler/plans/macos) and [plans/chrome/](file:///Users/nullzero/Metacogna/butler/plans/chrome).
 - [x] Establish [plans/ROADMAP.md](file:///Users/nullzero/Metacogna/butler/plans/ROADMAP.md), [plans/STACK.md](file:///Users/nullzero/Metacogna/butler/plans/STACK.md), separated rules in [.agents/rules/](file:///Users/nullzero/Metacogna/butler/.agents/rules), and lifecycle/CLI hooks in [.agents/hooks.json](file:///Users/nullzero/Metacogna/butler/.agents/hooks.json).
 - [x] Establish `plans/GOALS.md`, `plans/MILESTONES.md`, `plans/PROGRESS.md`, and root `AGENTS.md`.
-- [ ] Review/sign off UI mockups for capture, plan, review, and field-level approval before UI implementation.
+- [x] Review/sign off UI mockups for capture, plan, review, and field-level approval before UI implementation.
 
 ## M1: macOS Host & Local Workflow Engine (`1–2 weeks`)
 *See [macOS Phase 1](file:///Users/nullzero/Metacogna/butler/plans/macos/phase-1-host-and-engine.md), [02-system-architecture.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/02-system-architecture.md), [03-data-model.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/03-data-model.md), [04-tool-registry.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/04-tool-registry.md), and [05-workflow-planner.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/05-workflow-planner.md).*
