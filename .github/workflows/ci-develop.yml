@@ -122,6 +122,11 @@ jobs:
           python3 .agents/hooks/macos-guard.py --scan core/macos
           python3 .agents/hooks/chrome-guard.py --scan core/chrome
 
+      - name: Verify shared design tokens and copy are generated and valid
+        run: |
+          python3 shared/design/build_tokens.py --check
+          python3 shared/copy/build_copy.py --check
+
       - name: Run Butler verification gate (static)
         run: |
           python3 .agents/skills/butler-verify-gate/scripts/run_gate.py

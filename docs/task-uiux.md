@@ -28,6 +28,13 @@ The spec and what is already built disagree in five places. Settle these before 
 | D4 | Motion | Fixed durations: 120 / 160 / 200 ms, ease-out | Springs throughout | Use the spec's duration tokens for every appear, open and apply. Only continuous pointer-following (the Chrome cursor) keeps a spring. |
 | D5 | Selection trigger | Selecting text shows a chip | Chrome rules forbid acting on drag-select | On macOS, show the chip only after the selection settles (mouse-up plus 300 ms with no change), never mid-drag, and never take focus. In Chrome, keep selection explicit (context menu or shortcut). |
 
+**Status (2026-12-02):** all five recommendations accepted as written and implemented on `feat/uiux-phases`. Two implementation constraints from the repo guardrails refine them:
+
+- **No global event monitors.** "Settled" (D5) means no further `kAXSelectedTextChangedNotification` for 300 ms, and "click outside" (3.6) is detected from Accessibility focus changes and app activation, not `NSEvent.addGlobalMonitorForEvents`.
+- **No prompting API.** Onboarding (5.1) checks `AXIsProcessTrusted()` and opens System Settings directly; `AXIsProcessTrustedWithOptions` and `AXUIElementCreateSystemWide` stay forbidden by `macos-guard.py`.
+
+**Open:** recording the Accessibility selection-assistant exception in `.agents/rules/macos.md` and `core/macos/AGENTS.md` needs the owner's sign-off.
+
 **Done when:** each decision is recorded (accepted or changed) at the top of this file and in `core/macos/AGENTS.md` / `core/chrome/AGENTS.md`.
 
 ---
@@ -198,7 +205,7 @@ All Butler surfaces are `NSPanel`s, not regular windows. `NonStealingCapturePane
 | Panel | when opened intentionally | Escape, close button, hotkey |
 | Confirmation | yes, blocks | explicit Confirm / Cancel |
 
-2. Detect clicks outside with a global event monitor (`NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown])`), removed whenever no chip or card is visible.
+2. Detect "click outside" from `kAXFocusedUIElementChangedNotification` and `NSWorkspace.didActivateApplicationNotification`: any focus or app change dismisses the chip and card. Global event monitors are forbidden by `macos-guard.py`.
 
 **Done when:** UI tests cover each dismissal path for each layer.
 
@@ -210,7 +217,7 @@ All Butler surfaces are `NSPanel`s, not regular windows. `NonStealingCapturePane
 **Steps**
 1. Add an `AccessibilityReader` actor in `ButlerMacHost` with a `ContextReaderPort` protocol in `ButlerCore`, so the core stays free of AppKit.
 2. Observe `NSWorkspace.didActivateApplicationNotification` for the focused app. Use `AXObserver` for `kAXFocusedUIElementChangedNotification` and `kAXSelectedTextChangedNotification` on that app only.
-3. On a settled selection (mouse-up plus 300 ms with no change, per D5), read `kAXSelectedTextAttribute`, `kAXSelectedTextRangeAttribute` and the bounds via `kAXBoundsForRangeParameterizedAttribute`.
+3. On a settled selection (300 ms with no further selection-change notification, per D5), read `kAXSelectedTextAttribute`, `kAXSelectedTextRangeAttribute` and the bounds via `kAXBoundsForRangeParameterizedAttribute`.
 4. Read the window title and the roles of visible top-level elements only. Never walk the whole AX tree, and never read text outside the selection or focused field.
 5. Do all AX calls off the main thread with a 100 ms timeout per call. If a read fails, return nothing rather than retrying.
 
@@ -263,7 +270,7 @@ All Butler surfaces are `NSPanel`s, not regular windows. `NonStealingCapturePane
 **Steps**
 1. Before opening System Settings, show an explanation screen in the Butler panel with the spec's copy:
    > Butler needs Accessibility access to understand the app you're using. It can read the active window's structure and text context to offer relevant help. Butler does not need this permission to use its own notes, settings, or manually pasted text.
-2. Offer exactly two buttons: "Open Privacy & Security" (calls `AXIsProcessTrustedWithOptions` with the prompt option, then opens `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`) and "Not now".
+2. Offer exactly two buttons: "Open Privacy & Security" (opens `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`; the prompting `AXIsProcessTrustedWithOptions` API is not used) and "Not now".
 3. Poll `AXIsProcessTrusted()` every second while the screen is visible. Advance automatically once access is granted.
 4. On "Not now", stay fully usable for pasted text and notes, and show a "Restricted" state (6.4) wherever screen context would have been used.
 

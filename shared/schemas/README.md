@@ -23,6 +23,7 @@ Canonical **JSON Schema (Draft 2020-12)** source-of-truth contracts shared acros
 | [ChromeConnectorContract.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/ChromeConnectorContract.schema.json) | `ChromeConnectorContract` | Least-privilege scoped browser connector contract |
 | [BrowserSnapshot.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/BrowserSnapshot.schema.json) | `BrowserSnapshot` | Minimal Chrome Service Worker snapshot (no HTML/passwords) |
 | [W3CAnchor.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/W3CAnchor.schema.json) | `W3CAnchor` | Fail-closed TextQuoteSelector anchor for `CSS.highlights` |
+| [ContextObject.schema.json](./ContextObject.schema.json) | `ContextObject` | Normalised active-surface observation (app, scoped text block, confidence, privacy) for the selection assistant |
 
 ## Validation
 
