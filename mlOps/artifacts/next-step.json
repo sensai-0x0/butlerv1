@@ -1,0 +1,175 @@
+{
+  "modelId": "next-step",
+  "version": 1,
+  "kind": "markov_backoff",
+  "trainedOn": "developer-intelligence-v1-medium@2026-12-01T19:05:45.477825+00:00",
+  "backoff": 0.4,
+  "end": "<end>",
+  "order2": {
+    "linear:issue.retrieve|vscode:logs.inspect": {
+      "claude:debug.analyse": 1.0
+    },
+    "vscode:logs.inspect|claude:debug.analyse": {
+      "linear:issue.update": 1.0
+    },
+    "claude:debug.analyse|linear:issue.update": {
+      "<end>": 1.0
+    },
+    "notion:knowledge.retrieve|chatgpt:content.analyse": {
+      "linear:task.create": 1.0
+    },
+    "chatgpt:content.analyse|linear:task.create": {
+      "notion:knowledge.draft": 1.0
+    },
+    "linear:task.create|notion:knowledge.draft": {
+      "notion:tasklist.update": 1.0
+    },
+    "notion:knowledge.draft|notion:tasklist.update": {
+      "email:email.draft": 1.0
+    },
+    "notion:tasklist.update|email:email.draft": {
+      "email:email.send": 1.0
+    },
+    "email:email.draft|email:email.send": {
+      "<end>": 1.0
+    },
+    "github:pull_request.retrieve|copilot:review.analyse": {
+      "github:review.comment.draft": 1.0
+    },
+    "copilot:review.analyse|github:review.comment.draft": {
+      "github:review.submit": 1.0
+    },
+    "github:review.comment.draft|github:review.submit": {
+      "<end>": 1.0
+    },
+    "linear:issue.retrieve|github:code.inspect": {
+      "claude:code.assist": 1.0
+    },
+    "github:code.inspect|claude:code.assist": {
+      "vscode:code.edit": 1.0
+    },
+    "claude:code.assist|vscode:code.edit": {
+      "vscode:test.run": 1.0
+    },
+    "vscode:code.edit|vscode:test.run": {
+      "github:pull_request.create": 1.0
+    },
+    "vscode:test.run|github:pull_request.create": {
+      "linear:issue.update": 1.0
+    },
+    "github:pull_request.create|linear:issue.update": {
+      "<end>": 1.0
+    },
+    "obsidian:research.retrieve|chatgpt:research.expand": {
+      "notion:decision.draft": 1.0
+    },
+    "chatgpt:research.expand|notion:decision.draft": {
+      "obsidian:reference.link": 1.0
+    },
+    "notion:decision.draft|obsidian:reference.link": {
+      "<end>": 1.0
+    }
+  },
+  "order1": {
+    "linear:issue.retrieve": {
+      "github:code.inspect": 0.527027,
+      "vscode:logs.inspect": 0.472973
+    },
+    "vscode:logs.inspect": {
+      "claude:debug.analyse": 1.0
+    },
+    "claude:debug.analyse": {
+      "linear:issue.update": 1.0
+    },
+    "linear:issue.update": {
+      "<end>": 1.0
+    },
+    "notion:knowledge.retrieve": {
+      "chatgpt:content.analyse": 1.0
+    },
+    "chatgpt:content.analyse": {
+      "linear:task.create": 1.0
+    },
+    "linear:task.create": {
+      "notion:knowledge.draft": 1.0
+    },
+    "notion:knowledge.draft": {
+      "notion:tasklist.update": 1.0
+    },
+    "notion:tasklist.update": {
+      "email:email.draft": 1.0
+    },
+    "email:email.draft": {
+      "email:email.send": 1.0
+    },
+    "email:email.send": {
+      "<end>": 1.0
+    },
+    "github:pull_request.retrieve": {
+      "copilot:review.analyse": 1.0
+    },
+    "copilot:review.analyse": {
+      "github:review.comment.draft": 1.0
+    },
+    "github:review.comment.draft": {
+      "github:review.submit": 1.0
+    },
+    "github:review.submit": {
+      "<end>": 1.0
+    },
+    "github:code.inspect": {
+      "claude:code.assist": 1.0
+    },
+    "claude:code.assist": {
+      "vscode:code.edit": 1.0
+    },
+    "vscode:code.edit": {
+      "vscode:test.run": 1.0
+    },
+    "vscode:test.run": {
+      "github:pull_request.create": 1.0
+    },
+    "github:pull_request.create": {
+      "linear:issue.update": 1.0
+    },
+    "obsidian:research.retrieve": {
+      "chatgpt:research.expand": 1.0
+    },
+    "chatgpt:research.expand": {
+      "notion:decision.draft": 1.0
+    },
+    "notion:decision.draft": {
+      "obsidian:reference.link": 1.0
+    },
+    "obsidian:reference.link": {
+      "<end>": 1.0
+    }
+  },
+  "unigram": {
+    "<end>": 0.159963,
+    "linear:issue.retrieve": 0.067642,
+    "linear:issue.update": 0.067642,
+    "github:code.inspect": 0.035649,
+    "claude:code.assist": 0.035649,
+    "vscode:code.edit": 0.035649,
+    "vscode:test.run": 0.035649,
+    "github:pull_request.create": 0.035649,
+    "vscode:logs.inspect": 0.031993,
+    "claude:debug.analyse": 0.031993,
+    "obsidian:research.retrieve": 0.031993,
+    "chatgpt:research.expand": 0.031993,
+    "notion:decision.draft": 0.031993,
+    "obsidian:reference.link": 0.031993,
+    "notion:knowledge.retrieve": 0.031079,
+    "chatgpt:content.analyse": 0.031079,
+    "linear:task.create": 0.031079,
+    "notion:knowledge.draft": 0.031079,
+    "notion:tasklist.update": 0.031079,
+    "email:email.draft": 0.031079,
+    "email:email.send": 0.031079,
+    "github:pull_request.retrieve": 0.02925,
+    "copilot:review.analyse": 0.02925,
+    "github:review.comment.draft": 0.02925,
+    "github:review.submit": 0.02925
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "dataset": "developer-intelligence-v1-medium@2026-12-01T19:05:45.477825+00:00",
+  "audit": {
+    "activity_from_events": {
+      "n": 621,
+      "cv_accuracy": 0.1981,
+      "majority_baseline": 0.1997,
+      "permutation_p_value": 0.5882,
+      "has_signal": false
+    },
+    "next_integration_from_events": {
+      "n_predictions": 2757,
+      "top1": 0.0965,
+      "top3": 0.2782,
+      "chance_top1": 0.1,
+      "has_signal": false
+    },
+    "ground_truth_consistency": {
+      "supporting_references": 300,
+      "consistent": 2,
+      "missing": 0,
+      "consistency_rate": 0.0067,
+      "usable_for_evaluation": false
+    }
+  },
+  "workflow_recognizer_browser": {
+    "n_test": 378,
+    "class_counts": {
+      "wf_005": 14,
+      "wf_001": 21,
+      "wf_002": 36,
+      "wf_003": 7,
+      "other": 300
+    },
+    "accuracy": 0.955,
+    "macro_f1": 0.9181,
+    "gated_named_precision": 0.8571,
+    "gated_coverage": 0.6154,
+    "accuracy_by_run_length": {
+      "2": 0.8772,
+      "3": 0.931,
+      "4": 0.9756,
+      "5": 0.9722,
+      "6+": 0.9785
+    },
+    "alpha": 0.05,
+    "threshold": 0.85
+  },
+  "workflow_recognizer_full": {
+    "n_test": 159,
+    "class_counts": {
+      "wf_004": 21,
+      "wf_005": 21,
+      "wf_001": 42,
+      "wf_002": 54,
+      "wf_003": 21
+    },
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "gated_named_precision": 1.0,
+    "gated_coverage": 1.0,
+    "accuracy_by_run_length": {
+      "2": 1.0,
+      "3": 1.0,
+      "4": 1.0,
+      "5": 1.0,
+      "6+": 1.0
+    },
+    "alpha": 0.05,
+    "threshold": 0.3
+  },
+  "next_step": {
+    "n_predictions": 196,
+    "top1": 0.9643,
+    "top3": 1.0
+  }
+}
