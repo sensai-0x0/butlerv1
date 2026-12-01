@@ -1,0 +1,16 @@
+{
+  "dataset_id": "developer-intelligence-v1-medium",
+  "synthetic": true,
+  "generated_at": "2026-12-01T19:05:45.477825+00:00",
+  "period_start": "2026-11-02T00:00:00+00:00",
+  "period_days": 30,
+  "user_count": 20,
+  "organisation_count": 4,
+  "project_count": 60,
+  "event_count": 15629,
+  "activity_count": 621,
+  "session_count": 621,
+  "workflow_template_count": 5,
+  "workflow_execution_count": 250,
+  "note": "All identities, organisations, content summaries and activity are fictional. Ground truth is stored separately."
+}

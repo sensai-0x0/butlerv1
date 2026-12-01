@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/context-agent/v1/workspace-and-membership.schema.json",
+  "title": "Workspace and Membership",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "workspace_id",
+    "workspace_type",
+    "name",
+    "owner_user_id"
+  ],
+  "properties": {
+    "workspace_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "workspace_type": {
+      "enum": [
+        "personal",
+        "organisation"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner_user_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "organisation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parent_workspace_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "memberships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "role"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member",
+              "guest"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "invited",
+              "suspended"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
