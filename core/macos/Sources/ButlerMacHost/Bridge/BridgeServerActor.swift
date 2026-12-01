@@ -100,7 +100,8 @@ public actor BridgeServerActor {
     private let clock: ClockPort
     private var uiEventHandler: (@Sendable (BridgeUIEvent) async -> Void)?
     private var listenFD: Int32 = -1
-    private var acceptTask: Task<Void, Never>?
+    private let acceptQueue = DispatchQueue(label: "com.metacogna.butler.bridge.accept", qos: .userInitiated)
+    private let clientQueue = DispatchQueue(label: "com.metacogna.butler.bridge.client", qos: .userInitiated, attributes: .concurrent)
 
     public init(
         socketURL: URL? = nil,
@@ -183,23 +184,28 @@ public actor BridgeServerActor {
         self.listenFD = fd
         bridgeLogger.info("Butler bridge listening on AF_UNIX socket")
 
-        acceptTask = Task.detached { [weak self] in
-            await self?.acceptLoop(serverFD: fd)
+        let server = self
+        let cQueue = clientQueue
+        acceptQueue.async {
+            Self.runAcceptLoop(serverFD: fd, clientQueue: cQueue, server: server)
         }
     }
 
     public func stop() {
-        acceptTask?.cancel()
-        acceptTask = nil
         if listenFD >= 0 {
+            Darwin.shutdown(listenFD, SHUT_RDWR)
             Darwin.close(listenFD)
             listenFD = -1
         }
         unlink(socketURL.path)
     }
 
-    private func acceptLoop(serverFD: Int32) async {
-        while !Task.isCancelled {
+    private nonisolated static func runAcceptLoop(
+        serverFD: Int32,
+        clientQueue: DispatchQueue,
+        server: BridgeServerActor
+    ) {
+        while true {
             let clientFD = Darwin.accept(serverFD, nil, nil)
             if clientFD < 0 {
                 if errno == EINTR { continue }
@@ -215,16 +221,23 @@ public actor BridgeServerActor {
                 continue
             }
 
-            Task.detached { [weak self] in
-                await self?.handleClient(fd: clientFD)
-                Darwin.close(clientFD)
+            clientQueue.async {
+                Self.runClientLoop(fd: clientFD, server: server)
             }
         }
     }
 
-    private func handleClient(fd: Int32) async {
+    private nonisolated static func runClientLoop(fd: Int32, server: BridgeServerActor) {
+        defer { Darwin.close(fd) }
         while let incoming = try? NativeMessagingFraming.readFrame(from: fd) {
-            if let reply = await handleEnvelope(incoming) {
+            let sem = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var replyBox: BridgeEnvelope?
+            Task {
+                replyBox = await server.handleEnvelope(incoming)
+                sem.signal()
+            }
+            sem.wait()
+            if let reply = replyBox {
                 try? NativeMessagingFraming.writeFrame(reply, to: fd)
             }
         }
@@ -335,7 +348,7 @@ public actor BridgeServerActor {
                     "targetKind": .string(candidate.targetKind.rawValue),
                     "targetRef": .string(candidate.targetRef),
                     "reason": .string(candidate.evidence.reason),
-                    "expiresAtMs": .int(candidate.expiresAtMs),
+                    "expiresAtMs": .int(Int(candidate.expiresAtMs)),
                     "allowedAction": .string(candidate.action.rawValue)
                 ]
             )

@@ -1,9 +1,9 @@
 # Butler — macOS Application State (`core/macos/`)
 
-- **Last Updated:** `2026-12-02T02:06:00+10:30`
-- **Active Phase:** `Phase 1 (M1)` complete in code (`Phase 2 / M2` local vertical & bridge server implemented; live Apple Notes / Notion API / Developer ID notarization pending).
-- **Implemented Modules:**
-  - `ButlerCore`: `Models.swift`, `JSONValue.swift`, `Ports.swift`, `Controller.swift`, `ToolRegistry.swift`, `WorkflowPlanner.swift` (pure Swift).
-  - `ButlerMacHost`: `KeychainService.swift`, `SafeValidator.swift` (`ActionRunner`), `EncryptedStore.swift` (GRDB + CryptoKit AES-256-GCM), `Connectors.swift` (`MockLLMClient`, `GeminiLLMClient`, `LocalMarkdownNotesConnector`, `LocalProjectsDatabaseConnector`), `BridgeServerActor.swift`, `CarbonHotkeyManager.swift`, `ButlerAppDelegate.swift`, `ButlerConsoleView.swift`.
-  - `ButlerBridgeHost`: `main.swift` (`butler-bridge-host` stdio <-> `bridge.sock`).
-- **Remaining for M1/M2 Sign-off:** Developer ID + Hardened Runtime signing (`--options runtime`) & notarization; standalone `llm.summarize`/`llm.critique_draft`/`llm.map_fields` + Apple Notes/live Notion API connectors; Native Messaging manifest install once Chrome extension ID is pinned.
+- **Last Updated:** `2026-12-02T02:44:00+10:30`
+- **Active Phase:** `Phase 1 (M1)` complete & runnable in Xcode (`Butler.xcodeproj`) + `Phase 2 (M2/M3)` local vertical & `butler-bridge` host verified (`10/10` Swift Testing tests passing).
+- **Implemented & Verified:**
+  - **Xcode App & Scheme:** `core/macos/Butler.xcodeproj` (`Butler` app target embedding `Contents/Helpers/butler-bridge-host`, `butler-bridge-host` CLI target, `ButlerTests` unit/integration test target, shared `Butler.xcscheme`). Verified via `xcodebuild build test` (`10/10` tests passing), `codesign --verify --deep --strict`, `plutil -lint`, and `make -C core/macos app` (`--options runtime`).
+  - **ButlerCore:** `Models.swift`, `JSONValue.swift`, `Ports.swift` (with `summarize`, `critiqueDraft`, `appendPageContent`), 5-state `Controller`, 19-tool `ToolRegistry` + 6-step gate, DAG `WorkflowPlanner`.
+  - **ButlerMacHostKit:** `ButlerMacHostLauncher`, `ButlerAppDelegate` (status-bar menu with `Butler · 1`, Pause/Resume, Quit `⌘Q`, Edit menu for `⌘C`/`⌘V`, `.nonactivatingPanel` `Escape` focus restore), `CarbonHotkeyManager`, `KeychainService`, `SafeValidator` (`ActionRunner`), `EncryptedStore` (GRDB + CryptoKit AES-256-GCM + rollback restore), `Connectors` (`MockLLMClient`, `GeminiLLMClient`, `LocalMarkdownNotesConnector`, `LocalProjectsDatabaseConnector`), `BridgeServerActor` (live `0600` `AF_UNIX` `bridge.sock`, `context_event -> candidate_offer`, `execute_action`), and 5-tab `ButlerConsoleView` (`Capture Bar`, `Workflow Proposal`, `Review Console`, `Projects & Library` with rollback & Workflow Library, `Audit & Permissions` with Learning toggle & Native Messaging installer).
+- **Remaining for M2/M6:** Apple Notes / App Intents & live Notion API connectors (`2.1`–`2.3`); end-to-end Chrome MV3 extension pairing (`M3`); Workflow clustering & correction learning loop (`M4`–`M5`); Developer ID + Apple Notarization & 5–10 user pilot (`M6`).
