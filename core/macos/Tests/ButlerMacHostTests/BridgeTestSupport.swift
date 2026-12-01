@@ -34,29 +34,78 @@ func makeEnvelope(
     _ type: BridgeEnvelope.MessageType,
     protocolVersion: Int = 1,
     generation: Int = 1,
-    payload: [String: JSONValue] = [:]
+    msgId: String? = nil,
+    payload: [String: JSONValue]? = nil
 ) -> BridgeEnvelope {
-    BridgeEnvelope(
+    let typed: BridgePayload
+    if let payload {
+        typed = (try? BridgePayload.decode(type: type, from: payload)) ?? defaultTypedPayload(for: type)
+    } else {
+        typed = defaultTypedPayload(for: type)
+    }
+    return BridgeEnvelope(
         protocolVersion: protocolVersion,
-        msgId: "t_\(type.rawValue)",
+        msgId: msgId ?? "t_\(type.rawValue)",
         sourceClient: .chrome,
         generation: generation,
         sentAtMs: 1_764_633_600_000,
-        type: type,
-        payload: payload
+        typedPayload: typed
     )
 }
 
-func contextEvent(origin: String, selection: String? = nil) -> BridgeEnvelope {
-    var payload: [String: JSONValue] = [
-        "rootKey": .string("chrome"),
-        "contextKey": .string("tab"),
-        "origin": .string(origin),
-        "normalizedPath": .string("/path"),
-        "domVersion": .int(1),
-    ]
-    if let selection { payload["selectionText"] = .string(selection) }
-    return makeEnvelope(.contextEvent, generation: 2, payload: payload)
+private func defaultTypedPayload(for type: BridgeEnvelope.MessageType) -> BridgePayload {
+    switch type {
+    case .hello:
+        return .hello(HelloPayload(client: .chromeExtension))
+    case .helloAck:
+        return .helloAck(HelloAckPayload(enabled: true, learningEnabled: false, consentGeneration: 0))
+    case .contextEvent:
+        return .contextEvent(ContextEventPayload(rootKey: "chrome", contextKey: "tab", domVersion: 1, isFocused: true))
+    case .candidateOffer:
+        return .candidateOffer(
+            CandidateOfferPayload(
+                candidateId: "cand_1",
+                targetSummary: "Open in Workflow Mirror",
+                targetKind: .workflow,
+                targetRef: "https://linear.app/team/issue",
+                reason: "Supported connector page",
+                expiresAtMs: 1_764_633_720_000,
+                allowedAction: .openWorkflowConsole
+            )
+        )
+    case .candidateClear:
+        return .candidateClear(CandidateClearPayload(reason: "test"))
+    case .previewDecision:
+        return .previewDecision(PreviewDecisionPayload(choice: .dismiss))
+    case .executeAction:
+        return .executeAction(ExecuteActionPayload(candidateId: "cand_1"))
+    case .actionResult:
+        return .actionResult(ActionResultPayload(candidateId: "cand_1", status: .opened, butlerInitiated: true))
+    case .consentUpdate:
+        return .consentUpdate(ConsentUpdatePayload(enabled: true))
+    case .hostStatus:
+        return .hostStatus(HostStatusPayload(status: .macNotRunning))
+    }
+}
+
+func contextEvent(origin: String, selection: String? = nil, msgId: String = "t_context_event") -> BridgeEnvelope {
+    BridgeEnvelope(
+        msgId: msgId,
+        sourceClient: .chrome,
+        generation: 2,
+        sentAtMs: 1_764_633_600_000,
+        typedPayload: .contextEvent(
+            ContextEventPayload(
+                rootKey: "chrome",
+                contextKey: "tab",
+                origin: origin,
+                normalizedPath: "/path",
+                domVersion: 1,
+                isFocused: true,
+                selectionText: selection
+            )
+        )
+    )
 }
 
 /// Pipe pair for exercising the frame codec without a socket.

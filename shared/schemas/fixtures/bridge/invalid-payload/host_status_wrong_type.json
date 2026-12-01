@@ -1,0 +1,11 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_host_status",
+  "sourceClient": "macos",
+  "generation": 0,
+  "sentAtMs": 1764633600000,
+  "type": "host_status",
+  "payload": {
+    "status": "unknown_host"
+  }
+}

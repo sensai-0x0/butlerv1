@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/ContextEvent.schema.json",
+  "title": "ContextEventPayload",
+  "description": "Explicitly captured browser tab or selection context forwarded to Butler for Mac.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rootKey", "contextKey", "domVersion", "isFocused"],
+  "properties": {
+    "rootKey": { "type": "string", "minLength": 1 },
+    "contextKey": { "type": "string", "minLength": 1 },
+    "origin": { "type": "string", "minLength": 1 },
+    "normalizedPath": { "type": "string" },
+    "domVersion": { "type": "integer", "minimum": 0 },
+    "isFocused": { "type": "boolean" },
+    "selectionText": { "type": "string" },
+    "noteText": { "type": "string" },
+    "url": { "type": "string", "minLength": 1 }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/CandidateOffer.schema.json",
+  "title": "CandidateOfferPayload",
+  "description": "Revealed single candidate suggestion pushed from Butler for Mac to the active client.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "candidateId",
+    "targetSummary",
+    "targetKind",
+    "targetRef",
+    "reason",
+    "expiresAtMs",
+    "allowedAction"
+  ],
+  "properties": {
+    "candidateId": { "type": "string", "minLength": 1 },
+    "targetSummary": { "type": "string", "minLength": 1 },
+    "targetKind": {
+      "type": "string",
+      "enum": ["workflow", "existing_file", "browser_tab", "database_record", "note"]
+    },
+    "targetRef": { "type": "string", "minLength": 1 },
+    "reason": { "type": "string", "minLength": 1 },
+    "expiresAtMs": { "type": "integer", "minimum": 0 },
+    "allowedAction": {
+      "type": "string",
+      "enum": [
+        "open-existing-file",
+        "open-workflow-console",
+        "focus-tab",
+        "open-allowlisted-url",
+        "stage-draft"
+      ]
+    }
+  }
+}

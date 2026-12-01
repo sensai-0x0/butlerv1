@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_candidate_clear",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "candidate_clear",
+  "payload": {
+    "reason": "no_matching_candidate",
+    "extraField": true
+  }
+}

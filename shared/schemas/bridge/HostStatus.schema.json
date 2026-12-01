@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/HostStatus.schema.json",
+  "title": "HostStatusPayload",
+  "description": "Diagnostic status emitted by butler-bridge-host when Butler for Mac cannot be reached.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["mac_not_running"]
+    }
+  }
+}

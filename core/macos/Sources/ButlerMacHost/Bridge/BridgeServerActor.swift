@@ -243,8 +243,14 @@ public actor BridgeServerActor {
     /// and forgets it when the client goes away.
     private func serve(_ connection: BridgeConnection) async {
         connections[connection.id] = connection
-        for await envelope in connection.frames() {
-            await receive(envelope, from: connection)
+        for await item in connection.frames() {
+            switch item {
+            case let .envelope(envelope):
+                await receive(envelope, from: connection)
+            case let .unsupportedVersion(msgId):
+                let ack = await unsupportedVersionEnvelope(inReplyTo: msgId)
+                connection.send(ack)
+            }
         }
         connections[connection.id] = nil
         connection.close()
@@ -263,13 +269,13 @@ public actor BridgeServerActor {
 
     /// Keeps every other client in step with a change one client caused.
     private func relayToOthers(after envelope: BridgeEnvelope, reply: BridgeEnvelope?, from connection: BridgeConnection) async {
-        switch envelope.type {
+        switch envelope.typedPayload {
         case .consentUpdate:
             broadcast(await consentEnvelope(), excluding: connection.id)
-        case .previewDecision where envelope.payload["choice"]?.stringValue == PreviewChoice.dismiss.rawValue:
+        case let .previewDecision(decision) where decision.choice == .dismiss:
             broadcast(await candidateClearEnvelope(reason: "dismissed"), excluding: connection.id)
         case .contextEvent where reply?.type == .candidateClear:
-            if let reply { broadcast(reply, excluding: connection.id) }
+            broadcast(await candidateClearEnvelope(reason: "no_matching_candidate"), excluding: connection.id)
         default:
             break
         }
@@ -311,75 +317,84 @@ public actor BridgeServerActor {
         }
     }
 
+    private func unsupportedVersionEnvelope(inReplyTo: String?) async -> BridgeEnvelope {
+        BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            inReplyTo: inReplyTo,
+            typedPayload: .helloAck(HelloAckPayload(supportedVersions: [1]))
+        )
+    }
+
     private func consentEnvelope() async -> BridgeEnvelope {
         BridgeEnvelope(
             msgId: UUID().uuidString,
             sourceClient: .macos,
             generation: await controller.generation,
             sentAtMs: clock.nowMs(),
-            type: .consentUpdate,
-            payload: [
-                "enabled": .bool(await controller.enabled),
-                "learningEnabled": .bool(await consentStore.isLearningEnabled()),
-                "consentGeneration": .int(await consentStore.currentConsentGeneration()),
-            ]
+            typedPayload: .consentUpdate(
+                ConsentUpdatePayload(
+                    enabled: await controller.enabled,
+                    learningEnabled: await consentStore.isLearningEnabled(),
+                    consentGeneration: await consentStore.currentConsentGeneration()
+                )
+            )
         )
     }
 
-    private func candidateClearEnvelope(reason: String) async -> BridgeEnvelope {
+    private func candidateClearEnvelope(reason: String, inReplyTo: String? = nil) async -> BridgeEnvelope {
         BridgeEnvelope(
             msgId: UUID().uuidString,
             sourceClient: .macos,
             generation: await controller.generation,
             sentAtMs: clock.nowMs(),
-            type: .candidateClear,
-            payload: ["reason": .string(reason)]
+            inReplyTo: inReplyTo,
+            typedPayload: .candidateClear(CandidateClearPayload(reason: reason))
         )
     }
 
     public func handleEnvelope(_ envelope: BridgeEnvelope) async -> BridgeEnvelope? {
-        guard envelope.protocolVersion == 1 else { return nil }
+        guard envelope.protocolVersion == 1 else {
+            return await unsupportedVersionEnvelope(inReplyTo: envelope.msgId)
+        }
         let gen = await controller.generation
         let enabled = await controller.enabled
         let learning = await consentStore.isLearningEnabled()
         let consentGen = await consentStore.currentConsentGeneration()
 
-        switch envelope.type {
+        switch envelope.typedPayload {
         case .hello:
             return BridgeEnvelope(
                 msgId: UUID().uuidString,
                 sourceClient: .macos,
                 generation: gen,
                 sentAtMs: clock.nowMs(),
-                type: .helloAck,
-                payload: [
-                    "enabled": .bool(enabled),
-                    "learningEnabled": .bool(learning),
-                    "consentGeneration": .int(consentGen)
-                ]
+                inReplyTo: envelope.msgId,
+                typedPayload: .helloAck(
+                    HelloAckPayload(
+                        enabled: enabled,
+                        learningEnabled: learning,
+                        consentGeneration: consentGen
+                    )
+                )
             )
 
-        case .contextEvent:
-            let rootKey = envelope.payload["rootKey"]?.stringValue ?? "chrome"
-            let contextKey = envelope.payload["contextKey"]?.stringValue ?? "tab"
-            let origin = envelope.payload["origin"]?.stringValue
-            let normalizedPath = envelope.payload["normalizedPath"]?.stringValue
-            let domVersion = envelope.payload["domVersion"]?.intValue ?? 1
-            let capturedText = envelope.payload["selectionText"]?.stringValue
-                ?? envelope.payload["noteText"]?.stringValue
-                ?? ""
-            let sourceRef = envelope.payload["url"]?.stringValue
-                ?? (origin.flatMap { orig in normalizedPath.map { "\(orig)\($0)" } })
-                ?? "chrome://\(contextKey)"
+        case let .contextEvent(ctx):
+            let capturedText = ctx.selectionText ?? ctx.noteText ?? ""
+            let sourceRef = ctx.url
+                ?? (ctx.origin.flatMap { orig in ctx.normalizedPath.map { "\(orig)\($0)" } })
+                ?? "chrome://\(ctx.contextKey)"
 
             let snapshot = SourceSnapshot(
-                rootKey: rootKey,
-                contextKey: contextKey,
-                origin: origin,
-                normalizedPath: normalizedPath,
-                domVersion: domVersion,
-                isFocused: envelope.payload["isFocused"]?.boolValue ?? true,
-                version: domVersion,
+                rootKey: ctx.rootKey,
+                contextKey: ctx.contextKey,
+                origin: ctx.origin,
+                normalizedPath: ctx.normalizedPath,
+                domVersion: ctx.domVersion,
+                isFocused: ctx.isFocused,
+                version: ctx.domVersion,
                 generation: envelope.generation,
                 capturedAtMs: clock.nowMs()
             )
@@ -389,15 +404,15 @@ public actor BridgeServerActor {
                 butlerInitiated: envelope.butlerInitiated ?? false
             ) { snap, expiresAtMs in
                 let trimmed = capturedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                let isSupportedHost = (origin?.contains("notion.so") == true)
-                    || (origin?.contains("linear.app") == true)
-                    || (origin?.contains("docs.google.com") == true)
+                let isSupportedHost = (ctx.origin?.contains("notion.so") == true)
+                    || (ctx.origin?.contains("linear.app") == true)
+                    || (ctx.origin?.contains("docs.google.com") == true)
                 guard !trimmed.isEmpty || isSupportedHost else {
                     return nil
                 }
                 let reason = !trimmed.isEmpty
                     ? "Explicit Chrome selection ready for 'Meeting note to project update'"
-                    : "Supported connector page detected (\(origin ?? "web"))"
+                    : "Supported connector page detected (\(ctx.origin ?? "web"))"
                 return Candidate(
                     id: "cand_\(UUID().uuidString.prefix(8))",
                     source: snap,
@@ -418,8 +433,8 @@ public actor BridgeServerActor {
                     sourceClient: .macos,
                     generation: updatedGen,
                     sentAtMs: clock.nowMs(),
-                    type: .candidateClear,
-                    payload: ["reason": .string("no_matching_candidate")]
+                    inReplyTo: envelope.msgId,
+                    typedPayload: .candidateClear(CandidateClearPayload(reason: "no_matching_candidate"))
                 )
             }
 
@@ -427,7 +442,7 @@ public actor BridgeServerActor {
             await uiEventHandler?(.contextCaptured(
                 noteText: capturedText,
                 sourceRef: sourceRef,
-                originURL: origin,
+                originURL: ctx.origin,
                 candidate: candidate
             ))
 
@@ -436,28 +451,29 @@ public actor BridgeServerActor {
                 sourceClient: .macos,
                 generation: await controller.generation,
                 sentAtMs: clock.nowMs(),
-                type: .candidateOffer,
-                payload: [
-                    "candidateId": .string(candidate.id),
-                    "targetSummary": .string(candidate.targetSummary),
-                    "targetKind": .string(candidate.targetKind.rawValue),
-                    "targetRef": .string(candidate.targetRef),
-                    "reason": .string(candidate.evidence.reason),
-                    "expiresAtMs": .int(Int(candidate.expiresAtMs)),
-                    "allowedAction": .string(candidate.action.rawValue)
-                ]
+                inReplyTo: envelope.msgId,
+                typedPayload: .candidateOffer(
+                    CandidateOfferPayload(
+                        candidateId: candidate.id,
+                        targetSummary: candidate.targetSummary,
+                        targetKind: candidate.targetKind,
+                        targetRef: candidate.targetRef,
+                        reason: candidate.evidence.reason,
+                        expiresAtMs: candidate.expiresAtMs,
+                        allowedAction: candidate.action
+                    )
+                )
             )
 
         case .previewDecision, .executeAction:
             let choice: PreviewChoice
-            if envelope.type == .executeAction {
+            switch envelope.typedPayload {
+            case .executeAction:
                 choice = .open
-            } else {
-                guard let rawChoice = envelope.payload["choice"]?.stringValue,
-                      let parsed = PreviewChoice(rawValue: rawChoice) else {
-                    return nil
-                }
-                choice = parsed
+            case let .previewDecision(decision):
+                choice = decision.choice
+            default:
+                return nil
             }
 
             let result = await controller.handlePreviewChoice(choice, actionRunner: actionRunner)
@@ -474,22 +490,24 @@ public actor BridgeServerActor {
                 sourceClient: .macos,
                 generation: result.generation,
                 sentAtMs: clock.nowMs(),
-                type: .actionResult,
                 butlerInitiated: true,
-                payload: [
-                    "candidateId": .string(result.candidateId),
-                    "status": .string(result.status.rawValue),
-                    "butlerInitiated": .bool(result.butlerInitiated ?? true)
-                ]
+                inReplyTo: envelope.msgId,
+                typedPayload: .actionResult(
+                    ActionResultPayload(
+                        candidateId: result.candidateId,
+                        status: result.status,
+                        butlerInitiated: result.butlerInitiated ?? true
+                    )
+                )
             )
 
-        case .consentUpdate:
-            let newEnabled = envelope.payload["enabled"]?.boolValue ?? enabled
-            let newLearning = envelope.payload["learningEnabled"]?.boolValue ?? learning
-            if let enabledFlag = envelope.payload["enabled"]?.boolValue {
+        case let .consentUpdate(consent):
+            let newEnabled = consent.enabled ?? enabled
+            let newLearning = consent.learningEnabled ?? learning
+            if let enabledFlag = consent.enabled {
                 await controller.setEnabled(enabledFlag)
             }
-            if let learnFlag = envelope.payload["learningEnabled"]?.boolValue {
+            if let learnFlag = consent.learningEnabled {
                 _ = try? await consentStore.setLearningEnabled(learnFlag)
             }
             await uiEventHandler?(.consentChanged(enabled: newEnabled, learningEnabled: newLearning))

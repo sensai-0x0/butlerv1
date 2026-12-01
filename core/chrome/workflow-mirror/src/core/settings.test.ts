@@ -93,5 +93,6 @@ describe('applyMacConsentPayload (unsolicited pushes from the Mac)', () => {
   it('ignores a malformed payload', () => {
     expect(applyMacConsentPayload(learning, { enabled: 'no' }, 10)).toBeNull();
     expect(applyMacConsentPayload(learning, null, 10)).toBeNull();
+    expect(applyMacConsentPayload(learning, { supportedVersions: [1] }, 10)).toBeNull();
   });
 });

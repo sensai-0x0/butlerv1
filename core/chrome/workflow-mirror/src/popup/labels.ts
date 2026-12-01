@@ -66,6 +66,7 @@ const OFFLINE_COPY: Readonly<Record<BridgeOfflineReason, string>> = {
   mac_not_running: 'Butler for Mac isn’t running. Showing your last synced settings.',
   not_installed: 'Open Butler for Mac once to connect it to this browser.',
   not_allowed: 'Butler for Mac doesn’t recognise this copy of the extension. In Butler for Mac, choose Repair Chrome Connection.',
+  update_required: 'Update Butler for Mac and this extension to keep them connected.',
   unknown: 'Can’t reach Butler for Mac. Showing your last synced settings.',
 };
 

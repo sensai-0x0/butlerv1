@@ -1,0 +1,14 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_context_event",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "context_event",
+  "payload": {
+    "rootKey": "chrome",
+    "contextKey": "tab",
+    "domVersion": "1",
+    "isFocused": true
+  }
+}

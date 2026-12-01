@@ -52,9 +52,15 @@ final class BridgeConnection: @unchecked Sendable {
         if shouldShutdown { Darwin.shutdown(fd, SHUT_RDWR) }
     }
 
+    enum InboundFrame: Sendable {
+        case envelope(BridgeEnvelope)
+        case unsupportedVersion(msgId: String?)
+    }
+
     /// Decoded frames in arrival order. A frame whose JSON doesn't decode is logged and
-    /// skipped; a framing error (bad length, truncation) or EOF ends the stream.
-    func frames() -> AsyncStream<BridgeEnvelope> {
+    /// skipped; an unsupported `protocolVersion` emits `.unsupportedVersion` for version negotiation;
+    /// a framing error (bad length, truncation) or EOF ends the stream.
+    func frames() -> AsyncStream<InboundFrame> {
         AsyncStream(bufferingPolicy: .unbounded) { continuation in
             let thread = Thread { [self] in
                 readLoop(into: continuation)
@@ -66,7 +72,12 @@ final class BridgeConnection: @unchecked Sendable {
         }
     }
 
-    private func readLoop(into continuation: AsyncStream<BridgeEnvelope>.Continuation) {
+    private struct VersionProbe: Decodable {
+        let protocolVersion: Int
+        let msgId: String?
+    }
+
+    private func readLoop(into continuation: AsyncStream<InboundFrame>.Continuation) {
         while true {
             let body: Data
             do {
@@ -77,9 +88,16 @@ final class BridgeConnection: @unchecked Sendable {
                 return
             }
             do {
-                continuation.yield(try JSONDecoder().decode(BridgeEnvelope.self, from: body))
+                continuation.yield(.envelope(try JSONDecoder().decode(BridgeEnvelope.self, from: body)))
             } catch {
-                connectionLogger.info("bridge.frame_rejected")
+                if let probe = try? JSONDecoder().decode(VersionProbe.self, from: body),
+                   probe.protocolVersion != 1 {
+                    connectionLogger.info("bridge.unsupported_protocol_version")
+                    let validMsgId = probe.msgId.flatMap { $0.isEmpty ? nil : $0 }
+                    continuation.yield(.unsupportedVersion(msgId: validMsgId))
+                } else {
+                    connectionLogger.info("bridge.frame_rejected")
+                }
             }
         }
     }

@@ -1,0 +1,14 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_action_result",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "action_result",
+  "butlerInitiated": true,
+  "payload": {
+    "candidateId": "c1",
+    "status": "opened",
+    "butlerInitiated": "yes"
+  }
+}

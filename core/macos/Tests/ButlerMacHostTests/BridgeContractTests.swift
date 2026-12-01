@@ -77,33 +77,62 @@ struct BridgeContractFixtureTests {
 
         var full = makeEnvelope(.hello)
         full.butlerInitiated = true
+        full.inReplyTo = "req_0"
         let encodedKeys = Set(try BridgeFixtures.jsonObject(JSONEncoder().encode(full)).allKeys.compactMap { $0 as? String })
         #expect(encodedKeys == Set(properties.keys))
 
         let minimalKeys = Set(try BridgeFixtures.jsonObject(JSONEncoder().encode(makeEnvelope(.hello))).allKeys.compactMap { $0 as? String })
-        #expect(minimalKeys == Set(required), "optional butlerInitiated must be omitted when nil")
+        #expect(minimalKeys == Set(required), "optional fields must be omitted when nil")
     }
 
-    /// Codable can't express `const`, `minLength`, `minimum`, or `additionalProperties: false`.
-    /// The server drops wrong protocol versions itself. The other three are accepted today;
-    /// tightening them is task 2.3 in plans/tasks-bridge.md, so update this list when that lands.
-    @Test("Invalid fixtures: Swift rejects structural errors; known gaps are pinned")
-    func invalidFixturesPartition() throws {
-        let knownAcceptedBySwift: Set<String> = [
-            "wrong_protocol_version.json",
-            "empty_msg_id.json",
-            "negative_generation.json",
-            "extra_top_level_field.json",
+    @Test("Per-type payload schemas under shared/schemas/bridge match valid fixtures")
+    func perTypePayloadSchemasMatchFixtures() throws {
+        let schemaByType: [BridgeEnvelope.MessageType: String] = [
+            .hello: "Hello.schema.json",
+            .helloAck: "HelloAck.schema.json",
+            .contextEvent: "ContextEvent.schema.json",
+            .candidateOffer: "CandidateOffer.schema.json",
+            .candidateClear: "CandidateClear.schema.json",
+            .previewDecision: "PreviewDecision.schema.json",
+            .executeAction: "ExecuteAction.schema.json",
+            .actionResult: "ActionResult.schema.json",
+            .consentUpdate: "ConsentUpdate.schema.json",
+            .hostStatus: "HostStatus.schema.json",
         ]
+        let bridgeSchemasDir = BridgeFixtures.repoRoot.appendingPathComponent("shared/schemas/bridge")
+        for file in try BridgeFixtures.files("valid") {
+            let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: Data(contentsOf: file))
+            let schemaFile = try #require(schemaByType[envelope.type])
+            let rawSchema = try #require(
+                try JSONSerialization.jsonObject(
+                    with: Data(contentsOf: bridgeSchemasDir.appendingPathComponent(schemaFile))
+                ) as? [String: Any]
+            )
+            #expect(rawSchema["additionalProperties"] as? Bool == false, "\(schemaFile) must disallow extra keys")
+            let allowedProps = Set(((rawSchema["properties"] as? [String: Any]) ?? [:]).keys)
+            let payloadKeys = Set(envelope.payload.keys)
+            #expect(payloadKeys.isSubset(of: allowedProps), "\(file.lastPathComponent) has keys outside \(schemaFile)")
+        }
+    }
+
+    /// Strict Swift Codable validation rejects every envelope-level and payload-level violation.
+    @Test("Invalid envelope fixtures: Swift rejects every schema violation")
+    func invalidFixturesPartition() throws {
         let files = try BridgeFixtures.files("invalid")
         #expect(files.count == 10)
         for file in files {
             let decoded = try? JSONDecoder().decode(BridgeEnvelope.self, from: Data(contentsOf: file))
-            if knownAcceptedBySwift.contains(file.lastPathComponent) {
-                #expect(decoded != nil, "\(file.lastPathComponent) is now rejected; remove it from the known-gap list")
-            } else {
-                #expect(decoded == nil, "\(file.lastPathComponent) must not decode")
-            }
+            #expect(decoded == nil, "\(file.lastPathComponent) must not decode")
+        }
+    }
+
+    @Test("Invalid payload fixtures: Swift rejects missing fields, wrong types, and extra fields")
+    func invalidPayloadFixturesRejected() throws {
+        let files = try BridgeFixtures.files("invalid-payload")
+        #expect(files.count == 30)
+        for file in files {
+            let decoded = try? JSONDecoder().decode(BridgeEnvelope.self, from: Data(contentsOf: file))
+            #expect(decoded == nil, "\(file.lastPathComponent) payload must not decode")
         }
     }
 }
@@ -215,10 +244,17 @@ struct BridgeServerHandlingTests {
         #expect(ack.payload["consentGeneration"] == .int(4))
     }
 
-    @Test("Frames with an unsupported protocolVersion are dropped without a reply")
-    func dropsUnsupportedVersion() async {
+    @Test("Unsupported protocolVersion gets hello_ack with supportedVersions and inReplyTo")
+    func unsupportedVersionNegotiatesSupportedVersions() async throws {
         let (server, _, _) = makeServer()
-        #expect(await server.handleEnvelope(makeEnvelope(.hello, protocolVersion: 2)) == nil)
+        let ack = try #require(await server.handleEnvelope(makeEnvelope(.hello, protocolVersion: 2, msgId: "v2_hello")))
+        #expect(ack.type == .helloAck)
+        #expect(ack.inReplyTo == "v2_hello")
+        if case let .helloAck(payload) = ack.typedPayload {
+            #expect(payload.supportedVersions == [1])
+        } else {
+            Issue.record("Expected helloAck typed payload")
+        }
     }
 
     @Test("Replies to Mac-only message types sent by a client are ignored")
@@ -229,11 +265,13 @@ struct BridgeServerHandlingTests {
         }
     }
 
-    @Test("context_event on a supported connector origin produces candidate_offer")
+    @Test("context_event on a supported connector origin produces candidate_offer with inReplyTo")
     func offerForSupportedOrigin() async throws {
         let (server, _, _) = makeServer()
-        let offer = try #require(await server.handleEnvelope(contextEvent(origin: "https://linear.app")))
+        let event = contextEvent(origin: "https://linear.app", msgId: "ctx_42")
+        let offer = try #require(await server.handleEnvelope(event))
         #expect(offer.type == .candidateOffer)
+        #expect(offer.inReplyTo == "ctx_42")
         for key in ["candidateId", "targetSummary", "targetKind", "targetRef", "reason", "expiresAtMs", "allowedAction"] {
             #expect(offer.payload[key] != nil, "candidate_offer missing \(key)")
         }
@@ -255,12 +293,22 @@ struct BridgeServerHandlingTests {
         #expect(reply.type == .candidateOffer)
     }
 
-    @Test("preview_decision with an unknown choice is ignored")
-    func unknownChoiceIgnored() async {
-        let (server, _, _) = makeServer()
-        _ = await server.handleEnvelope(contextEvent(origin: "https://linear.app"))
-        let reply = await server.handleEnvelope(makeEnvelope(.previewDecision, generation: 2, payload: ["choice": .string("approve")]))
-        #expect(reply == nil)
+    @Test("preview_decision with an unknown choice fails strict payload decoding")
+    func unknownChoiceRejected() throws {
+        let raw = Data("""
+        {
+          "protocolVersion": 1,
+          "msgId": "bad_choice",
+          "sourceClient": "chrome",
+          "generation": 2,
+          "sentAtMs": 1764633600000,
+          "type": "preview_decision",
+          "payload": { "choice": "approve" }
+        }
+        """.utf8)
+        #expect(throws: DecodingError.self) {
+            _ = try JSONDecoder().decode(BridgeEnvelope.self, from: raw)
+        }
     }
 
     @Test("Dismiss clears the candidate; a later open reports stale-context instead of acting")
