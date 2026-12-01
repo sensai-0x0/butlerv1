@@ -65,7 +65,9 @@ public protocol ConsentStorePort: Sendable {
 /// Proposal-only LLM client port. Outputs are always validated before entering plans.
 public protocol LLMClientPort: Sendable {
     func extractStructuredFacts(noteText: String, sourceID: String) async throws -> StructuredMeetingExtraction
+    func summarize(text: String) async throws -> String
     func draftProjectUpdate(extraction: StructuredMeetingExtraction, templateHint: String?) async throws -> String
+    func critiqueDraft(draft: String, extraction: StructuredMeetingExtraction) async throws -> [String]
 }
 
 /// Typed Notion-style database port enforcing `describe_schema` before mapping or writes.
@@ -75,6 +77,7 @@ public protocol DatabasePort: Sendable {
     func readPage(recordID: String) async throws -> ProjectsRecord?
     func createPage(_ record: ProjectsRecord, idempotencyKey: String) async throws -> ProjectsRecord
     func updatePageProperties(recordID: String, record: ProjectsRecord, idempotencyKey: String) async throws -> (updated: ProjectsRecord, rollbackSnapshot: ProjectsRecord)
+    func appendPageContent(recordID: String, content: String, idempotencyKey: String) async throws -> (updated: ProjectsRecord, rollbackSnapshot: ProjectsRecord)
 }
 
 /// Isolated action execution port revalidating `generation` and target safety before/after awaits.
