@@ -1,0 +1,239 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BridgeEnvelope } from '@/contracts/bridge';
+import type { BridgeStatus } from '@/contracts/messages';
+
+type Listener<T extends unknown[]> = (...args: T) => void;
+
+/** Controllable stand-in for chrome.runtime.Port returned by connectNative. */
+class FakePort {
+  readonly sent: unknown[] = [];
+  private readonly messageListeners: Array<Listener<[unknown]>> = [];
+  private readonly disconnectListeners: Array<Listener<[]>> = [];
+  failNextPost = false;
+
+  readonly onMessage = { addListener: (fn: Listener<[unknown]>) => this.messageListeners.push(fn) };
+  readonly onDisconnect = { addListener: (fn: Listener<[]>) => this.disconnectListeners.push(fn) };
+
+  postMessage(message: unknown): void {
+    if (this.failNextPost) {
+      this.failNextPost = false;
+      throw new Error('Attempting to use a disconnected port object');
+    }
+    this.sent.push(message);
+  }
+
+  deliver(message: unknown): void {
+    this.messageListeners.forEach((fn) => fn(message));
+  }
+
+  disconnect(): void {
+    this.disconnectListeners.forEach((fn) => fn());
+  }
+}
+
+const runtime = vi.hoisted(() => ({
+  connectNative: vi.fn(),
+  lastError: undefined as { message: string } | undefined,
+}));
+
+vi.mock('wxt/browser', () => ({ browser: { runtime } }));
+vi.mock('@/lib/log', () => ({ log: { warn: vi.fn(), error: vi.fn() } }));
+
+const { BridgeClient } = await import('./bridge');
+const { log } = await import('@/lib/log');
+
+function macEnvelope(type: BridgeEnvelope['type'], payload: Record<string, unknown> = {}, generation = 7): BridgeEnvelope {
+  return {
+    protocolVersion: 1,
+    msgId: `mac_${type}`,
+    sourceClient: 'macos',
+    generation,
+    sentAtMs: 1,
+    type,
+    payload,
+  };
+}
+
+function setup() {
+  const ports: FakePort[] = [];
+  runtime.connectNative.mockImplementation(() => {
+    const port = new FakePort();
+    ports.push(port);
+    return port;
+  });
+  const envelopes: BridgeEnvelope[] = [];
+  const statuses: BridgeStatus[] = [];
+  const client = new BridgeClient({
+    onEnvelope: (e) => envelopes.push(e),
+    onStatus: (s) => statuses.push(s),
+  });
+  return { client, ports, envelopes, statuses, latest: () => ports.at(-1)! };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  runtime.connectNative.mockReset();
+  runtime.lastError = undefined;
+  vi.mocked(log.warn).mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('BridgeClient: connect and handshake', () => {
+  it('connects to the Butler host and sends hello first', () => {
+    const { client, latest, statuses } = setup();
+    client.connect();
+
+    expect(runtime.connectNative).toHaveBeenCalledWith('com.metacogna.butler.bridge');
+    expect(statuses).toEqual(['connecting']);
+    expect(latest().sent).toHaveLength(1);
+    expect(latest().sent[0]).toMatchObject({
+      protocolVersion: 1,
+      sourceClient: 'chrome',
+      type: 'hello',
+      generation: 0,
+      payload: { client: 'chrome-extension' },
+    });
+  });
+
+  it('becomes connected on hello_ack and adopts the Mac generation', () => {
+    const { client, latest, statuses, envelopes } = setup();
+    client.connect();
+    latest().deliver(macEnvelope('hello_ack', { enabled: true }, 9));
+
+    expect(client.status).toBe('connected');
+    expect(statuses).toEqual(['connecting', 'connected']);
+    expect(envelopes.map((e) => e.type)).toEqual(['hello_ack']);
+
+    client.send('context_event', { origin: 'https://linear.app' });
+    expect(latest().sent[1]).toMatchObject({ type: 'context_event', generation: 9 });
+  });
+
+  it('ignores a second connect while a port is open', () => {
+    const { client } = setup();
+    client.connect();
+    client.connect();
+    expect(runtime.connectNative).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards other Mac envelopes without changing status', () => {
+    const { client, latest, envelopes } = setup();
+    client.connect();
+    latest().deliver(macEnvelope('candidate_offer', { candidateId: 'c1' }));
+    expect(envelopes.map((e) => e.type)).toEqual(['candidate_offer']);
+    expect(client.status).toBe('connecting');
+  });
+});
+
+describe('BridgeClient: inbound validation', () => {
+  it.each([
+    ['a non-envelope status frame from the shim', { protocolVersion: 1, status: 'mac_host_unavailable' }],
+    ['an envelope from a non-Mac source', { ...macEnvelope('hello_ack'), sourceClient: 'chrome' }],
+    ['an unknown message type', { ...macEnvelope('hello_ack'), type: 'post_comment' }],
+    ['an extra top-level field', { ...macEnvelope('hello_ack'), inReplyTo: 'x' }],
+    ['a non-object', 'hello'],
+  ])('drops %s and logs only a generic warning', (_label, raw) => {
+    const { client, latest, envelopes } = setup();
+    client.connect();
+    latest().deliver(raw);
+
+    expect(envelopes).toEqual([]);
+    expect(client.status).toBe('connecting');
+    expect(log.warn).toHaveBeenCalledWith('bridge dropped malformed envelope');
+  });
+});
+
+describe('BridgeClient: send', () => {
+  it('returns false and sends nothing before connect', () => {
+    const { client } = setup();
+    expect(client.send('consent_update', { enabled: false })).toBe(false);
+  });
+
+  it('stamps butlerInitiated only when given', () => {
+    const { client, latest } = setup();
+    client.connect();
+    client.send('context_event', {});
+    client.send('context_event', {}, true);
+    expect(latest().sent[1]).not.toHaveProperty('butlerInitiated');
+    expect(latest().sent[2]).toMatchObject({ butlerInitiated: true });
+  });
+
+  it('returns false when the port throws on post', () => {
+    const { client, latest } = setup();
+    client.connect();
+    latest().failNextPost = true;
+    expect(client.send('consent_update', { enabled: false })).toBe(false);
+    expect(log.warn).toHaveBeenCalledWith('bridge send consent_update failed', expect.any(Error));
+  });
+});
+
+describe('BridgeClient: disconnect and backoff', () => {
+  it('goes offline quietly when the host is missing and retries 1s, 5s, 15s, 60s, then every 5 min', () => {
+    const { client, latest, statuses } = setup();
+    runtime.lastError = { message: 'Specified native messaging host not found.' };
+    client.connect();
+    latest().disconnect();
+    expect(client.status).toBe('offline');
+    expect(statuses).toEqual(['connecting', 'offline']);
+    expect(log.warn).toHaveBeenCalledWith('bridge disconnected', 'Specified native messaging host not found.');
+
+    const delays = [1_000, 5_000, 15_000, 60_000, 300_000, 300_000];
+    delays.forEach((delay, i) => {
+      vi.advanceTimersByTime(delay - 1);
+      expect(runtime.connectNative).toHaveBeenCalledTimes(i + 1);
+      vi.advanceTimersByTime(1);
+      expect(runtime.connectNative).toHaveBeenCalledTimes(i + 2);
+      latest().disconnect();
+    });
+  });
+
+  it('resets backoff after a successful hello_ack', () => {
+    const { client, latest } = setup();
+    client.connect();
+    latest().disconnect();
+    vi.advanceTimersByTime(1_000);
+    latest().disconnect();
+    vi.advanceTimersByTime(5_000);
+    latest().deliver(macEnvelope('hello_ack'));
+    latest().disconnect();
+
+    vi.advanceTimersByTime(999);
+    expect(runtime.connectNative).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(1);
+    expect(runtime.connectNative).toHaveBeenCalledTimes(4);
+  });
+
+  it('treats a throwing connectNative like a disconnect', () => {
+    const { client, statuses } = setup();
+    runtime.connectNative.mockImplementationOnce(() => {
+      throw new Error('Access to the specified native messaging host is forbidden.');
+    });
+    client.connect();
+    expect(client.status).toBe('offline');
+    expect(statuses).toEqual(['connecting', 'offline']);
+    expect(log.warn).toHaveBeenCalledWith('bridge connect failed', expect.any(Error));
+
+    vi.advanceTimersByTime(1_000);
+    expect(runtime.connectNative).toHaveBeenCalledTimes(2);
+  });
+
+  it('never schedules two retries at once', () => {
+    const { client, latest } = setup();
+    client.connect();
+    const port = latest();
+    port.disconnect();
+    port.disconnect();
+    vi.advanceTimersByTime(1_000);
+    expect(runtime.connectNative).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not log when the Mac app simply is not running (no lastError)', () => {
+    const { client, latest } = setup();
+    client.connect();
+    latest().disconnect();
+    expect(log.warn).not.toHaveBeenCalled();
+    expect(client.status).toBe('offline');
+  });
+});

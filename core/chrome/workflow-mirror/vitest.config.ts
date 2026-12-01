@@ -6,6 +6,6 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     exclude: ['tests/e2e/**', 'node_modules/**'],
-    coverage: { provider: 'v8', include: ['src/core/**', 'src/popup/labels.ts'] },
+    coverage: { provider: 'v8', include: ['src/core/**', 'src/popup/labels.ts', 'src/contracts/bridge.ts', 'src/background/bridge.ts'] },
   },
 });
