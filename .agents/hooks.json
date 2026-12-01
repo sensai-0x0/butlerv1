@@ -1,0 +1,30 @@
+{
+  "macos-guardrails": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/macos-guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "chrome-guardrails": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/chrome-guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
