@@ -1,4 +1,6 @@
 *.pdf
 .env
 plans/
+__pycache__/
+*.pyc
 
