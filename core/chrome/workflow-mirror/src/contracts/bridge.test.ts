@@ -87,6 +87,8 @@ const PAYLOAD_SCHEMA_NAMES: Record<(typeof BRIDGE_MESSAGE_TYPES)[number], string
   action_result: 'ActionResult.schema.json',
   consent_update: 'ConsentUpdate.schema.json',
   host_status: 'HostStatus.schema.json',
+  workflow_draft: 'WorkflowDraft.schema.json',
+  workflow_draft_ack: 'WorkflowDraftAck.schema.json',
 };
 
 describe('Per-type payload Zod schemas match shared/schemas/bridge/*.schema.json', () => {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SettingsPatchSchema, type Settings } from '@/core/settings';
 import type { Mode, Pattern, Step } from '@/core/presence';
+import type { CandidateOffer } from '@/background/candidate';
 
 export type BridgeStatus = 'connected' | 'connecting' | 'offline';
 
@@ -34,6 +35,8 @@ export type PresenceView = Readonly<{
   recording: readonly Step[];
   patterns: readonly Pattern[];
   savedDrafts: number;
+  /** Active suggestion from Butler for Mac, if any (task-uiux 10.2). */
+  candidate: CandidateOffer | null;
 }>;
 
 export const PopupRequestSchema = z.discriminatedUnion('type', [
@@ -42,6 +45,7 @@ export const PopupRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('save-recording'), name: z.string().trim().min(1).max(60) }),
   z.object({ type: z.literal('discard-recording') }),
   z.object({ type: z.literal('sites-changed') }),
+  z.object({ type: z.literal('candidate-decision'), choice: z.enum(['open', 'dismiss']) }),
 ]);
 
 export type PopupRequest = z.infer<typeof PopupRequestSchema>;

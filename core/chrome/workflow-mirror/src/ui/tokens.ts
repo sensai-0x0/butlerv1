@@ -1,19 +1,26 @@
+import { TOKENS } from './tokens.generated';
+
 /**
- * Butler's palette, taken from the enso logo (public/logo.png). Shared by the popup
- * (mirrored as CSS variables in style.css) and the on-page cursor, which cannot rely on
- * page CSS. Enso green means listening; seal red means recording.
+ * Runtime tokens for code that cannot use CSS variables (the on-page cursor) plus motion
+ * presets. Values come from shared/design/tokens.json via tokens.generated.ts.
+ * Enso green (accent) means listening; seal red (record) means recording.
  */
 export const COLORS = {
-  ink: '#2F4437',
-  paper: '#F7F8F7',
+  ink: TOKENS.color.textPrimary.light,
+  paper: TOKENS.color.surface.light,
   sage: '#A9B5AC',
-  listen: '#4A6656',
-  record: '#B5412F',
+  listen: TOKENS.color.accent.light,
+  record: TOKENS.color.record.light,
 } as const;
 
+/** Duration-token transitions for every appear, open and change (task-uiux D4 / 7.1). */
+export const TRANSITION = {
+  fast: { duration: TOKENS.motion.fast, ease: 'easeOut' },
+  base: { duration: TOKENS.motion.base, ease: 'easeOut' },
+  panel: { duration: TOKENS.motion.panel, ease: 'easeOut' },
+} as const;
+
+/** Only continuous pointer-following keeps a spring; it tracks movement rather than announcing a change. */
 export const SPRING = {
-  /** Cursor follow: soft enough to read as a companion, never laggy. */
   follow: { stiffness: 520, damping: 38, mass: 0.6 },
-  /** UI state changes inside the popup. */
-  ui: { type: 'spring', stiffness: 480, damping: 34 },
 } as const;

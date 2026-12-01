@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ButlerCore
 import Foundation
 import os
@@ -37,6 +38,24 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var panel: NonStealingCapturePanel?
     private var previousApp: NSRunningApplication?
     private var hotkeyManager: CarbonHotkeyManager?
+    private var onboardingPanel: ContextCardPanel?
+    private var privacyWatch: AnyCancellable?
+
+    private let permission = AccessibilityPermission()
+    private let appPolicy = AppPolicy()
+    private lazy var assist = SelectionAssistController(permission: permission, policy: appPolicy)
+    private let panelSettings = PanelSettingsModel()
+    private lazy var routineLibrary = RoutineLibrary(store: viewModel.store)
+    private lazy var routineRunner = RoutineRunner(library: routineLibrary, assist: assist, notes: viewModel.notesConnector)
+    private lazy var butlerPanel = ButlerPanelController(
+        model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
+        settings: panelSettings,
+        library: routineLibrary,
+        runner: routineRunner
+    )
+    private lazy var routineSuggester = RoutineSuggester(library: routineLibrary, assist: assist) { [weak self] routine in
+        self?.butlerPanel.showRoutine(routine)
+    }
 
     private let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
@@ -65,7 +84,26 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         setupPanel()
 
         hotkeyManager = CarbonHotkeyManager { [weak self] in
-            self?.toggleConsole()
+            self?.assist.hotkeyPressed()
+        }
+        assist.shortcutLabel = { [weak self] in self?.hotkeyManager?.active?.label ?? "" }
+        assist.onOpenPanel = { [weak self] in self?.butlerPanel.toggle() }
+        panelSettings.onHotkeyChange = { [weak self] combo in
+            self?.hotkeyManager?.register(preferred: combo)
+            return self?.hotkeyManager?.fallbackMessage
+        }
+        panelSettings.onTogglePause = { [weak self] in self?.toggleButlerEnabledFromMenu() }
+        panelSettings.onOpenConsole = { [weak self] in
+            self?.butlerPanel.hide()
+            self?.openConsoleFromMenu()
+        }
+        // AXIsProcessTrusted() never prompts, so starting here keeps launch free of TCC prompts.
+        assist.start()
+        assist.onApplied = { [weak self] app in
+            Task { await self?.routineLibrary.record(app: app, summary: ButlerCopy.applyDone) }
+        }
+        privacyWatch = assist.$privacy.removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in self?.refreshStatusBadge() }
         }
 
         Task {
@@ -78,6 +116,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
                 appLogger.error("Failed to start butler-bridge AF_UNIX listener.")
             }
             await viewModel.bootstrap()
+            await routineLibrary.load()
+            routineSuggester.start()
             refreshStatusBadge()
         }
     }
@@ -140,7 +180,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         case .idle:
             button.title = hasIcon ? "" : "Butler"
             button.appearsDisabled = false
-            button.setAccessibilityLabel("Butler workflow companion")
+            button.setAccessibilityLabel("Butler, \(assist.privacy.title)")
         case .suggestion:
             button.title = hasIcon ? " 1" : "Butler · 1"
             button.appearsDisabled = false
@@ -172,25 +212,59 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         toggleConsole()
     }
 
+    /// Menu order from task-uiux 3.1: status line, open, pause, what Butler can see, settings, quit.
     private func showStatusMenu() {
         guard let button = statusItem?.button else { return }
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Open Workflow Mirror (⌘⇧B)", action: #selector(openConsoleFromMenu), keyEquivalent: ""))
 
-        if let candidate = viewModel.activeCandidate {
-            let cue = NSMenuItem(title: "Butler · 1 — \(candidate.targetSummary)", action: #selector(openConsoleFromMenu), keyEquivalent: "")
-            menu.addItem(cue)
+        let status = NSMenuItem(title: "\(assist.privacy.title): \(assist.privacy.detail)", action: nil, keyEquivalent: "")
+        status.isEnabled = false
+        menu.addItem(status)
+        if let fallback = hotkeyManager?.fallbackMessage {
+            let note = NSMenuItem(title: fallback, action: nil, keyEquivalent: "")
+            note.isEnabled = false
+            menu.addItem(note)
         }
+        menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(NSMenuItem.separator())
-        let pauseTitle = viewModel.butlerEnabled ? "Pause Butler" : "Resume Butler"
+        let shortcut = hotkeyManager?.active.map { " (\($0.label))" } ?? ""
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuOpen + shortcut, action: #selector(openButlerPanel), keyEquivalent: ""))
+        if let candidate = viewModel.activeCandidate {
+            menu.addItem(NSMenuItem(title: "Butler · 1 — \(candidate.targetSummary)", action: #selector(openConsoleFromMenu), keyEquivalent: ""))
+        }
+        let pauseTitle = viewModel.butlerEnabled ? ButlerCopy.menuPause : ButlerCopy.menuResume
         menu.addItem(NSMenuItem(title: pauseTitle, action: #selector(toggleButlerEnabledFromMenu), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuWhatCanSee, action: #selector(openWhatButlerSees), keyEquivalent: ""))
+        if !permission.isTrusted || !appPolicy.onboarded {
+            menu.addItem(NSMenuItem(title: ButlerCopy.permissionAccessibilityOpen + "…", action: #selector(showAccessibilityOnboarding), keyEquivalent: ""))
+        }
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit Butler", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuSettings, action: #selector(openButlerSettings), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuWorkflowMirror, action: #selector(openConsoleFromMenu), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuQuit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
 
         statusItem?.menu = menu
         button.performClick(nil)
         statusItem?.menu = nil
+    }
+
+    @objc private func openButlerPanel() { butlerPanel.show() }
+    @objc private func openWhatButlerSees() { butlerPanel.show(full: true) }
+    @objc private func openButlerSettings() { butlerPanel.show(full: true, settingsTab: true) }
+
+    /// Explains Accessibility access before opening System Settings (task-uiux 5.1).
+    @objc private func showAccessibilityOnboarding() {
+        let panel = onboardingPanel ?? ContextCardPanel()
+        let size = panel.host(AccessibilityOnboardingView(permission: permission, policy: appPolicy) { [weak self] in
+            self?.onboardingPanel?.orderOut(nil)
+            self?.assist.start()
+        })
+        panel.onEscape = { [weak panel] in panel?.orderOut(nil) }
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        panel.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2,
+                              width: size.width, height: size.height), display: true)
+        panel.makeKeyAndOrderFront(nil)
+        onboardingPanel = panel
     }
 
     @objc private func openConsoleFromMenu() {
@@ -202,6 +276,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleButlerEnabledFromMenu() {
         Task {
             await viewModel.setButlerEnabled(!viewModel.butlerEnabled)
+            assist.setPaused(!viewModel.butlerEnabled)
+            panelSettings.setPaused(!viewModel.butlerEnabled)
             refreshStatusBadge()
         }
     }
@@ -242,9 +318,12 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             refreshStatusBadge()
         case let .consentChanged(enabled, learning):
             await viewModel.syncConsentFromBridge(enabled: enabled, learningEnabled: learning)
+            assist.setPaused(!enabled)
             refreshStatusBadge()
         case .actionExecuted:
             refreshStatusBadge()
+        case .workflowDraftReceived:
+            await routineLibrary.reloadChromeDrafts()
         }
     }
 

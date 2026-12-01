@@ -61,6 +61,13 @@ const DEFAULT_MAC_PAYLOADS: { [K in BridgeMessageType]: BridgePayloadByType[K] }
   action_result: { candidateId: 'cand_1', status: 'opened', butlerInitiated: true },
   consent_update: { enabled: true },
   host_status: { status: 'mac_not_running' },
+  workflow_draft: {
+    draftId: 'draft_1',
+    name: 'Triage issue',
+    createdAtMs: 1_764_633_600_000,
+    steps: [{ stepId: 'step_1', at: 1_764_633_600_000, kind: 'visit', site: 'Linear', path: '/team/issue' }],
+  },
+  workflow_draft_ack: { draftId: 'draft_1', status: 'accepted' },
 };
 
 const VALID_CONTEXT_EVENT = {

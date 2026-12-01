@@ -40,7 +40,7 @@ struct BridgeContractFixtureTests {
     @Test("Every valid fixture decodes and re-encodes to identical JSON")
     func validFixturesRoundTrip() throws {
         let files = try BridgeFixtures.files("valid")
-        #expect(files.count == 10, "one valid fixture per message type")
+        #expect(files.count == 12, "one valid fixture per message type")
         for file in files {
             let data = try Data(contentsOf: file)
             let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -98,6 +98,8 @@ struct BridgeContractFixtureTests {
             .actionResult: "ActionResult.schema.json",
             .consentUpdate: "ConsentUpdate.schema.json",
             .hostStatus: "HostStatus.schema.json",
+            .workflowDraft: "WorkflowDraft.schema.json",
+            .workflowDraftAck: "WorkflowDraftAck.schema.json",
         ]
         let bridgeSchemasDir = BridgeFixtures.repoRoot.appendingPathComponent("shared/schemas/bridge")
         for file in try BridgeFixtures.files("valid") {

@@ -1,7 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { motion } from 'motion/react';
 import type { Mode } from '@/core/presence';
-import { SPRING } from '@/ui/tokens';
+import { TRANSITION } from '@/ui/tokens';
 import { Enso } from './Enso';
 
 const OPTIONS: readonly { mode: Mode; label: string }[] = [
@@ -59,7 +59,7 @@ export function ModeDial({ mode, stepCount, disabled, onChange }: Props) {
             {active && (
               <motion.span
                 layoutId="mode-thumb"
-                transition={SPRING.ui}
+                transition={TRANSITION.base}
                 className="absolute inset-0 -z-10 rounded-full"
                 style={{
                   background: option.mode === 'building' ? 'var(--record)' : 'var(--surface)',
