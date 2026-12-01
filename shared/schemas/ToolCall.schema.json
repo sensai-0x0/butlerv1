@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/ToolCall.schema.json",
+  "title": "ToolCall",
+  "description": "Audited, schema-validated invocation of an allow-listed tool including approval tier and idempotency metadata.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "call_id",
+    "run_id",
+    "step_id",
+    "tool",
+    "connector",
+    "arguments",
+    "argument_validation",
+    "risk_level",
+    "requires_approval",
+    "approval_status",
+    "idempotency_key",
+    "result",
+    "error",
+    "started_at",
+    "completed_at"
+  ],
+  "properties": {
+    "call_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "step_id": { "type": "string", "minLength": 1 },
+    "tool": { "type": "string", "minLength": 1 },
+    "connector": { "type": "string", "minLength": 1 },
+    "arguments": { "type": "object" },
+    "argument_validation": {
+      "type": "string",
+      "enum": ["passed", "failed"]
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["read", "low_risk_write", "high_risk_write"]
+    },
+    "requires_approval": { "type": "boolean" },
+    "approval_status": {
+      "type": "string",
+      "enum": ["not_required", "pending", "approved", "rejected", "expired"]
+    },
+    "idempotency_key": { "type": "string" },
+    "rollback_snapshot": { "type": ["object", "null"] },
+    "result": { "type": ["object", "null"] },
+    "error": { "type": ["object", "null"] },
+    "started_at": { "type": "string", "format": "date-time" },
+    "completed_at": { "type": ["string", "null"], "format": "date-time" }
+  }
+}

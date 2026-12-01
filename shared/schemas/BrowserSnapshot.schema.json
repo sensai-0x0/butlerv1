@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/BrowserSnapshot.schema.json",
+  "title": "BrowserSnapshot",
+  "description": "Minimal browser context snapshot captured by Chrome MV3 Service Worker without raw HTML or password values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tabId",
+    "windowId",
+    "origin",
+    "normalizedPath",
+    "domVersion",
+    "generation",
+    "capturedAtMs"
+  ],
+  "properties": {
+    "tabId": { "type": "integer", "minimum": 0 },
+    "windowId": { "type": "integer", "minimum": 0 },
+    "origin": { "type": "string", "minLength": 1 },
+    "normalizedPath": { "type": "string" },
+    "domVersion": { "type": "integer", "minimum": 0 },
+    "generation": { "type": "integer", "minimum": 0 },
+    "capturedAtMs": { "type": "integer", "minimum": 0 }
+  }
+}
