@@ -12,6 +12,7 @@
   --listen: #4a6656;
   --record: #b5412f;
   --on-accent: #ffffff;
+  --mark-plate: transparent;
   color-scheme: light;
 }
 
@@ -25,6 +26,7 @@
     --listen: #8fb09b;
     --record: #e2705b;
     --on-accent: #17201b;
+    --mark-plate: #f7f8f7;
     color-scheme: dark;
   }
 }
