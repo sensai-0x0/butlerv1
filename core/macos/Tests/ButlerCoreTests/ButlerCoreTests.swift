@@ -1,6 +1,6 @@
 import ButlerCore
 import Foundation
-import XCTest
+import Testing
 
 final class FakeClock: ClockPort, @unchecked Sendable {
     private let lock = NSLock()
@@ -57,8 +57,10 @@ actor InMemoryStore: StorePort {
     }
 }
 
-final class ButlerCoreTests: XCTestCase {
-    func testControllerEscapePreservesCandidateWhileDismissSuppressesVersion() async {
+@Suite("ButlerCore Engine & Safety Tests")
+struct ButlerCoreTests {
+    @Test("Escape preserves candidate while Dismiss suppresses (contextKey, version)")
+    func controllerEscapePreservesCandidateWhileDismissSuppressesVersion() async {
         let clock = FakeClock()
         let controller = Controller(clock: clock)
         let snap1 = SourceSnapshot(rootKey: "notes", contextKey: "client-call", version: 1, generation: 1, capturedAtMs: clock.nowMs())
@@ -75,22 +77,16 @@ final class ButlerCoreTests: XCTestCase {
                 action: .openWorkflowConsole
             )
         }
-        XCTAssertNotNil(candidate)
-        let stateAfterEval = await controller.state
-        XCTAssertEqual(stateAfterEval, .available)
+        #expect(candidate != nil)
+        #expect(await controller.state == .available)
 
-        // Open preview then Escape (cancel): candidate must stay available
         _ = await controller.openPreview()
         _ = await controller.handlePreviewChoice(.cancel)
-        let stateAfterEsc = await controller.state
-        let preserved = await controller.activeCandidate
-        XCTAssertEqual(stateAfterEsc, .available)
-        XCTAssertEqual(preserved?.id, "cand_1")
+        #expect(await controller.state == .available)
+        #expect(await controller.activeCandidate?.id == "cand_1")
 
-        // Dismiss: suppresses version 1
         _ = await controller.handlePreviewChoice(.dismiss)
-        let stateAfterDismiss = await controller.state
-        XCTAssertEqual(stateAfterDismiss, .idle)
+        #expect(await controller.state == .idle)
 
         let suppressedAttempt = await controller.handleContextTransition(snapshot: snap1) { src, expiresAt in
             Candidate(
@@ -104,9 +100,8 @@ final class ButlerCoreTests: XCTestCase {
                 action: .openWorkflowConsole
             )
         }
-        XCTAssertNil(suppressedAttempt)
+        #expect(suppressedAttempt == nil)
 
-        // Incrementing version allows evaluation again
         let snap2 = SourceSnapshot(rootKey: "notes", contextKey: "client-call", version: 2, generation: 2, capturedAtMs: clock.nowMs())
         let nextAttempt = await controller.handleContextTransition(snapshot: snap2) { src, expiresAt in
             Candidate(
@@ -120,15 +115,15 @@ final class ButlerCoreTests: XCTestCase {
                 action: .openWorkflowConsole
             )
         }
-        XCTAssertEqual(nextAttempt?.id, "cand_3")
+        #expect(nextAttempt?.id == "cand_3")
     }
 
-    func testControllerEnforcesEvaluationDeadlineExpiryAndButlerInitiatedGuard() async {
+    @Test("Controller enforces 750ms deadline, 2m expiry, and butlerInitiated anti-self-training guard")
+    func controllerEnforcesEvaluationDeadlineExpiryAndButlerInitiatedGuard() async {
         let clock = FakeClock()
         let controller = Controller(clock: clock)
         let snap = SourceSnapshot(rootKey: "notes", contextKey: "doc", version: 1, generation: 1, capturedAtMs: clock.nowMs())
 
-        // Exceeding 750ms deadline drops candidate silently
         let overBudget = await controller.handleContextTransition(snapshot: snap) { src, expiresAt in
             clock.advance(byMs: 800)
             return Candidate(
@@ -142,9 +137,8 @@ final class ButlerCoreTests: XCTestCase {
                 action: .openWorkflowConsole
             )
         }
-        XCTAssertNil(overBudget)
+        #expect(overBudget == nil)
 
-        // Valid evaluation followed by 2-minute expiry
         let valid = await controller.handleContextTransition(snapshot: snap) { src, expiresAt in
             Candidate(
                 id: "fast",
@@ -157,28 +151,25 @@ final class ButlerCoreTests: XCTestCase {
                 action: .openWorkflowConsole
             )
         }
-        XCTAssertNotNil(valid)
+        #expect(valid != nil)
 
-        // butlerInitiated = true must not overwrite active candidate or trigger re-eval
         let ignored = await controller.handleContextTransition(snapshot: snap, butlerInitiated: true) { _, _ in
-            XCTFail("butlerInitiated transitions must never invoke evaluator")
+            Issue.record("butlerInitiated transitions must never invoke evaluator")
             return nil
         }
-        XCTAssertEqual(ignored?.id, "fast")
+        #expect(ignored?.id == "fast")
 
         clock.advance(byMs: 125_000)
-        let expired = await controller.expireIfNeeded()
-        XCTAssertTrue(expired)
-        let stateAfterExpiry = await controller.state
-        XCTAssertEqual(stateAfterExpiry, .idle)
+        #expect(await controller.expireIfNeeded() == true)
+        #expect(await controller.state == .idle)
     }
 
-    func testToolRegistrySixStepGateBlocksForbiddenAndUnapprovedWrites() async throws {
+    @Test("ToolRegistry 6-step gate blocks forbidden and unapproved writes")
+    func toolRegistrySixStepGateBlocksForbiddenAndUnapprovedWrites() async throws {
         let clock = FakeClock()
         let store = InMemoryStore()
         let registry = ToolRegistry()
 
-        // 1. Forbidden tool rejected
         let forbiddenStep = PlanStep(
             stepID: "s_bad",
             tool: "email.send_message",
@@ -186,7 +177,7 @@ final class ButlerCoreTests: XCTestCase {
             riskLevel: .highRiskWrite,
             approvalRequired: true
         )
-        do {
+        await #expect(throws: ToolRegistry.GateError.forbiddenTool("email.send_message")) {
             _ = try await registry.evaluatePreCallGate(
                 step: forbiddenStep,
                 runID: "run_1",
@@ -199,12 +190,8 @@ final class ButlerCoreTests: XCTestCase {
                 clock: clock,
                 store: store
             )
-            XCTFail("Expected forbiddenTool error")
-        } catch let err as ToolRegistry.GateError {
-            XCTAssertEqual(err, .forbiddenTool("email.send_message"))
         }
 
-        // 2. High-risk DB write blocked without approval
         let writeStep = PlanStep(
             stepID: "step_5_write_project",
             tool: "database.update_page_properties",
@@ -222,7 +209,13 @@ final class ButlerCoreTests: XCTestCase {
             "Last updated": .string("2026-12-01T12:00:00Z")
         ]
 
-        do {
+        await #expect(
+            throws: ToolRegistry.GateError.approvalRequired(
+                stepID: "step_5_write_project",
+                tool: "database.update_page_properties",
+                risk: .highRiskWrite
+            )
+        ) {
             _ = try await registry.evaluatePreCallGate(
                 step: writeStep,
                 runID: "run_1",
@@ -235,12 +228,8 @@ final class ButlerCoreTests: XCTestCase {
                 clock: clock,
                 store: store
             )
-            XCTFail("Expected approvalRequired")
-        } catch let err as ToolRegistry.GateError {
-            XCTAssertEqual(err, .approvalRequired(stepID: "step_5_write_project", tool: "database.update_page_properties", risk: .highRiskWrite))
         }
 
-        // 3. Approved write passes gate and logs ToolCall
         let approved = try await registry.evaluatePreCallGate(
             step: writeStep,
             runID: "run_1",
@@ -253,27 +242,27 @@ final class ButlerCoreTests: XCTestCase {
             clock: clock,
             store: store
         )
-        XCTAssertTrue(approved.canExecuteImmediately)
-        XCTAssertEqual(approved.intendedCall.idempotencyKey, "task_1:proj_q3_onboarding:database.update_page_properties")
-        let loggedCalls = await store.toolCalls
-        XCTAssertEqual(loggedCalls.count, 2)
+        #expect(approved.canExecuteImmediately)
+        #expect(approved.intendedCall.idempotencyKey == "task_1:proj_q3_onboarding:database.update_page_properties")
+        #expect(await store.toolCalls.count == 2)
     }
 
-    func testWorkflowPlannerRequiresSchemaInspectionAndSourceTraceability() throws {
+    @Test("WorkflowPlanner requires describe_schema before write and 100% source traceability")
+    func workflowPlannerRequiresSchemaInspectionAndSourceTraceability() throws {
         let registry = ToolRegistry()
         let canonicalPlan = WorkflowPlanner.makeMeetingNoteToProjectUpdatePlan(sourceRef: "Client-call-Dec-1.md")
         let ordered = try WorkflowPlanner.validateDAG(canonicalPlan, registry: registry)
-        XCTAssertEqual(ordered.count, 5)
+        #expect(ordered.count == 5)
 
-        // Removing describe_schema before write must fail
         let withoutSchema = canonicalPlan.filter { $0.tool != "database.describe_schema" }.map { step -> PlanStep in
             var copy = step
             copy.dependsOn = copy.dependsOn.filter { $0 != "step_3_describe_schema" }
             return copy
         }
-        XCTAssertThrowsError(try WorkflowPlanner.validateDAG(withoutSchema, registry: registry))
+        #expect(throws: WorkflowPlanner.PlanError.schemaInspectionMissingBeforeWrite) {
+            try WorkflowPlanner.validateDAG(withoutSchema, registry: registry)
+        }
 
-        // Build field diff for canonical Q3 customer onboarding fixture
         let extraction = StructuredMeetingExtraction(
             projectName: "Q3 customer onboarding",
             status: "In progress",
@@ -290,9 +279,9 @@ final class ButlerCoreTests: XCTestCase {
             liveSchema: ProjectsDatabaseSchema.canonical,
             timestampISO: "2026-12-01T12:00:00Z"
         )
-        XCTAssertEqual(result.proposedRecord.project, "Q3 customer onboarding")
-        XCTAssertEqual(result.proposedRecord.status, "In progress")
-        XCTAssertEqual(result.proposedRecord.owner, "Ana")
-        XCTAssertEqual(result.diffs.count, 8)
+        #expect(result.proposedRecord.project == "Q3 customer onboarding")
+        #expect(result.proposedRecord.status == "In progress")
+        #expect(result.proposedRecord.owner == "Ana")
+        #expect(result.diffs.count == 8)
     }
 }

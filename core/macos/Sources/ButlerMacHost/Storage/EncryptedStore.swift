@@ -239,11 +239,13 @@ public actor EncryptedStore: StorePort {
         var assigned = record
         let id = record.recordID ?? UUID().uuidString
         assigned.recordID = id
+        let projectName = assigned.project
+        let lastUpdated = assigned.lastUpdated
         let blob = try seal(assigned)
         try await dbQueue.write { db in
             try db.execute(
                 sql: "INSERT OR REPLACE INTO projects_records (id, project_name, payload, last_updated) VALUES (?, ?, ?, ?)",
-                arguments: [id, assigned.project, blob, assigned.lastUpdated]
+                arguments: [id, projectName, blob, lastUpdated]
             )
         }
         return assigned

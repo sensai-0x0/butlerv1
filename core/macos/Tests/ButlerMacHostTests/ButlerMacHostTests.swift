@@ -2,10 +2,12 @@ import ButlerCore
 @testable import ButlerMacHost
 import CryptoKit
 import Foundation
-import XCTest
+import Testing
 
-final class ButlerMacHostTests: XCTestCase {
-    func testSafeValidatorEnforcesCanonicalRootContainmentAndHTTPS() throws {
+@Suite("ButlerMacHost Security, EncryptedStore & Bridge Tests")
+struct ButlerMacHostTests {
+    @Test("SafeValidator enforces canonical realpath containment and allow-listed URLs")
+    func safeValidatorEnforcesCanonicalRootContainmentAndHTTPS() throws {
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("butler-safe-\(UUID().uuidString)")
         let outsideDir = FileManager.default.temporaryDirectory.appendingPathComponent("butler-outside-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -25,19 +27,30 @@ final class ButlerMacHostTests: XCTestCase {
 
         let validator = SafeValidator()
         let verified = try validator.validateFilePath(insideFile.path, within: [tempRoot.path])
-        XCTAssertTrue(verified.hasSuffix("note.md"))
+        #expect(verified.hasSuffix("note.md"))
 
-        XCTAssertThrowsError(try validator.validateFilePath("\(tempRoot.path)/../secret.md", within: [tempRoot.path]))
-        XCTAssertThrowsError(try validator.validateFilePath(symlinkEscape.path, within: [tempRoot.path]))
-        XCTAssertThrowsError(try validator.validateFilePath(outsideFile.path, within: [tempRoot.path]))
+        #expect(throws: SafeValidator.ValidationError.traversalDetected) {
+            try validator.validateFilePath("\(tempRoot.path)/../secret.md", within: [tempRoot.path])
+        }
+        #expect(throws: SafeValidator.ValidationError.outsideAuthorizedRoots) {
+            try validator.validateFilePath(symlinkEscape.path, within: [tempRoot.path])
+        }
+        #expect(throws: SafeValidator.ValidationError.outsideAuthorizedRoots) {
+            try validator.validateFilePath(outsideFile.path, within: [tempRoot.path])
+        }
 
-        XCTAssertNoThrow(try validator.validateURL("https://www.notion.so/project"))
-        XCTAssertNoThrow(try validator.validateURL("http://localhost:3000"))
-        XCTAssertThrowsError(try validator.validateURL("file:///etc/passwd"))
-        XCTAssertThrowsError(try validator.validateURL("javascript:alert(1)"))
+        _ = try validator.validateURL("https://www.notion.so/project")
+        _ = try validator.validateURL("http://localhost:3000")
+        #expect(throws: SafeValidator.ValidationError.invalidURLScheme) {
+            try validator.validateURL("file:///etc/passwd")
+        }
+        #expect(throws: SafeValidator.ValidationError.invalidURLScheme) {
+            try validator.validateURL("javascript:alert(1)")
+        }
     }
 
-    func testEncryptedStoreAndProjectsConnectorEndToEnd() async throws {
+    @Test("EncryptedStore and LocalProjectsDatabaseConnector enforce describe_schema and snapshots")
+    func encryptedStoreAndProjectsConnectorEndToEnd() async throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("butler-store-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -47,16 +60,11 @@ final class ButlerMacHostTests: XCTestCase {
 
         try await db.seedCanonicalFixtureIfEmpty(nowISO: "2026-12-01T12:00:00Z")
 
-        // Writing before describeSchema must fail
         let dummy = ProjectsRecord(project: "Q3 customer onboarding", status: "In progress", sourceNote: "dec1", lastUpdated: "2026-12-01T12:00:00Z")
-        do {
+        await #expect(throws: LocalProjectsDatabaseConnector.DatabaseError.schemaNotInspected) {
             _ = try await db.updatePageProperties(recordID: "proj_q3_onboarding", record: dummy, idempotencyKey: "k1")
-            XCTFail("Expected schemaNotInspected")
-        } catch let err as LocalProjectsDatabaseConnector.DatabaseError {
-            XCTAssertEqual(err, .schemaNotInspected)
         }
 
-        // Inspect schema then run extraction -> diff -> update with rollback snapshot
         let schema = try await db.describeSchema()
         let llm = MockLLMClient()
         let noteText = """
@@ -68,7 +76,7 @@ final class ButlerMacHostTests: XCTestCase {
         We need to update the project tracker and schedule a follow-up.
         """
         let extraction = try await llm.extractStructuredFacts(noteText: noteText, sourceID: "Client-call-Dec-1.md")
-        XCTAssertTrue(extraction.hasCompleteSourceTraceability)
+        #expect(extraction.hasCompleteSourceTraceability)
 
         let existing = try await db.queryRecords(matchingProject: "Q3 customer onboarding").first
         let diff = try WorkflowPlanner.buildFieldDiff(
@@ -83,13 +91,14 @@ final class ButlerMacHostTests: XCTestCase {
             record: diff.proposedRecord,
             idempotencyKey: "task_dec1:proj_q3_onboarding:update"
         )
-        XCTAssertEqual(updateResult.rollbackSnapshot.status, "Not started")
-        XCTAssertEqual(updateResult.updated.status, "In progress")
-        XCTAssertEqual(updateResult.updated.owner, "Ana")
-        XCTAssertEqual(updateResult.updated.actionItems?.count, 3)
+        #expect(updateResult.rollbackSnapshot.status == "Not started")
+        #expect(updateResult.updated.status == "In progress")
+        #expect(updateResult.updated.owner == "Ana")
+        #expect(updateResult.updated.actionItems?.count == 3)
     }
 
-    func testNativeMessagingFrameCodecAndBridgeHelloAck() async throws {
+    @Test("NativeMessagingFraming and BridgeServerActor handle hello -> hello_ack")
+    func nativeMessagingFrameCodecAndBridgeHelloAck() async throws {
         let controller = Controller(clock: SystemClock())
         let keychain = KeychainService(service: "com.metacogna.butler.tests.\(UUID().uuidString)")
         let server = BridgeServerActor(controller: controller, consentStore: keychain)
@@ -104,11 +113,11 @@ final class ButlerMacHostTests: XCTestCase {
         )
 
         let encoded = try NativeMessagingFraming.encode(hello)
-        XCTAssertGreaterThan(encoded.count, 4)
+        #expect(encoded.count > 4)
 
         let ack = await server.handleEnvelope(hello)
-        XCTAssertEqual(ack?.type, .helloAck)
-        XCTAssertEqual(ack?.payload["enabled"], .bool(true))
-        XCTAssertEqual(ack?.payload["learningEnabled"], .bool(false))
+        #expect(ack?.type == .helloAck)
+        #expect(ack?.payload["enabled"] == .bool(true))
+        #expect(ack?.payload["learningEnabled"] == .bool(false))
     }
 }

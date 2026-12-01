@@ -1,15 +1,10 @@
 import AppKit
 import ButlerCore
 import Foundation
-import KeyboardShortcuts
 import os
 import SwiftUI
 
 private let appLogger = Logger(subsystem: "com.metacogna.butler", category: "app")
-
-extension KeyboardShortcuts.Name {
-    static let openCaptureBar = Self("openCaptureBar", default: .init(.b, modifiers: [.command, .shift]))
-}
 
 /// Non-focus-stealing NSPanel that restores focus to the prior application on `Escape`.
 public final class NonStealingCapturePanel: NSPanel {
@@ -41,6 +36,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var panel: NonStealingCapturePanel?
     private var previousApp: NSRunningApplication?
+    private var hotkeyManager: CarbonHotkeyManager?
 
     private let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
@@ -67,10 +63,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         setupPanel()
 
-        KeyboardShortcuts.onKeyUp(for: .openCaptureBar) { [weak self] in
-            Task { @MainActor in
-                self?.toggleConsole()
-            }
+        hotkeyManager = CarbonHotkeyManager { [weak self] in
+            self?.toggleConsole()
         }
 
         Task {
