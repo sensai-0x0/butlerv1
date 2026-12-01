@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "entities": {
+    "TaskEnvelope": {
+      "required": [
+        "task_id",
+        "schema_version",
+        "intent",
+        "origin",
+        "inputs",
+        "context",
+        "workflow_id",
+        "plan",
+        "status",
+        "artifacts",
+        "tool_calls",
+        "approvals",
+        "audit"
+      ],
+      "enums": {
+        "status": ["draft", "awaiting_approval", "running", "blocked", "completed", "failed", "cancelled"]
+      }
+    },
+    "Workflow": {
+      "required": [
+        "workflow_id",
+        "name",
+        "trigger",
+        "steps",
+        "input_schema",
+        "output_schema",
+        "required_permissions",
+        "confidence",
+        "usage_count",
+        "created_from",
+        "version"
+      ],
+      "enums": {
+        "created_from": ["user_saved", "inferred"]
+      }
+    },
+    "WorkflowRun": {
+      "required": [
+        "run_id",
+        "task_id",
+        "workflow_id",
+        "started_at",
+        "completed_at",
+        "status",
+        "plan",
+        "artifacts",
+        "tool_calls",
+        "user_edits",
+        "outcome"
+      ]
+    },
+    "ToolCall": {
+      "required": [
+        "call_id",
+        "run_id",
+        "step_id",
+        "tool",
+        "connector",
+        "arguments",
+        "argument_validation",
+        "risk_level",
+        "requires_approval",
+        "approval_status",
+        "idempotency_key",
+        "result",
+        "error",
+        "started_at",
+        "completed_at"
+      ],
+      "enums": {
+        "argument_validation": ["passed", "failed"],
+        "risk_level": ["read", "low_risk_write", "high_risk_write"],
+        "approval_status": ["not_required", "pending", "approved", "rejected", "expired"]
+      }
+    },
+    "LearningSignal": {
+      "required": [
+        "signal_id",
+        "run_id",
+        "workflow_id",
+        "step_id",
+        "field",
+        "model_output",
+        "user_correction",
+        "correction_type",
+        "lesson"
+      ],
+      "enums": {
+        "correction_type": ["accept", "edit", "reject", "reorder", "remove_step", "add_step"]
+      }
+    },
+    "PlanStep": {
+      "required": [
+        "step_id",
+        "tool",
+        "purpose",
+        "depends_on",
+        "inputs",
+        "outputs",
+        "preconditions",
+        "risk_level",
+        "approval_required",
+        "retry_policy",
+        "on_failure",
+        "status"
+      ],
+      "enums": {
+        "risk_level": ["read", "low_risk_write", "high_risk_write"],
+        "on_failure": ["retry", "ask_user", "skip", "abort"],
+        "status": ["pending", "ready", "running", "awaiting_approval", "completed", "failed", "skipped"]
+      }
+    },
+    "BridgeEnvelope": {
+      "required": [
+        "protocolVersion",
+        "msgId",
+        "sourceClient",
+        "generation",
+        "sentAtMs",
+        "type",
+        "payload"
+      ],
+      "enums": {
+        "sourceClient": ["chrome", "vscode", "macos"],
+        "type": [
+          "hello",
+          "hello_ack",
+          "context_event",
+          "candidate_offer",
+          "candidate_clear",
+          "preview_decision",
+          "execute_action",
+          "action_result",
+          "consent_update"
+        ]
+      }
+    },
+    "ToolMetadata": {
+      "required": [
+        "name",
+        "connector",
+        "description",
+        "input_schema",
+        "output_schema",
+        "risk_level",
+        "required_permissions",
+        "approval_policy",
+        "retry_policy",
+        "timeout",
+        "idempotency_behavior",
+        "undo_strategy",
+        "rate_limit",
+        "authentication_requirements",
+        "failure_states"
+      ],
+      "enums": {
+        "risk_level": ["read", "low_risk_write", "high_risk_write"]
+      }
+    }
+  }
+}
