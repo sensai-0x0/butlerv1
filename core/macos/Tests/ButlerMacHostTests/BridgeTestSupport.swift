@@ -85,6 +85,17 @@ private func defaultTypedPayload(for type: BridgeEnvelope.MessageType) -> Bridge
         return .consentUpdate(ConsentUpdatePayload(enabled: true))
     case .hostStatus:
         return .hostStatus(HostStatusPayload(status: .macNotRunning))
+    case .workflowDraft:
+        return .workflowDraft(
+            WorkflowDraft(
+                draftId: "draft_1",
+                name: "Triage issue",
+                createdAtMs: 1_764_633_600_000,
+                steps: [BrowserStep(stepId: "step_1", at: 1_764_633_600_000, kind: .visit, site: "Linear", path: "/team/issue")]
+            )
+        )
+    case .workflowDraftAck:
+        return .workflowDraftAck(.accepted("draft_1"))
     }
 }
 

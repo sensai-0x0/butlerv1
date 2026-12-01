@@ -14,16 +14,20 @@ import {
   type WindowContext,
 } from '@/contracts/messages';
 import { BridgeClient } from './bridge';
+import { decisionPayload, isActive, parseOffer, type CandidateOffer } from './candidate';
 import { broadcastCursor, grantedOrigins, syncCursorRegistration } from './cursor';
 import { Store, type StoreSnapshot } from './store';
 import { EMPTY_CONTEXT, WindowTracker } from './windows';
 
 const BUILDING_BADGE_COLOR = '#B5412F';
+const OFFER_BADGE_COLOR = '#4A6656';
 
 /** Wires store, bridge, window tracker and UI surfaces together. Owns no state itself. */
 export class Controller {
   private readonly store = new Store();
   private context: WindowContext = EMPTY_CONTEXT;
+  private candidate: CandidateOffer | null = null;
+  private candidateTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly views = new Set<(view: PresenceView) => void>();
   private readonly bridge = new BridgeClient({
     onEnvelope: (envelope) => this.handleEnvelope(envelope),
@@ -109,6 +113,12 @@ export class Controller {
       case 'sites-changed':
         await this.handlePermissionsChanged();
         return;
+      case 'candidate-decision':
+        if (isActive(this.candidate, Date.now())) {
+          this.bridge.send('preview_decision', decisionPayload(this.candidate, request.choice), request.choice === 'open');
+        }
+        this.setCandidate(null);
+        return;
       case 'patch-settings': {
         const result = patchSettings(settings, request.patch);
         if (result.learningRevoked) this.store.dispatch({ type: 'forget-learning' });
@@ -138,6 +148,16 @@ export class Controller {
   }
 
   private handleEnvelope(envelope: BridgeEnvelope): void {
+    if (envelope.type === 'candidate_offer') {
+      const offer = parseOffer(envelope.payload, Date.now());
+      if (!offer) log.warn('bridge candidate offer rejected');
+      if (this.store.current.settings.enabled) this.setCandidate(offer);
+      return;
+    }
+    if (envelope.type === 'candidate_clear') {
+      this.setCandidate(null);
+      return;
+    }
     if (envelope.type !== 'hello_ack' && envelope.type !== 'consent_update') return;
     const result = applyMacConsentPayload(this.store.current.settings, envelope.payload, Date.now());
     if (!result) {
@@ -146,7 +166,20 @@ export class Controller {
     }
     if (result.learningRevoked) this.store.dispatch({ type: 'forget-learning' });
     if (result.stopRecording) this.store.dispatch({ type: 'discard-recording' });
+    if (!result.settings.enabled) this.setCandidate(null);
     this.store.setSettings(result.settings);
+  }
+
+  /** One candidate at a time; it clears itself at expiry so a stale badge never lingers. */
+  private setCandidate(next: CandidateOffer | null): void {
+    if (this.candidateTimer) clearTimeout(this.candidateTimer);
+    this.candidateTimer = null;
+    this.candidate = next;
+    if (next) {
+      this.candidateTimer = setTimeout(() => this.setCandidate(null), Math.max(0, next.expiresAtMs - Date.now()));
+    }
+    this.publish();
+    void this.updateBadge(this.store.current);
   }
 
   private onStoreChange(snapshot: StoreSnapshot): void {
@@ -177,6 +210,7 @@ export class Controller {
       recording: presence.recording,
       patterns: settings.learningEnabled ? topPatterns(presence) : [],
       savedDrafts: drafts.length,
+      candidate: isActive(this.candidate, Date.now()) ? this.candidate : null,
     };
   }
 
@@ -188,14 +222,18 @@ export class Controller {
   private async updateBadge({ settings, presence }: StoreSnapshot): Promise<void> {
     try {
       const building = settings.enabled && presence.mode === 'building';
-      await browser.action.setBadgeText({ text: building ? String(presence.recording.length) : '' });
-      if (building) await browser.action.setBadgeBackgroundColor({ color: BUILDING_BADGE_COLOR });
+      const offering = settings.enabled && !building && isActive(this.candidate, Date.now());
+      const text = building ? String(presence.recording.length) : offering ? '1' : '';
+      await browser.action.setBadgeText({ text });
+      if (text) await browser.action.setBadgeBackgroundColor({ color: building ? BUILDING_BADGE_COLOR : OFFER_BADGE_COLOR });
       await browser.action.setTitle({
         title: !settings.enabled
           ? 'Butler is paused'
           : building
             ? `Butler is recording a workflow, ${presence.recording.length} steps`
-            : 'Butler is listening',
+            : offering
+              ? 'Butler: 1 suggestion for this page'
+              : 'Butler is listening',
       });
     } catch (error) {
       log.warn('badge update failed', error);

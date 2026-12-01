@@ -1,0 +1,14 @@
+{
+  "draftId": "bad",
+  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "createdAtMs": 1,
+  "steps": [
+    {
+      "stepId": "s1",
+      "at": 1,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/x"
+    }
+  ]
+}

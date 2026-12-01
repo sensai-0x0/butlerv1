@@ -11,6 +11,7 @@ public enum BridgeUIEvent: Sendable {
     case candidateCleared(generation: Int)
     case consentChanged(enabled: Bool, learningEnabled: Bool)
     case actionExecuted(OpenResult)
+    case workflowDraftReceived(name: String)
 }
 
 /// Native Messaging frame codec (4-byte little-endian uint32 length prefix + UTF-8 JSON).
@@ -104,6 +105,7 @@ public actor BridgeServerActor {
     private let controller: Controller
     private let consentStore: ConsentStorePort
     private let actionRunner: ActionRunnerPort?
+    private let draftSink: WorkflowDraftSink?
     private let clock: ClockPort
     private var uiEventHandler: (@Sendable (BridgeUIEvent) async -> Void)?
     private var listenFD: Int32 = -1
@@ -116,6 +118,7 @@ public actor BridgeServerActor {
         controller: Controller,
         consentStore: ConsentStorePort,
         actionRunner: ActionRunnerPort? = nil,
+        draftSink: WorkflowDraftSink? = nil,
         clock: ClockPort = SystemClock(),
         expirySleeper: @escaping @Sendable (Int64) async -> Void = { ms in
             try? await Task.sleep(nanoseconds: UInt64(max(ms, 0)) * 1_000_000)
@@ -130,6 +133,7 @@ public actor BridgeServerActor {
         self.controller = controller
         self.consentStore = consentStore
         self.actionRunner = actionRunner
+        self.draftSink = draftSink
         self.clock = clock
         self.expirySleeper = expirySleeper
     }
@@ -513,8 +517,35 @@ public actor BridgeServerActor {
             await uiEventHandler?(.consentChanged(enabled: newEnabled, learningEnabled: newLearning))
             return nil
 
+        case let .workflowDraft(draft):
+            guard envelope.sourceClient == .chrome else { return nil }
+            let ack = await acceptWorkflowDraft(draft, enabled: enabled)
+            return BridgeEnvelope(
+                msgId: UUID().uuidString,
+                sourceClient: .macos,
+                generation: gen,
+                sentAtMs: clock.nowMs(),
+                inReplyTo: envelope.msgId,
+                typedPayload: .workflowDraftAck(ack)
+            )
+
         default:
             return nil
         }
+    }
+
+    /// Validates and stores a `workflow_draft`. Every draft gets an ack so Chrome can clear its
+    /// outbox or stop retrying; paused Butler rejects with a retryable reason.
+    private func acceptWorkflowDraft(_ draft: WorkflowDraft, enabled: Bool) async -> WorkflowDraftAck {
+        guard enabled else { return .rejected(draft.draftId, .paused) }
+        guard let draftSink else { return .rejected(draft.draftId, .storageFailed) }
+        do {
+            try await draftSink.saveWorkflowDraft(draft)
+        } catch {
+            bridgeLogger.error("Saving workflow_draft failed.")
+            return .rejected(draft.draftId, .storageFailed)
+        }
+        await uiEventHandler?(.workflowDraftReceived(name: draft.name))
+        return .accepted(draft.draftId)
     }
 }

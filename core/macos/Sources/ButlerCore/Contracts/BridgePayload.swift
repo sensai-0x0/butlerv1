@@ -448,6 +448,8 @@ public enum BridgePayload: Sendable, Equatable {
     case actionResult(ActionResultPayload)
     case consentUpdate(ConsentUpdatePayload)
     case hostStatus(HostStatusPayload)
+    case workflowDraft(WorkflowDraft)
+    case workflowDraftAck(WorkflowDraftAck)
 
     public var messageType: BridgeEnvelope.MessageType {
         switch self {
@@ -461,6 +463,8 @@ public enum BridgePayload: Sendable, Equatable {
         case .actionResult: return .actionResult
         case .consentUpdate: return .consentUpdate
         case .hostStatus: return .hostStatus
+        case .workflowDraft: return .workflowDraft
+        case .workflowDraftAck: return .workflowDraftAck
         }
     }
 
@@ -476,6 +480,8 @@ public enum BridgePayload: Sendable, Equatable {
         case let .actionResult(p): try p.encode(to: encoder)
         case let .consentUpdate(p): try p.encode(to: encoder)
         case let .hostStatus(p): try p.encode(to: encoder)
+        case let .workflowDraft(p): try p.encode(to: encoder)
+        case let .workflowDraftAck(p): try p.encode(to: encoder)
         }
     }
 
@@ -513,6 +519,10 @@ public enum BridgePayload: Sendable, Equatable {
             return .consentUpdate(try container.decode(ConsentUpdatePayload.self, forKey: key))
         case .hostStatus:
             return .hostStatus(try container.decode(HostStatusPayload.self, forKey: key))
+        case .workflowDraft:
+            return .workflowDraft(try container.decode(WorkflowDraft.self, forKey: key))
+        case .workflowDraftAck:
+            return .workflowDraftAck(try container.decode(WorkflowDraftAck.self, forKey: key))
         }
     }
 
@@ -530,6 +540,8 @@ public enum BridgePayload: Sendable, Equatable {
         case .actionResult: return .actionResult(try decoder.decode(ActionResultPayload.self, from: data))
         case .consentUpdate: return .consentUpdate(try decoder.decode(ConsentUpdatePayload.self, from: data))
         case .hostStatus: return .hostStatus(try decoder.decode(HostStatusPayload.self, from: data))
+        case .workflowDraft: return .workflowDraft(try decoder.decode(WorkflowDraft.self, from: data))
+        case .workflowDraftAck: return .workflowDraftAck(try decoder.decode(WorkflowDraftAck.self, from: data))
         }
     }
 }

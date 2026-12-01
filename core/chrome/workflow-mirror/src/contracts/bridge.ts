@@ -13,6 +13,10 @@ export const BRIDGE_MESSAGE_TYPES = [
   'consent_update',
   /** Sent by butler-bridge-host itself when it can't reach Butler for Mac. */
   'host_status',
+  /** Chrome -> Mac: a saved Building-mode recording. */
+  'workflow_draft',
+  /** Mac -> Chrome: accepted or rejected acknowledgement for a workflow_draft. */
+  'workflow_draft_ack',
 ] as const;
 
 export const HelloPayloadSchema = z
@@ -112,6 +116,37 @@ export const HostStatusPayloadSchema = z
   })
   .strict();
 
+export const BrowserStepSchema = z
+  .object({
+    stepId: z.string().min(1).max(64),
+    at: z.number().int().min(0),
+    kind: z.enum(['visit', 'click', 'switch-tab', 'switch-window']),
+    site: z.string().min(1).max(40),
+    path: z.string().max(120).nullable(),
+    target: z.string().min(1).max(24).optional(),
+  })
+  .strict();
+
+export const WorkflowDraftPayloadSchema = z
+  .object({
+    draftId: z.string().min(1).max(64),
+    name: z.string().min(1).max(60),
+    createdAtMs: z.number().int().min(0),
+    steps: z.array(BrowserStepSchema).min(1).max(40),
+  })
+  .strict();
+
+export const WorkflowDraftAckPayloadSchema = z
+  .object({
+    draftId: z.string().min(1).max(64),
+    status: z.enum(['accepted', 'rejected']),
+    reason: z.enum(['invalid_payload', 'paused', 'storage_failed']).optional(),
+  })
+  .strict()
+  .refine((v) => (v.status === 'rejected') === (v.reason !== undefined), {
+    message: 'WorkflowDraftAck requires reason iff status is rejected',
+  });
+
 export const BRIDGE_PAYLOAD_SCHEMAS = {
   hello: HelloPayloadSchema,
   hello_ack: HelloAckPayloadSchema,
@@ -123,6 +158,8 @@ export const BRIDGE_PAYLOAD_SCHEMAS = {
   action_result: ActionResultPayloadSchema,
   consent_update: ConsentUpdatePayloadSchema,
   host_status: HostStatusPayloadSchema,
+  workflow_draft: WorkflowDraftPayloadSchema,
+  workflow_draft_ack: WorkflowDraftAckPayloadSchema,
 } as const;
 
 const ENVELOPE_HEADER_SHAPE = {
@@ -168,6 +205,8 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('type', [
   variantFor('action_result', ActionResultPayloadSchema),
   variantFor('consent_update', ConsentUpdatePayloadSchema),
   variantFor('host_status', HostStatusPayloadSchema),
+  variantFor('workflow_draft', WorkflowDraftPayloadSchema),
+  variantFor('workflow_draft_ack', WorkflowDraftAckPayloadSchema),
 ]);
 
 export type BridgeEnvelope = z.infer<typeof BridgeEnvelopeSchema>;
@@ -182,6 +221,8 @@ export type ExecuteActionPayload = z.infer<typeof ExecuteActionPayloadSchema>;
 export type ActionResultPayload = z.infer<typeof ActionResultPayloadSchema>;
 export type ConsentUpdatePayload = z.infer<typeof ConsentUpdatePayloadSchema>;
 export type HostStatusPayload = z.infer<typeof HostStatusPayloadSchema>;
+export type WorkflowDraftPayload = z.infer<typeof WorkflowDraftPayloadSchema>;
+export type WorkflowDraftAckPayload = z.infer<typeof WorkflowDraftAckPayloadSchema>;
 
 export type BridgePayloadByType = {
   hello: HelloPayload;
@@ -194,6 +235,8 @@ export type BridgePayloadByType = {
   action_result: ActionResultPayload;
   consent_update: ConsentUpdatePayload;
   host_status: HostStatusPayload;
+  workflow_draft: WorkflowDraftPayload;
+  workflow_draft_ack: WorkflowDraftAckPayload;
 };
 
 export const NATIVE_HOST_NAME = 'com.metacogna.butler.bridge';

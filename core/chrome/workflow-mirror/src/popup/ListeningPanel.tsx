@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type { Pattern, Step } from '@/core/presence';
+import { TRANSITION } from '@/ui/tokens';
 import { placeLabel, stepLabel } from './labels';
 
 const TRAIL_DOTS = 7;
@@ -62,7 +63,7 @@ function TrailThread({ steps }: { steps: readonly Step[] }) {
               initial={{ cx: WIDTH + gap, r: 0 }}
               animate={{ cx: offset + i * gap, r: newest ? 5 : 3 }}
               exit={{ cx: -gap, r: 0, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+              transition={TRANSITION.base}
               fill={newest ? 'var(--listen)' : 'var(--surface)'}
               stroke="var(--listen)"
               strokeWidth={1.5}

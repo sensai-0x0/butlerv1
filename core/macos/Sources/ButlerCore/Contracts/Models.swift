@@ -798,6 +798,10 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         case consentUpdate = "consent_update"
         /// Sent by `butler-bridge-host` itself (not the Mac app) when it can't reach the app.
         case hostStatus = "host_status"
+        /// Chrome -> Mac: a saved Building-mode recording (payload: WorkflowDraft.schema.json).
+        case workflowDraft = "workflow_draft"
+        /// Mac -> Chrome: accepted or rejected (payload: WorkflowDraftAck.schema.json).
+        case workflowDraftAck = "workflow_draft_ack"
     }
 
     public var protocolVersion: Int
