@@ -1,4 +1,4 @@
-name: CI (Basic - develop)
+name: CI (develop)
 
 on:
   push:
@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  basic-checks:
-    name: Contracts, Guardrails & Governance
+  lint-and-guardrails:
+    name: Linting, Contracts, Guardrails & Hygiene
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,25 +32,88 @@ jobs:
 
       - name: Check Python guardrail & verification scripts syntax
         run: |
-          python3 -m py_compile $(find .agents -name '*.py' | sort)
+          find .agents -name '*.py' -print0 | xargs -0 python3 -m py_compile
 
-      - name: Validate shared JSON Schemas & contract alignment
+      - name: Lint Python scripts with Ruff
+        uses: astral-sh/ruff-action@v3
+        with:
+          args: check .agents
+
+      - name: Lint YAML and workflow files
+        run: |
+          python3 -m pip install --quiet yamllint
+          mapfile -t yaml_files < <(git ls-files '*.yml' '*.yaml')
+          if [ "${#yaml_files[@]}" -gt 0 ]; then
+            yamllint -s -d "{extends: relaxed, rules: {line-length: disable, truthy: {check-keys: false}}}" "${yaml_files[@]}"
+          fi
+
+      - name: Lint tracked shell scripts with ShellCheck
+        run: |
+          mapfile -t sh_files < <(git ls-files '*.sh')
+          if [ "${#sh_files[@]}" -gt 0 ]; then
+            shellcheck "${sh_files[@]}"
+          else
+            echo "No tracked .sh scripts found; skipping ShellCheck."
+          fi
+
+      - name: Validate all tracked JSON & JSONC files
         run: |
           python3 - <<'PY'
-          import json, pathlib, sys
-          roots = [pathlib.Path("shared/schemas"), pathlib.Path(".agents")]
-          files = []
-          for r in roots:
-              if r.exists():
-                  files.extend(sorted(r.rglob("*.json")))
-          for f in files:
-              json.loads(f.read_text(encoding="utf-8"))
-          print(f"Validated JSON syntax for {len(files)} schema/config files.")
-          PY
-          python3 .agents/skills/butler-contracts/scripts/check_contracts.py
+          import json, pathlib, re, subprocess
 
-      - name: Validate ToolRegistry policy & bridge framing selftest
+          jsonc_token_re = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.DOTALL)
+
+          def strip_jsonc(text: str) -> str:
+              return jsonc_token_re.sub(lambda m: m.group(0) if m.group(0).startswith('"') else "", text)
+
+          tracked = subprocess.check_output(["git", "ls-files", "*.json"], text=True).splitlines()
+          strict_count = 0
+          jsonc_count = 0
+          for rel in tracked:
+              p = pathlib.Path(rel)
+              if not p.exists():
+                  continue
+              raw = p.read_text(encoding="utf-8")
+              if p.name.startswith("tsconfig") and p.suffix == ".json":
+                  json.loads(strip_jsonc(raw))
+                  jsonc_count += 1
+              else:
+                  json.loads(raw)
+                  strict_count += 1
+          print(f"Validated {strict_count} strict JSON file(s) and {jsonc_count} tsconfig JSONC file(s).")
+          PY
+
+      - name: Validate tracked Apple plist & entitlements XML
         run: |
+          python3 - <<'PY'
+          import pathlib, plistlib, subprocess, sys
+
+          tracked = subprocess.check_output(["git", "ls-files", "*.plist", "*.entitlements"], text=True).splitlines()
+          errors = []
+          for rel in tracked:
+              p = pathlib.Path(rel)
+              if not p.exists():
+                  continue
+              try:
+                  data = plistlib.loads(p.read_bytes())
+              except Exception as exc:
+                  errors.append(f"{rel}: invalid plist XML ({exc})")
+                  continue
+              if p.name == "Info.plist" and data.get("LSUIElement") is not True:
+                  errors.append(f"{rel}: expected LSUIElement=true, got {data.get('LSUIElement')!r}")
+              if p.suffix == ".entitlements" and data.get("com.apple.security.app-sandbox") is True:
+                  errors.append(f"{rel}: App Sandbox must remain disabled for Native Messaging AF_UNIX IPC")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Validated {len(tracked)} plist/entitlements file(s).")
+          PY
+
+      - name: Validate shared JSON Schemas, ToolRegistry & bridge framing
+        run: |
+          python3 .agents/skills/butler-contracts/scripts/check_contracts.py
           python3 .agents/skills/butler-tool-registry/scripts/validate_registry.py
           python3 .agents/skills/butler-bridge-dev/scripts/bridge_doctor.py --frame-selftest
 
@@ -63,21 +126,172 @@ jobs:
         run: |
           python3 .agents/skills/butler-verify-gate/scripts/run_gate.py
 
-      - name: Check basic repository hygiene
+      - name: Security & repository hygiene audit
         run: |
-          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
-            echo "::error::.env must never be committed to git."
-            exit 1
-          fi
-          if git ls-files | grep -Eq '(^|/)\.build/|(^|/)node_modules/'; then
-            echo "::error::Build outputs (.build/ or node_modules/) must not be committed to git."
-            exit 1
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+
+          errors = []
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+
+          forbidden_files = re.compile(r"(^|/)\.env(\..+)?$|\.(pem|p12|key)$|(^|/)\.build/|(^|/)node_modules/")
+          secret_patterns = [
+              ("Google/Gemini API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+              ("GitHub Personal Access Token", re.compile(r"\bghp_[0-9A-Za-z]{36}\b")),
+              ("Notion Integration Token", re.compile(r"\b(?:ntn|secret)_[0-9A-Za-z]{30,}\b")),
+              ("Private Key Block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+          ]
+
+          for rel in tracked:
+              if forbidden_files.search(rel):
+                  errors.append(f"Forbidden tracked file/directory: {rel}")
+                  continue
+              path = pathlib.Path(rel)
+              if not path.is_file() or path.stat().st_size > 2_000_000:
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for label, pattern in secret_patterns:
+                  if pattern.search(text):
+                      errors.append(f"Potential {label} detected in tracked file: {rel}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Security & hygiene audit passed across {len(tracked)} tracked files.")
+          PY
+
+  macos-build-and-test:
+    name: macOS Build, Swift Tests, App Bundle & Bridge Smoke
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for macOS SwiftPM package
+        id: detect
+        run: |
+          if [ -f core/macos/Package.swift ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
           fi
 
-  chrome-basic:
-    name: Chrome Static Lint & Typecheck
+      - name: Skip notice when core/macos/Package.swift is not present
+        if: steps.detect.outputs.present != 'true'
+        run: |
+          echo "core/macos/Package.swift not present on this branch; skipping native macOS build/tests."
+
+      - name: Print Swift & Xcode toolchain versions
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Cache SwiftPM dependencies
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            core/macos/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('core/macos/Package.swift', 'core/macos/Package.resolved') }}
+          restore-keys: |
+            swiftpm-${{ runner.os }}-
+
+      - name: Run macOS static guardrails & plist lint
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          python3 .agents/hooks/macos-guard.py --scan core/macos
+          while IFS= read -r -d '' f; do
+            plutil -lint "$f"
+          done < <(find core/macos -maxdepth 3 \( -name '*.plist' -o -name '*.entitlements' \) -not -path '*/.build/*' -not -path '*/DerivedData/*' -print0)
+
+      - name: Run SwiftLint when configured
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          if [ -f .swiftlint.yml ] || [ -f core/macos/.swiftlint.yml ]; then
+            if command -v swiftlint >/dev/null 2>&1; then
+              swiftlint lint --strict core/macos/Sources core/macos/Tests
+            else
+              echo "::warning::SwiftLint config detected but swiftlint is not installed on runner."
+            fi
+          else
+            echo "No .swiftlint.yml configured; skipping SwiftLint."
+          fi
+
+      - name: Build macOS SwiftPM workspace (debug)
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          swift build --package-path core/macos
+
+      - name: Run macOS verification skill with Swift test suite
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          python3 .agents/skills/butler-macos-dev/scripts/verify_macos.py --run-tests
+
+      - name: Build & validate release Butler.app bundle
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          make -C core/macos app
+          APP="core/macos/.build/Butler.app"
+          test -x "$APP/Contents/MacOS/ButlerMacHost"
+          test -x "$APP/Contents/Helpers/butler-bridge-host"
+          plutil -lint "$APP/Contents/Info.plist"
+          plutil -lint core/macos/Resources/Butler.entitlements
+          codesign --verify --deep --strict "$APP"
+          python3 - <<'PY'
+          import pathlib, plistlib
+          info = plistlib.loads(pathlib.Path("core/macos/.build/Butler.app/Contents/Info.plist").read_bytes())
+          assert info.get("LSUIElement") is True, f"Expected LSUIElement=true, got {info.get('LSUIElement')!r}"
+          ent = plistlib.loads(pathlib.Path("core/macos/Resources/Butler.entitlements").read_bytes())
+          assert ent.get("com.apple.security.app-sandbox") is not True, "App Sandbox must remain disabled for Native Messaging AF_UNIX IPC"
+          print("Verified Butler.app Info.plist (LSUIElement=true) and Butler.entitlements (non-sandboxed).")
+          PY
+
+      - name: Build Xcode project when Butler.xcodeproj is present
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          if [ -d core/macos/Butler.xcodeproj ]; then
+            xcodebuild \
+              -project core/macos/Butler.xcodeproj \
+              -scheme Butler \
+              -configuration Debug \
+              -destination 'platform=macOS' \
+              -derivedDataPath "${RUNNER_TEMP}/butler-xcode-derived" \
+              -clonedSourcePackagesDirPath "${RUNNER_TEMP}/butler-spm-cache" \
+              CODE_SIGNING_ALLOWED=NO \
+              build
+          else
+            echo "core/macos/Butler.xcodeproj not present on this branch; skipping xcodebuild."
+          fi
+
+      - name: Smoke-test butler-bridge-host offline Native Messaging framing
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          python3 - <<'PY'
+          import json, struct, subprocess
+          bin_path = "core/macos/.build/Butler.app/Contents/Helpers/butler-bridge-host"
+          proc = subprocess.run([bin_path], input=b"", capture_output=True, timeout=10, check=False)
+          assert proc.returncode == 0, f"Unexpected exit code {proc.returncode}: {proc.stderr!r}"
+          assert len(proc.stdout) >= 4, f"Expected 4-byte LE framed output, got {len(proc.stdout)} bytes"
+          length = struct.unpack("<I", proc.stdout[:4])[0]
+          payload = proc.stdout[4 : 4 + length]
+          assert len(payload) == length, f"Truncated frame: expected {length}, got {len(payload)}"
+          msg = json.loads(payload.decode("utf-8"))
+          assert msg.get("protocolVersion") == 1, f"Unexpected protocolVersion: {msg}"
+          assert msg.get("status") == "mac_host_unavailable", f"Unexpected status: {msg}"
+          print(f"Verified butler-bridge-host offline frame: {msg}")
+          PY
+
+  chrome-build-and-lint:
+    name: Chrome MV3 Lint, Typecheck, Tests, Build & Bundle Audit
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -104,7 +318,7 @@ jobs:
 
       - name: Skip notice when Chrome package is not yet initialized
         if: steps.detect.outputs.dir == ''
-        run: echo "No Chrome package.json found under core/chrome; skipping Chrome lint/typecheck."
+        run: echo "No Chrome package.json found under core/chrome; skipping Chrome build & lint."
 
       - name: Set up Bun
         if: steps.detect.outputs.dir != '' && steps.detect.outputs.pm == 'bun'
@@ -128,7 +342,13 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
-      - name: Run Chrome lint & TypeScript check
+      - name: Run Chrome static guardrails & verifier
+        if: steps.detect.outputs.dir != ''
+        run: |
+          python3 .agents/hooks/chrome-guard.py --scan core/chrome
+          python3 .agents/skills/butler-chrome-dev/scripts/verify_chrome.py
+
+      - name: Run Chrome lint, typecheck, unit tests & production build
         if: steps.detect.outputs.dir != ''
         working-directory: ${{ steps.detect.outputs.dir }}
         run: |
@@ -140,19 +360,105 @@ jobs:
           sys.exit(0 if sys.argv[1] in (pkg.get("scripts") or {}) else 1)
           PY
           }
+
           if has_script lint; then
             "$PM" run lint
           fi
+
+          if has_script format:check; then
+            "$PM" run format:check
+          elif compgen -G ".prettierrc*" >/dev/null || [ -f prettier.config.js ] || [ -f prettier.config.mjs ]; then
+            if [ "$PM" = "bun" ]; then
+              bunx prettier --check .
+            else
+              npx --no-install prettier --check .
+            fi
+          fi
+
           if has_script typecheck; then
             "$PM" run typecheck
           elif [ -f tsconfig.json ]; then
-            TSC_ARGS="--noEmit"
-            if python3 -c 'import json; d=json.load(open("tsconfig.json")); exit(0 if d.get("references") else 1)' 2>/dev/null; then
-              TSC_ARGS="-b --noEmit"
+            TSC_ARGS=(--noEmit)
+            if python3 -c 'import json; d=json.load(open("tsconfig.json", encoding="utf-8")); exit(0 if d.get("references") else 1)' 2>/dev/null; then
+              TSC_ARGS=(-b --noEmit)
             fi
             if [ "$PM" = "bun" ]; then
-              bunx tsc $TSC_ARGS
+              bunx tsc "${TSC_ARGS[@]}"
             else
-              npx --no-install tsc $TSC_ARGS
+              npx --no-install tsc "${TSC_ARGS[@]}"
             fi
+          fi
+
+          if has_script test; then
+            CI=true "$PM" run test
+          elif has_script test:unit; then
+            CI=true "$PM" run test:unit
+          fi
+
+          if has_script build; then
+            "$PM" run build
+          fi
+
+      - name: Audit built MV3 bundle for CSP & manifest compliance
+        if: steps.detect.outputs.dir != ''
+        run: |
+          python3 - "${{ steps.detect.outputs.dir }}" <<'PY'
+          import json, pathlib, re, sys
+
+          base = pathlib.Path(sys.argv[1])
+          bundle_dirs = [d for d in (base / "dist", base / ".output") if d.exists()]
+          forbidden_code = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(")
+          forbidden_perms = {"tabs", "cookies", "webRequest", "webRequestBlocking", "clipboardRead", "<all_urls>"}
+          errors = []
+
+          if not bundle_dirs:
+              errors.append(f"No built bundle directory found under {base} (expected dist/ or .output/)")
+
+          for bdir in bundle_dirs:
+              for js_file in bdir.rglob("*.js"):
+                  text = js_file.read_text(encoding="utf-8", errors="ignore")
+                  if forbidden_code.search(text):
+                      errors.append(f"{js_file}: MV3 CSP violation (eval / new Function found in built bundle)")
+              for mf in bdir.rglob("manifest.json"):
+                  data = json.loads(mf.read_text(encoding="utf-8"))
+                  if data.get("manifest_version") != 3:
+                      errors.append(f"{mf}: manifest_version must be 3")
+                  perms = set(data.get("permissions") or []) | set(data.get("host_permissions") or [])
+                  bad = sorted(perms & forbidden_perms)
+                  if bad:
+                      errors.append(f"{mf}: forbidden MV3 permissions {bad}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}", file=sys.stderr)
+              sys.exit(1)
+          print(f"MV3 bundle audit passed ({len(bundle_dirs)} bundle dir(s) scanned).")
+          PY
+
+  ci-gate-summary:
+    name: Develop CI Gate Summary
+    runs-on: ubuntu-latest
+    needs:
+      - lint-and-guardrails
+      - macos-build-and-test
+      - chrome-build-and-lint
+    if: always()
+    steps:
+      - name: Publish CI summary and enforce all required gates
+        run: |
+          {
+            echo "## Butler Develop CI Summary (\`${{ github.ref_name }}\`)"
+            echo ""
+            echo "| Gate | Result |"
+            echo "|---|---|"
+            echo "| Linting, Contracts, Guardrails & Hygiene | \`${{ needs.lint-and-guardrails.result }}\` |"
+            echo "| macOS Build, Swift Tests, App Bundle & Bridge | \`${{ needs.macos-build-and-test.result }}\` |"
+            echo "| Chrome MV3 Lint, Typecheck, Tests & Build | \`${{ needs.chrome-build-and-lint.result }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ needs.lint-and-guardrails.result }}" != "success" ] || \
+             [ "${{ needs.macos-build-and-test.result }}" != "success" ] || \
+             [ "${{ needs.chrome-build-and-lint.result }}" != "success" ]; then
+            echo "::error::One or more develop CI jobs failed."
+            exit 1
           fi

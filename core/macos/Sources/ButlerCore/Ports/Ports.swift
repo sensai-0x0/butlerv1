@@ -28,7 +28,7 @@ public protocol FileSystemPort: Sendable {
     func writeText(_ text: String, to path: String) throws
 }
 
-/// Persistence port for encrypted task envelopes, workflows, runs, tool calls, and signals.
+/// Persistence port for encrypted task envelopes, workflows, runs, tool calls, approvals, configs, and signals.
 public protocol StorePort: Sendable {
     func saveTask(_ task: TaskEnvelope) async throws
     func loadTask(id: String) async throws -> TaskEnvelope?
@@ -43,14 +43,34 @@ public protocol StorePort: Sendable {
 
     func appendToolCall(_ call: ToolCall) async throws
     func findToolCall(idempotencyKey: String) async throws -> ToolCall?
+    func listToolCalls(runID: String?) async throws -> [ToolCall]
+
+    func saveApproval(_ approval: ApprovalRecord) async throws
+    func listApprovals(taskID: String?) async throws -> [ApprovalRecord]
+
+    func saveConnectorConfig(_ config: ConnectorConfig) async throws
+    func loadConnectorConfig(connectorID: String) async throws -> ConnectorConfig?
+    func listConnectorConfigs() async throws -> [ConnectorConfig]
+
+    func appendObservedTransition(_ transition: ObservedTransition) async throws
+    func listObservedTransitions() async throws -> [ObservedTransition]
+
+    func saveWorkflowVersion(_ record: WorkflowVersionRecord) async throws
+    func listWorkflowVersions(workflowID: String) async throws -> [WorkflowVersionRecord]
 
     func appendLearningSignal(_ signal: LearningSignal) async throws
     func listLearningSignals() async throws -> [LearningSignal]
 
     func appendAuditEvent(_ event: AuditEvent) async throws
     func listAuditEvents() async throws -> [AuditEvent]
+    func listAuditEvents(limit: Int, offset: Int) async throws -> [AuditEvent]
 
+    func appendTelemetryEvent(_ event: TelemetryEvent) async throws
+    func listTelemetryEvents(category: String?, limit: Int) async throws -> [TelemetryEvent]
+
+    func scrubTaskSensitiveToolArgs(runID: String) async throws
     func purgeAllInferredHistory() async throws
+    func purgeAllLocalHistory() async throws
 }
 
 /// Non-synced consent marker port (`kSecAttrSynchronizable = false` on macOS Keychain).
@@ -65,7 +85,9 @@ public protocol ConsentStorePort: Sendable {
 /// Proposal-only LLM client port. Outputs are always validated before entering plans.
 public protocol LLMClientPort: Sendable {
     func extractStructuredFacts(noteText: String, sourceID: String) async throws -> StructuredMeetingExtraction
+    func summarize(text: String) async throws -> String
     func draftProjectUpdate(extraction: StructuredMeetingExtraction, templateHint: String?) async throws -> String
+    func critiqueDraft(draft: String, extraction: StructuredMeetingExtraction) async throws -> [String]
 }
 
 /// Typed Notion-style database port enforcing `describe_schema` before mapping or writes.
@@ -75,6 +97,7 @@ public protocol DatabasePort: Sendable {
     func readPage(recordID: String) async throws -> ProjectsRecord?
     func createPage(_ record: ProjectsRecord, idempotencyKey: String) async throws -> ProjectsRecord
     func updatePageProperties(recordID: String, record: ProjectsRecord, idempotencyKey: String) async throws -> (updated: ProjectsRecord, rollbackSnapshot: ProjectsRecord)
+    func appendPageContent(recordID: String, content: String, idempotencyKey: String) async throws -> (updated: ProjectsRecord, rollbackSnapshot: ProjectsRecord)
 }
 
 /// Isolated action execution port revalidating `generation` and target safety before/after awaits.

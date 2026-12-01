@@ -7,7 +7,6 @@ Composes `butler-contracts/scripts/check_contracts.py`.
 
 import argparse
 import json
-import os
 import stat
 import struct
 import subprocess

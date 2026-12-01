@@ -60,6 +60,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
 
         // Silent LSUIElement menu-bar setup (zero Dock icon, zero startup TCC prompts)
         NSApp.setActivationPolicy(.accessory)
+        setupMainMenu()
         setupStatusItem()
         setupPanel()
 
@@ -68,7 +69,14 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         }
 
         Task {
-            try? await bridgeServer.start()
+            await bridgeServer.setUIEventHandler { [weak self] event in
+                await self?.handleBridgeEvent(event)
+            }
+            do {
+                try await bridgeServer.start()
+            } catch {
+                appLogger.error("Failed to start butler-bridge AF_UNIX listener.")
+            }
             await viewModel.bootstrap()
             refreshStatusBadge()
         }
@@ -80,17 +88,44 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Minimal Application + Edit menu so Cmd+C / Cmd+V / Cmd+A / Cmd+Z / Cmd+Q
+    /// work reliably inside SwiftUI TextEditor/TextField in an LSUIElement app.
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(NSMenuItem(title: "Quit Butler", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenuItem.submenu = appMenu
+
+        let editMenuItem = NSMenuItem()
+        mainMenu.addItem(editMenuItem)
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        editMenu.addItem(NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"))
+        editMenu.addItem(NSMenuItem.separator())
+        editMenu.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenuItem.submenu = editMenu
+
+        NSApp.mainMenu = mainMenu
+    }
+
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self
-        item.button?.action = #selector(statusItemClicked)
+        item.button?.action = #selector(statusItemClicked(_:))
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.title = "Butler"
         item.button?.setAccessibilityLabel("Butler workflow companion")
         self.statusItem = item
     }
 
     private func setupPanel() {
-        let rect = NSRect(x: 0, y: 0, width: 920, height: 640)
+        let rect = NSRect(x: 0, y: 0, width: 960, height: 680)
         let panel = NonStealingCapturePanel(contentRect: rect)
         panel.center()
         panel.contentView = NSHostingView(rootView: ButlerConsoleView(viewModel: viewModel))
@@ -100,8 +135,46 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         self.panel = panel
     }
 
-    @objc private func statusItemClicked() {
+    @objc private func statusItemClicked(_ sender: Any?) {
+        if let event = NSApp.currentEvent, event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            showStatusMenu()
+            return
+        }
         toggleConsole()
+    }
+
+    private func showStatusMenu() {
+        guard let button = statusItem?.button else { return }
+        let menu = NSMenu()
+        menu.addItem(NSMenuItem(title: "Open Workflow Mirror (⌘⇧B)", action: #selector(openConsoleFromMenu), keyEquivalent: ""))
+
+        if let candidate = viewModel.activeCandidate {
+            let cue = NSMenuItem(title: "Butler · 1 — \(candidate.targetSummary)", action: #selector(openConsoleFromMenu), keyEquivalent: "")
+            menu.addItem(cue)
+        }
+
+        menu.addItem(NSMenuItem.separator())
+        let pauseTitle = viewModel.butlerEnabled ? "Pause Butler" : "Resume Butler"
+        menu.addItem(NSMenuItem(title: pauseTitle, action: #selector(toggleButlerEnabledFromMenu), keyEquivalent: ""))
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(NSMenuItem(title: "Quit Butler", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+
+        statusItem?.menu = menu
+        button.performClick(nil)
+        statusItem?.menu = nil
+    }
+
+    @objc private func openConsoleFromMenu() {
+        if panel?.isVisible != true {
+            toggleConsole()
+        }
+    }
+
+    @objc private func toggleButlerEnabledFromMenu() {
+        Task {
+            await viewModel.setButlerEnabled(!viewModel.butlerEnabled)
+            refreshStatusBadge()
+        }
     }
 
     public func toggleConsole() {
@@ -110,6 +183,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             closeWithEscape()
         } else {
             previousApp = NSWorkspace.shared.frontmostApplication
+            Task {
+                _ = await viewModel.controller.openPreview()
+            }
             panel.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -127,11 +203,31 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func handleBridgeEvent(_ event: BridgeUIEvent) async {
+        switch event {
+        case let .contextCaptured(noteText, sourceRef, _, candidate):
+            await viewModel.ingestChromeContext(noteText: noteText, sourceRef: sourceRef, candidate: candidate)
+            refreshStatusBadge()
+        case .candidateCleared:
+            await viewModel.clearActiveCandidate()
+            refreshStatusBadge()
+        case let .consentChanged(enabled, learning):
+            await viewModel.syncConsentFromBridge(enabled: enabled, learningEnabled: learning)
+            refreshStatusBadge()
+        case .actionExecuted:
+            refreshStatusBadge()
+        }
+    }
+
     private func refreshStatusBadge() {
         Task {
             let state = await viewModel.controller.state
+            let enabled = await viewModel.controller.enabled
             await MainActor.run {
-                if state == .available {
+                if !enabled {
+                    self.statusItem?.button?.title = "Butler (Paused)"
+                    self.statusItem?.button?.setAccessibilityLabel("Butler paused")
+                } else if state == .available || state == .previewing {
                     self.statusItem?.button?.title = "Butler · 1"
                     self.statusItem?.button?.setAccessibilityLabel("Butler, 1 suggestion for the active context")
                 } else {
