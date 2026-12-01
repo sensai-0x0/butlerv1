@@ -31,17 +31,23 @@ def invoke_skill(name: str, script_rel: str, extra_args: list[str]) -> dict:
 
 def check_governance(repo_root: Path) -> dict:
     errors: list[str] = []
+    warnings: list[str] = []
     required_files = [
         "AGENTS.md",
         "plans/GOALS.md",
-        "plans/ROADMAP.md",
-        "plans/STACK.md",
         "plans/MILESTONES.md",
         "plans/PROGRESS.md",
+    ]
+    optional_local_files = [
+        "plans/ROADMAP.md",
+        "plans/STACK.md",
     ]
     for rel in required_files:
         if not (repo_root / rel).exists():
             errors.append(f"Missing required governance/planning file: {rel}")
+    for rel in optional_local_files:
+        if not (repo_root / rel).exists():
+            warnings.append(f"Optional local planning file not present (gitignored under plans/): {rel}")
 
     progress_path = repo_root / "plans" / "PROGRESS.md"
     entries = 0
@@ -58,6 +64,7 @@ def check_governance(repo_root: Path) -> dict:
         "skill": "governance-check",
         "ok": len(errors) == 0,
         "progressEntries": entries,
+        "warnings": warnings,
         "errors": errors,
     }
 

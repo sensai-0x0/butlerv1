@@ -17,11 +17,11 @@ Ordered delivery roadmap integrating Butler's foundational UX/architecture specs
 
 ## M1: macOS Host & Local Workflow Engine (`1–2 weeks`)
 *See [macOS Phase 1](file:///Users/nullzero/Metacogna/butler/plans/macos/phase-1-host-and-engine.md), [02-system-architecture.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/02-system-architecture.md), [03-data-model.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/03-data-model.md), [04-tool-registry.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/04-tool-registry.md), and [05-workflow-planner.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/05-workflow-planner.md).*
-- [ ] Bootstrap signed, notarized `LSUIElement` macOS menu-bar app skeleton (Hardened Runtime, zero intrusive TCC prompts on startup).
-- [ ] Stand up local encrypted SQLite store + macOS Keychain credential service + non-synced consent marker.
-- [ ] Implement persistent models: `TaskEnvelope`, `Workflow`, `WorkflowRun`, `ToolCall`, `Approval`, and `LearningSignal`.
-- [ ] Implement typed `ToolRegistry` allow-list, JSON Schema argument validation, 6-step pre-call gate, and full audit event log.
-- [ ] Implement DAG `WorkflowPlanner` (`depends_on`, `preconditions`, `risk_level`, `approval_required`, `on_failure`) and LLM adapter with structured output validation (no external writes yet).
+- [ ] Bootstrap signed, notarized `LSUIElement` macOS menu-bar app skeleton (`Package.swift`, `Info.plist`, `ButlerAppDelegate` built; Developer ID + Hardened Runtime signing & Apple Notarization pending).
+- [x] Stand up local encrypted SQLite store (`GRDB + CryptoKit AES-256-GCM`) + macOS Keychain credential service + non-synced consent marker.
+- [x] Implement persistent models: `TaskEnvelope`, `Workflow`, `WorkflowRun`, `ToolCall`, `Approval`, and `LearningSignal`.
+- [x] Implement typed `ToolRegistry` allow-list, JSON Schema argument validation, 6-step pre-call gate, and full audit event log.
+- [x] Implement DAG `WorkflowPlanner` (`depends_on`, `preconditions`, `risk_level`, `approval_required`, `on_failure`) and LLM adapter with structured output validation (no external writes yet).
 
 ## M2: First End-to-End Vertical Workflow (`1–2 weeks`)
 *Target vertical: `"Meeting note to project update"` ([macOS Phase 2](file:///Users/nullzero/Metacogna/butler/plans/macos/phase-2-vertical-and-bridge-host.md), [01-product-and-principles.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/01-product-and-principles.md), and [09-database-integration.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/09-database-integration.md)).*
