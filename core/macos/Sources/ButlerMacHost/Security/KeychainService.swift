@@ -3,18 +3,22 @@ import CryptoKit
 import Foundation
 import Security
 
-/// Non-synced macOS Keychain storage (`kSecAttrSynchronizable = false`) for secrets,
+/// Non-synced macOS Keychain storage (`kSecAttrSynchronizable = false`) for connector secrets,
 /// database encryption key, and fail-closed `consentGeneration` marker.
 public actor KeychainService: ConsentStorePort {
-    public enum KeychainError: Error, Sendable {
+    public enum KeychainError: Error, Sendable, Equatable {
         case unexpectedStatus(OSStatus)
+        case interactionNotAllowed
         case encodingError
+        case invalidKeyLength(Int)
     }
 
+    public static let geminiAccount = "butler.gemini.secret"
+    public static let notionTokenAccount = "butler.notion.token"
+    public static let dbKeyAccount = "butler.store.aes256"
+    public static let consentAccount = "butler.consent.state"
+
     private let service: String
-    private static let geminiAccount = "butler.gemini.secret"
-    private static let dbKeyAccount = "butler.store.aes256"
-    private static let consentAccount = "butler.consent.state"
 
     private struct ConsentMarker: Codable, Sendable {
         var consentGeneration: Int
@@ -25,30 +29,72 @@ public actor KeychainService: ConsentStorePort {
         self.service = service
     }
 
-    // MARK: - Secrets & Encryption Key
+    // MARK: - Generic Connector Secrets
 
-    public func saveGeminiSecret(_ value: String) throws {
+    public func saveSecret(_ value: String, account: String) throws {
         guard let data = value.data(using: .utf8) else { throw KeychainError.encodingError }
-        try writeItem(account: Self.geminiAccount, data: data)
+        try writeItem(account: account, data: data)
     }
 
-    public func loadGeminiSecret() throws -> String? {
-        guard let data = try readItem(account: Self.geminiAccount) else { return nil }
+    public func loadSecret(account: String) throws -> String? {
+        guard let data = try readItem(account: account) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    public func deleteGeminiSecret() throws {
-        try deleteItem(account: Self.geminiAccount)
+    public func deleteSecret(account: String) throws {
+        try deleteItem(account: account)
     }
 
+    public func hasSecret(account: String) throws -> Bool {
+        guard let value = try loadSecret(account: account) else { return false }
+        return !value.isEmpty
+    }
+
+    // MARK: - Named Connector Convenience Helpers
+
+    public func saveGeminiSecret(_ value: String) throws {
+        try saveSecret(value, account: Self.geminiAccount)
+    }
+
+    public func loadGeminiSecret() throws -> String? {
+        try loadSecret(account: Self.geminiAccount)
+    }
+
+    public func deleteGeminiSecret() throws {
+        try deleteSecret(account: Self.geminiAccount)
+    }
+
+    public func saveNotionToken(_ value: String) throws {
+        try saveSecret(value, account: Self.notionTokenAccount)
+    }
+
+    public func loadNotionToken() throws -> String? {
+        try loadSecret(account: Self.notionTokenAccount)
+    }
+
+    public func deleteNotionToken() throws {
+        try deleteSecret(account: Self.notionTokenAccount)
+    }
+
+    // MARK: - Database Master Key (Fail-Closed)
+
     public func getOrCreateStorageKey() throws -> SymmetricKey {
-        if let data = try readItem(account: Self.dbKeyAccount), data.count == 32 {
+        if let data = try readItem(account: Self.dbKeyAccount) {
+            guard data.count == 32 else {
+                throw KeychainError.invalidKeyLength(data.count)
+            }
             return SymmetricKey(data: data)
         }
         let key = SymmetricKey(size: .bits256)
         let raw = key.withUnsafeBytes { Data($0) }
         try writeItem(account: Self.dbKeyAccount, data: raw)
         return key
+    }
+
+    public static func keyFingerprint(for key: SymmetricKey) -> Data {
+        let raw = key.withUnsafeBytes { Data($0) }
+        let digest = SHA256.hash(data: raw)
+        return Data(digest.prefix(8))
     }
 
     // MARK: - ConsentStorePort (Fail-Closed Non-Synced Marker)
@@ -107,6 +153,9 @@ public actor KeychainService: ConsentStorePort {
         if status == errSecItemNotFound {
             return nil
         }
+        if status == errSecInteractionNotAllowed {
+            throw KeychainError.interactionNotAllowed
+        }
         guard status == errSecSuccess else {
             throw KeychainError.unexpectedStatus(status)
         }
@@ -120,6 +169,9 @@ public actor KeychainService: ConsentStorePort {
         if updateStatus == errSecSuccess {
             return
         }
+        if updateStatus == errSecInteractionNotAllowed {
+            throw KeychainError.interactionNotAllowed
+        }
         if updateStatus != errSecItemNotFound {
             throw KeychainError.unexpectedStatus(updateStatus)
         }
@@ -128,6 +180,9 @@ public actor KeychainService: ConsentStorePort {
         insert[kSecValueData as String] = data
         insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let addStatus = SecItemAdd(insert as CFDictionary, nil)
+        if addStatus == errSecInteractionNotAllowed {
+            throw KeychainError.interactionNotAllowed
+        }
         guard addStatus == errSecSuccess else {
             throw KeychainError.unexpectedStatus(addStatus)
         }
@@ -135,6 +190,9 @@ public actor KeychainService: ConsentStorePort {
 
     private func deleteItem(account: String) throws {
         let status = SecItemDelete(baseQuery(account: account) as CFDictionary)
+        if status == errSecInteractionNotAllowed {
+            throw KeychainError.interactionNotAllowed
+        }
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.unexpectedStatus(status)
         }

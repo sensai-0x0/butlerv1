@@ -349,25 +349,43 @@ public struct ToolCall: Sendable, Codable, Equatable, Identifiable {
 public struct ApprovalRecord: Sendable, Codable, Equatable, Identifiable {
     public var id: String { approvalID }
     public var approvalID: String
+    public var taskID: String?
+    public var runID: String?
     public var stepID: String
     public var status: ApprovalStatus
     public var decidedAt: String?
     public var scopeNote: String?
+    public var diffHash: String?
 
     enum CodingKeys: String, CodingKey {
         case approvalID = "approval_id"
+        case taskID = "task_id"
+        case runID = "run_id"
         case stepID = "step_id"
         case status
         case decidedAt = "decided_at"
         case scopeNote = "scope_note"
+        case diffHash = "diff_hash"
     }
 
-    public init(approvalID: String, stepID: String, status: ApprovalStatus, decidedAt: String? = nil, scopeNote: String? = nil) {
+    public init(
+        approvalID: String,
+        taskID: String? = nil,
+        runID: String? = nil,
+        stepID: String,
+        status: ApprovalStatus,
+        decidedAt: String? = nil,
+        scopeNote: String? = nil,
+        diffHash: String? = nil
+    ) {
         self.approvalID = approvalID
+        self.taskID = taskID
+        self.runID = runID
         self.stepID = stepID
         self.status = status
         self.decidedAt = decidedAt
         self.scopeNote = scopeNote
+        self.diffHash = diffHash
     }
 }
 
@@ -995,5 +1013,152 @@ public struct FieldDiff: Sendable, Codable, Equatable, Identifiable {
         self.fieldType = fieldType
         self.currentValue = currentValue
         self.proposedValue = proposedValue
+    }
+}
+
+// MARK: - Persistent Connector, Versioning & Telemetry Models (MVP Hardening)
+
+public struct ConnectorConfig: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { connectorID }
+    public var connectorID: String
+    public var enabled: Bool
+    public var settings: [String: JSONValue]
+    public var updatedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case connectorID = "connector_id"
+        case enabled
+        case settings
+        case updatedAt = "updated_at"
+    }
+
+    public init(connectorID: String, enabled: Bool = true, settings: [String: JSONValue] = [:], updatedAt: String) {
+        self.connectorID = connectorID
+        self.enabled = enabled
+        self.settings = settings
+        self.updatedAt = updatedAt
+    }
+}
+
+public struct ObservedTransition: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { transitionID }
+    public var transitionID: String
+    public var consentGeneration: Int
+    public var sourceContextKey: String
+    public var targetContextKey: String
+    public var capturedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case transitionID = "transition_id"
+        case consentGeneration = "consent_generation"
+        case sourceContextKey = "source_context_key"
+        case targetContextKey = "target_context_key"
+        case capturedAt = "captured_at"
+    }
+
+    public init(
+        transitionID: String,
+        consentGeneration: Int,
+        sourceContextKey: String,
+        targetContextKey: String,
+        capturedAt: String
+    ) {
+        self.transitionID = transitionID
+        self.consentGeneration = consentGeneration
+        self.sourceContextKey = sourceContextKey
+        self.targetContextKey = targetContextKey
+        self.capturedAt = capturedAt
+    }
+}
+
+public struct WorkflowVersionRecord: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { versionID }
+    public var versionID: String
+    public var workflowID: String
+    public var version: Int
+    public var workflow: Workflow
+    public var reason: String
+    public var createdAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case versionID = "version_id"
+        case workflowID = "workflow_id"
+        case version
+        case workflow
+        case reason
+        case createdAt = "created_at"
+    }
+
+    public init(versionID: String, workflowID: String, version: Int, workflow: Workflow, reason: String, createdAt: String) {
+        self.versionID = versionID
+        self.workflowID = workflowID
+        self.version = version
+        self.workflow = workflow
+        self.reason = reason
+        self.createdAt = createdAt
+    }
+}
+
+public struct PromptVersionRecord: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { versionID }
+    public var versionID: String
+    public var toolName: String
+    public var version: Int
+    public var promptTemplate: String
+    public var createdAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case versionID = "version_id"
+        case toolName = "tool_name"
+        case version
+        case promptTemplate = "prompt_template"
+        case createdAt = "created_at"
+    }
+
+    public init(versionID: String, toolName: String, version: Int, promptTemplate: String, createdAt: String) {
+        self.versionID = versionID
+        self.toolName = toolName
+        self.version = version
+        self.promptTemplate = promptTemplate
+        self.createdAt = createdAt
+    }
+}
+
+public struct TelemetryEvent: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { eventID }
+    public var eventID: String
+    public var category: String
+    public var metricName: String
+    public var valueMs: Double?
+    public var count: Int?
+    public var tags: [String: String]
+    public var timestampMs: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case eventID = "event_id"
+        case category
+        case metricName = "metric_name"
+        case valueMs = "value_ms"
+        case count
+        case tags
+        case timestampMs = "timestamp_ms"
+    }
+
+    public init(
+        eventID: String = UUID().uuidString,
+        category: String,
+        metricName: String,
+        valueMs: Double? = nil,
+        count: Int? = nil,
+        tags: [String: String] = [:],
+        timestampMs: Int64
+    ) {
+        self.eventID = eventID
+        self.category = category
+        self.metricName = metricName
+        self.valueMs = valueMs
+        self.count = count
+        self.tags = tags
+        self.timestampMs = timestampMs
     }
 }

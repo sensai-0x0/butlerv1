@@ -28,7 +28,7 @@ public protocol FileSystemPort: Sendable {
     func writeText(_ text: String, to path: String) throws
 }
 
-/// Persistence port for encrypted task envelopes, workflows, runs, tool calls, and signals.
+/// Persistence port for encrypted task envelopes, workflows, runs, tool calls, approvals, configs, and signals.
 public protocol StorePort: Sendable {
     func saveTask(_ task: TaskEnvelope) async throws
     func loadTask(id: String) async throws -> TaskEnvelope?
@@ -43,14 +43,34 @@ public protocol StorePort: Sendable {
 
     func appendToolCall(_ call: ToolCall) async throws
     func findToolCall(idempotencyKey: String) async throws -> ToolCall?
+    func listToolCalls(runID: String?) async throws -> [ToolCall]
+
+    func saveApproval(_ approval: ApprovalRecord) async throws
+    func listApprovals(taskID: String?) async throws -> [ApprovalRecord]
+
+    func saveConnectorConfig(_ config: ConnectorConfig) async throws
+    func loadConnectorConfig(connectorID: String) async throws -> ConnectorConfig?
+    func listConnectorConfigs() async throws -> [ConnectorConfig]
+
+    func appendObservedTransition(_ transition: ObservedTransition) async throws
+    func listObservedTransitions() async throws -> [ObservedTransition]
+
+    func saveWorkflowVersion(_ record: WorkflowVersionRecord) async throws
+    func listWorkflowVersions(workflowID: String) async throws -> [WorkflowVersionRecord]
 
     func appendLearningSignal(_ signal: LearningSignal) async throws
     func listLearningSignals() async throws -> [LearningSignal]
 
     func appendAuditEvent(_ event: AuditEvent) async throws
     func listAuditEvents() async throws -> [AuditEvent]
+    func listAuditEvents(limit: Int, offset: Int) async throws -> [AuditEvent]
 
+    func appendTelemetryEvent(_ event: TelemetryEvent) async throws
+    func listTelemetryEvents(category: String?, limit: Int) async throws -> [TelemetryEvent]
+
+    func scrubTaskSensitiveToolArgs(runID: String) async throws
     func purgeAllInferredHistory() async throws
+    func purgeAllLocalHistory() async throws
 }
 
 /// Non-synced consent marker port (`kSecAttrSynchronizable = false` on macOS Keychain).
