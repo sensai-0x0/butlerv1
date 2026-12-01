@@ -1,0 +1,17 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_candidate_offer",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "candidate_offer",
+  "payload": {
+    "candidateId": "cand_1a2b3c4d",
+    "targetSummary": "Open in Workflow Mirror · Meeting note -> Project update",
+    "targetKind": "workflow",
+    "targetRef": "https://linear.app/team/issue",
+    "reason": "Supported connector page detected (https://linear.app)",
+    "expiresAtMs": 1764633720000,
+    "allowedAction": "open-workflow-console"
+  }
+}

@@ -603,6 +603,13 @@ public struct ButlerConsoleView: View {
     public var body: some View {
         VStack(spacing: 0) {
             HStack {
+                if let logo = BrandAssets.logo() {
+                    Image(nsImage: logo)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 22, height: 22)
+                        .accessibilityHidden(true)
+                }
                 Text("Butler · Workflow Mirror")
                     .font(.headline)
                 if viewModel.activeCandidate != nil {

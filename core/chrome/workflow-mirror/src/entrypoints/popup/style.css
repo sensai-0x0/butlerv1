@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
+
+/* Colours from the enso logo. Light: paper and ink. Dark: ink-green cloth, paper text.
+   Enso green = listening, seal red = recording. */
+:root {
+  --surface: #f7f8f7;
+  --raised: #ffffff;
+  --ink: #2f4437;
+  --muted: #5d6a62;
+  --line: #dbe1dc;
+  --listen: #4a6656;
+  --record: #b5412f;
+  --on-accent: #ffffff;
+  --mark-plate: transparent;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #17201b;
+    --raised: #212c26;
+    --ink: #e7ece8;
+    --muted: #9aa79f;
+    --line: #2f3b34;
+    --listen: #8fb09b;
+    --record: #e2705b;
+    --on-accent: #17201b;
+    --mark-plate: #f7f8f7;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-listen: var(--listen);
+  --color-record: var(--record);
+  --color-on-accent: var(--on-accent);
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  width: 288px;
+  overflow: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid var(--listen);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

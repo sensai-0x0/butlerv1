@@ -11,12 +11,14 @@
 		B10000020000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000020000000000000001 /* main.swift */; };
 		B10000030000000000000001 /* ButlerCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000030000000000000001 /* ButlerCoreTests.swift */; };
 		B10000040000000000000001 /* ButlerMacHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000040000000000000001 /* ButlerMacHostTests.swift */; };
+		B10000050000000000000001 /* BridgeContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000080000000000000001 /* BridgeContractTests.swift */; };
 		B20000010000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000010000000000000001 /* ButlerCore */; };
 		B20000020000000000000001 /* ButlerMacHostKit in Frameworks */ = {isa = PBXBuildFile; productRef = P20000020000000000000001 /* ButlerMacHostKit */; };
 		B20000030000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000030000000000000001 /* ButlerCore */; };
 		B20000040000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000040000000000000001 /* ButlerCore */; };
 		B20000050000000000000001 /* ButlerMacHostKit in Frameworks */ = {isa = PBXBuildFile; productRef = P20000050000000000000001 /* ButlerMacHostKit */; };
 		B30000010000000000000001 /* butler-bridge-host in Embed Helpers */ = {isa = PBXBuildFile; fileRef = F90000020000000000000001 /* butler-bridge-host */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		B40000010000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F10000070000000000000001 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,12 +56,14 @@
 		F10000010000000000000001 /* AppEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEntry.swift; sourceTree = "<group>"; };
 		F10000020000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		F10000030000000000000001 /* ButlerCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButlerCoreTests.swift; sourceTree = "<group>"; };
+		F10000080000000000000001 /* BridgeContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeContractTests.swift; sourceTree = "<group>"; };
 		F10000040000000000000001 /* ButlerMacHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButlerMacHostTests.swift; sourceTree = "<group>"; };
 		F10000050000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F10000060000000000000001 /* Butler.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Butler.entitlements; sourceTree = "<group>"; };
 		F90000010000000000000001 /* Butler.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Butler.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F90000020000000000000001 /* butler-bridge-host */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "butler-bridge-host"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F90000030000000000000001 /* ButlerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ButlerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000070000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +120,7 @@
 			children = (
 				F10000050000000000000001 /* Info.plist */,
 				F10000060000000000000001 /* Butler.entitlements */,
+				F10000070000000000000001 /* Assets.xcassets */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -157,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				F10000040000000000000001 /* ButlerMacHostTests.swift */,
+				F10000080000000000000001 /* BridgeContractTests.swift */,
 			);
 			path = ButlerMacHostTests;
 			sourceTree = "<group>";
@@ -180,6 +186,7 @@
 			buildPhases = (
 				S10000010000000000000001 /* Sources */,
 				E10000010000000000000001 /* Frameworks */,
+				A10000010000000000000001 /* Resources */,
 				D10000010000000000000001 /* Embed Helpers */,
 			);
 			buildRules = (
@@ -269,6 +276,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		A10000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B40000010000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		S10000010000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -292,6 +310,7 @@
 			files = (
 				B10000030000000000000001 /* ButlerCoreTests.swift in Sources */,
 				B10000040000000000000001 /* ButlerMacHostTests.swift in Sources */,
+				B10000050000000000000001 /* BridgeContractTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -347,6 +366,7 @@
 		CF0000110000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Resources/Butler.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
@@ -365,6 +385,7 @@
 		CF0000120000000000000001 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Resources/Butler.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;

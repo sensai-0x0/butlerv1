@@ -119,9 +119,38 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.title = "Butler"
-        item.button?.setAccessibilityLabel("Butler workflow companion")
+        if let icon = BrandAssets.menuBarIcon() {
+            item.button?.image = icon
+            item.button?.imagePosition = .imageLeading
+        }
         self.statusItem = item
+        applyStatusBadge(.idle)
+    }
+
+    private enum StatusBadge {
+        case idle, suggestion, paused
+    }
+
+    /// With the logo available the chip is the mark plus a short cue ("1", "Paused");
+    /// without it (e.g. `swift run`) it falls back to the full text label.
+    private func applyStatusBadge(_ badge: StatusBadge) {
+        guard let button = statusItem?.button else { return }
+        let hasIcon = button.image != nil
+        switch badge {
+        case .idle:
+            button.title = hasIcon ? "" : "Butler"
+            button.appearsDisabled = false
+            button.setAccessibilityLabel("Butler workflow companion")
+        case .suggestion:
+            button.title = hasIcon ? " 1" : "Butler · 1"
+            button.appearsDisabled = false
+            button.setAccessibilityLabel("Butler, 1 suggestion for the active context")
+        case .paused:
+            button.title = hasIcon ? "" : "Butler (Paused)"
+            button.appearsDisabled = hasIcon
+            button.setAccessibilityLabel("Butler paused")
+        }
+        button.toolTip = button.accessibilityLabel()
     }
 
     private func setupPanel() {
@@ -225,14 +254,11 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             let enabled = await viewModel.controller.enabled
             await MainActor.run {
                 if !enabled {
-                    self.statusItem?.button?.title = "Butler (Paused)"
-                    self.statusItem?.button?.setAccessibilityLabel("Butler paused")
+                    self.applyStatusBadge(.paused)
                 } else if state == .available || state == .previewing {
-                    self.statusItem?.button?.title = "Butler · 1"
-                    self.statusItem?.button?.setAccessibilityLabel("Butler, 1 suggestion for the active context")
+                    self.applyStatusBadge(.suggestion)
                 } else {
-                    self.statusItem?.button?.title = "Butler"
-                    self.statusItem?.button?.setAccessibilityLabel("Butler workflow companion")
+                    self.applyStatusBadge(.idle)
                 }
             }
         }

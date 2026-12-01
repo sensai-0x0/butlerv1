@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+Butler is a "Grammarly for workflows" engine: it notices the workflows a user repeats (across IDEs, harnesses like Claude Code, LLM chats, and document writing) and offers the right next step just in time — a quiet cue, a reason on request, and an explicit choice before anything happens.
+
+Code lives in `core/` (see `README.md`, `AGENTS.md`, and each `core/*/AGENTS.md`, which take precedence for their directory):
+
+- `core/macos/` — Swift `Butler.app` (owns planning, memory, consent) plus `butler-bridge-host`.
+- `core/chrome/workflow-mirror/` — WXT + React 19 + Tailwind v4 MV3 extension: compact popup (Listening ⇄ Building), runtime-registered presence cursor on user-granted sites, settings mirrored from the Mac app over `butler-bridge`.
+- `shared/schemas/` — canonical JSON Schemas; TS/Swift types mirror them.
+- `docs/processed/*.md` — Markdown conversions of the design PDFs in `docs/` (OCR'd tables may be garbled; cross-check the PDF).
+
+Chrome extension commands (run in `core/chrome/workflow-mirror/`, bun only):
+
+```sh
+bun install            # also runs `wxt prepare`
+bun run dev            # WXT dev build with reload
+bun run build          # production MV3 bundle in .output/chrome-mv3
+bun run lint && bun run typecheck
+bun run test           # Vitest unit tests (src/**/*.test.ts)
+bunx vitest run src/core/presence.test.ts -t "learns transitions"   # single test
+bun run test:e2e       # build + Playwright: loads the unpacked extension, drives the popup
+```
+
+From the repo root, `python3 .agents/hooks/chrome-guard.py --scan core/chrome` enforces the MV3 guardrails.
+
+Key docs, in reading order:
+1. `butler-your-work-one-step-ahead.md` — product vision and the three generations.
+2. `butler-architecture-guide.md` — the authoritative MVP build spec (modules, data contracts, state machine, thresholds, release gates).
+3. `butler-ux-build-report-from-one-suggestion-to-a-production-system.md` — prototype build order and UX details, tagged `[PROTO]` / `[MVP]` / `[PROD]`.
+4. `butler-inline-suggestions-without-breaking-flow*.md` — why the cue is a status-bar chip + picker rather than inline/gutter/Tab-style suggestions. The `-v2` file is a different export (Quartz, 10 pages) of the same-titled doc; prefer the non-v2 (original) text and use v2 for anything missing.
+
+`[MVP]` items in the docs are specifications, not shipped features. `[PROD]` items are explicitly out of scope until the pilot shows a need.
+
+## Product generations (scope guardrail)
+
+1. **"That's where I was going."** — after a save, offer the related test file. Works with no history.
+2. **"That's how I work."** — opt-in local learning of the usual next file; later, user-taught routines read back in plain language and confirmed once.
+3. **"I didn't have to carry that between tools."** — bounded multi-step routines (run checks, draft an issue, never post). Direction only, not MVP.
+
+Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, cloud inference, sync) until asked.
+
+## MVP architecture (from the architecture guide)
+
+A single TypeScript VS Code extension running in the desktop Extension Host. Two workflows — **Open related test** and **Open your usual next file** — share one two-step contract: **reveal** (`Butler · 1` status-bar chip or `butler.showSuggestion` command → one native Quick Pick) then **decide** (Open / Dismiss; Esc cancels without dismissing or teaching).
+
+Planned modules and their boundaries:
+
+| Module | Owns | Must not |
+|---|---|---|
+| `extension.ts`, `host/events.ts` | activation, subscriptions, save classification, config/editor adapters, disposal | contain rule logic or open files |
+| `core/controller.ts`, `core/policy.ts` | single snapshot/candidate, generation counter, expiry, priority, suppression, dispatch | render UI or touch the filesystem |
+| `rules/relatedTest.ts`, `rules/usualNext.ts` | deterministic candidate + evidence; unit-testable with fake FS/profile | display, persist, or cause effects |
+| `learning/sampler.ts`, `learning/store.ts` | post-save transition sampling, bounded per-root history, schema validation, consent | infer from UI clicks or read source content |
+| `host/safeFiles.ts`, `host/actionRunner.ts` | same-root path validation, final revalidation, the **only** editor-open effect | generate or rank candidates |
+| `host/chip.ts`, `host/preview.ts` | chip, picker, typed selection, accessible errors | rank, learn, or navigate autonomously |
+
+Core invariants that span modules:
+- **Recommender proposes; action runner disposes.** The only allowed effect is `openExistingFile` via `showTextDocument(..., { preview: true })`. No shell, tasks, file writes, clipboard, network, or model calls.
+- **Core is VS Code–free.** It sees normalized relative paths and opaque keys (`SourceSnapshot`, `Candidate`, `Evidence`, `PreviewChoice`, `OpenResult` — see the doc for exact types). Clock and filesystem are injected.
+- **Generations invalidate stale async work.** Any source edit, editor switch, expiry, or settings/workspace change bumps the generation; old work may finish but cannot render or act. Cleanup is scoped by candidate ID.
+- **One candidate at a time.** Related test wins over usual-next; same target shows once with the test reason.
+- **Trigger only on explicit-class saves.** Match will-save marker to did-save by document+version; ignore Auto Save (AfterDelay/FocusOut). Never block saving.
+- **Learning never trains on Butler's own actions** (picker open/cancel/dismiss/accept, or Butler-driven navigation).
+- **Safe file resolution:** reject absolute/traversal/URI paths, resolve canonically, component-aware containment within the same workspace folder (nested roots, symlink escapes), regular files only. Revalidate after every await.
+- Disabled in Restricted Mode, remote, virtual/web workspaces, and windows without a workspace. Multi-root identities are separate from day one.
+
+Pilot defaults (tunable constants, not calibrated): 5 s save-event pairing, 750 ms evaluation deadline, 2 min candidate expiry, 30 s learning window; usual-next needs ≥4 of the latest 10 transitions in 14 days, ≥3 to the same target across ≥2 calendar days, ≥75% share; ≤100 source buckets/root, ≤10 records/bucket. Perf goals: p95 <250 ms save→chip, <150 ms activation→picker.
+
+Related-test rule: `.ts`/`.tsx` under `src/` (excluding `.d.ts` and tests); probe only `tests/<path>/<name>.test.ts(x)` and `src/<path>/<name>.test.ts(x)`. Exactly one hit → suggest; zero, two, or an I/O error → abstain. No recursion or content parsing.
+
+Privacy: learning is off by default and user-scoped (a repo setting can't enable it); `butler.enabled` is a separate kill switch. Profile lives in a versioned, root-partitioned `workspaceState` key, fail-closed on malformed data, deleted when learning is turned off (tracked via a consent generation). Never log, export, or send paths or code.
+
+## Development
+
+- Package manager: **bun** (per user's global instructions) — use `bun install`, `bun run <script>`, `bun test`.
+- No `package.json` or scripts exist yet. When scaffolding, add scripts for build, lint, typecheck, unit tests (core/rules/learning with injected clock + FS), and Extension Development Host integration tests (`@vscode/test-electron`), then update this section with the real commands, including how to run a single test.
+- Ship as a local `.vsix`; pin the minimum tested VS Code version. Keep one isolated fixture workspace per workflow plus one where both qualify. Cursor compatibility is a separate check, not part of the support claim.
+- Release gates (trigger/relevance, keyboard flow, races/boundaries, learning/privacy, host/accessibility incl. a real screen reader) are listed in the architecture guide's "Release gates" table — treat them as the acceptance checklist.
+
+## Regenerating the Markdown docs
+
+PDFs were converted with `pymupdf4llm` via uv (no global install needed):
+
+```sh
+uv run --isolated --with pymupdf4llm python -I scripts/pdf2md.py docs
+```
+
+The script slugifies each PDF name into `docs/processed/<slug>.md` and adds a `title`/`source` frontmatter; a slug collision gets a `-v2` suffix.

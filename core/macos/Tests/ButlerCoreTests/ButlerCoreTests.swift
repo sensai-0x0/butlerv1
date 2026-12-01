@@ -34,6 +34,11 @@ actor InMemoryStore: StorePort {
     var toolCalls: [ToolCall] = []
     var signals: [LearningSignal] = []
     var audits: [AuditEvent] = []
+    var approvals: [ApprovalRecord] = []
+    var connectorConfigs: [String: ConnectorConfig] = [:]
+    var transitions: [ObservedTransition] = []
+    var workflowVersions: [WorkflowVersionRecord] = []
+    var telemetry: [TelemetryEvent] = []
 
     func saveTask(_ task: TaskEnvelope) async throws { tasks[task.taskID] = task }
     func loadTask(id: String) async throws -> TaskEnvelope? { tasks[id] }
@@ -51,9 +56,44 @@ actor InMemoryStore: StorePort {
     func listLearningSignals() async throws -> [LearningSignal] { signals }
     func appendAuditEvent(_ event: AuditEvent) async throws { audits.append(event) }
     func listAuditEvents() async throws -> [AuditEvent] { audits }
+    func listToolCalls(runID: String?) async throws -> [ToolCall] {
+        guard let runID else { return toolCalls }
+        return toolCalls.filter { $0.runID == runID }
+    }
+    func saveApproval(_ approval: ApprovalRecord) async throws {
+        approvals = approvals.filter { $0.approvalID != approval.approvalID } + [approval]
+    }
+    func listApprovals(taskID: String?) async throws -> [ApprovalRecord] {
+        guard let taskID else { return approvals }
+        return approvals.filter { $0.taskID == taskID }
+    }
+    func saveConnectorConfig(_ config: ConnectorConfig) async throws { connectorConfigs[config.connectorID] = config }
+    func loadConnectorConfig(connectorID: String) async throws -> ConnectorConfig? { connectorConfigs[connectorID] }
+    func listConnectorConfigs() async throws -> [ConnectorConfig] { Array(connectorConfigs.values) }
+    func appendObservedTransition(_ transition: ObservedTransition) async throws { transitions.append(transition) }
+    func listObservedTransitions() async throws -> [ObservedTransition] { transitions }
+    func saveWorkflowVersion(_ record: WorkflowVersionRecord) async throws { workflowVersions.append(record) }
+    func listWorkflowVersions(workflowID: String) async throws -> [WorkflowVersionRecord] {
+        workflowVersions.filter { $0.workflowID == workflowID }
+    }
+    func listAuditEvents(limit: Int, offset: Int) async throws -> [AuditEvent] {
+        Array(audits.dropFirst(offset).prefix(limit))
+    }
+    func appendTelemetryEvent(_ event: TelemetryEvent) async throws { telemetry.append(event) }
+    func listTelemetryEvents(category: String?, limit: Int) async throws -> [TelemetryEvent] {
+        let matching = category.map { cat in telemetry.filter { $0.category == cat } } ?? telemetry
+        return Array(matching.suffix(limit))
+    }
+    func scrubTaskSensitiveToolArgs(runID: String) async throws {}
     func purgeAllInferredHistory() async throws {
         signals.removeAll()
+        transitions.removeAll()
         workflows = workflows.filter { $0.value.createdFrom != .inferred }
+    }
+    func purgeAllLocalHistory() async throws {
+        tasks.removeAll(); workflows.removeAll(); runs.removeAll(); toolCalls.removeAll()
+        signals.removeAll(); audits.removeAll(); approvals.removeAll(); transitions.removeAll()
+        workflowVersions.removeAll(); telemetry.removeAll()
     }
 }
 

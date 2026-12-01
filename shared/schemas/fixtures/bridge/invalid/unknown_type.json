@@ -1,0 +1,9 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_hello",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "post_comment",
+  "payload": {}
+}
