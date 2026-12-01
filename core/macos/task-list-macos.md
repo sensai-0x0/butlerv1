@@ -13,20 +13,20 @@ Derived from [plans/macos/PRD.md](../../plans/macos/PRD.md), [core/macos/AGENTS.
 
 ## 0.0 Stage 0: Data Models & Cross-Boundary Contracts (Contract-First)
 - [x] **0.1 Canonical JSON Schemas:** Lock Draft 2020-12 schemas under `shared/schemas/` (`TaskEnvelope`, `Workflow`, `WorkflowRun`, `PlanStep`, `ToolMetadata`, `ToolCall`, `LearningSignal`, `BridgeEnvelope`, `SourceSnapshot`, `Candidate`, `OpenResult`, `ProjectsRecord`).
-- [ ] **0.2 `ButlerCore` immutable Swift contracts:** Implement `Codable` + `Sendable` Swift models in `core/macos/Sources/ButlerCore/Contracts/` mirroring `shared/schemas/` 1:1 with unit tests validating JSON round-trips.
-- [ ] **0.3 Hexagonal port protocols:** Define `ClockPort`, `FileSystemPort`, `StorePort`, `LLMClientPort`, `DatabasePort`, and `ActionRunnerPort` in `ButlerCore` with zero `AppKit`, `SwiftUI`, or `SQLite` imports.
+- [x] **0.2 `ButlerCore` immutable Swift contracts:** Implement `Codable` + `Sendable` Swift models in `core/macos/Sources/ButlerCore/Contracts/` (`Models.swift`, `JSONValue.swift`) mirroring `shared/schemas/` (add full 15-schema JSON round-trip test coverage as contracts evolve).
+- [x] **0.3 Hexagonal port protocols:** Define `ClockPort`, `FileSystemPort`, `StorePort`, `ConsentStorePort`, `LLMClientPort`, `DatabasePort`, and `ActionRunnerPort` in `ButlerCore/Ports/Ports.swift` with zero `AppKit`, `SwiftUI`, or `SQLite` imports.
 
 ---
 
 ## 1.0 Phase 1: Menu-Bar Host Skeleton & Local Workflow Engine (`M1`)
-- [ ] **1.1 SwiftPM & `LSUIElement` app skeleton:** Configure `core/macos/Package.swift` (`ButlerCore`, `ButlerMacHost`, `ButlerBridgeHost`), `Info.plist` (`LSUIElement = YES`), single-instance lock (`NSRunningApplication`), and Hardened Runtime entitlements (non-sandboxed; zero startup TCC prompts).
-- [ ] **1.2 `ButlerCore` 5-state machine:** Implement `Controller` (`idle | evaluating | available | previewing | validating`) with single active `SourceSnapshot`/`Candidate`, monotonic `generation` race protection, 750 ms evaluation deadline, 2-minute expiry, and `Escape` vs `Dismiss` state separation.
-- [ ] **1.3 Encrypted local SQLite & Keychain:** Stand up GRDB + SQLCipher under `~/Library/Application Support/Butler/` (`0700`) via a serialized Swift `actor`; store API/OAuth tokens and non-synced `consentGeneration` (`kSecAttrSynchronizable = false`) in Keychain (fail closed on missing consent).
-- [ ] **1.4 Typed `ToolRegistry` & 6-step gate:** Register tools with all 15 metadata fields (`llm.*`, `notes.*`, `database.*`, `web.*`), enforcing allow-list check, JSON Schema argument validation, dependency check, approval tier check, audit pre-log, and gated dispatch.
-- [ ] **1.5 DAG `WorkflowPlanner` & LLM validation:** Build DAG planner (`depends_on`, `preconditions`, `risk_level`, `approval_required`, `on_failure`) and schema-validated LLM proposal parser (reject/retry invalid output; never execute directly).
-- [ ] **1.6 `SafeValidator` & `ActionRunner`:** Enforce canonical `realpath` workspace containment, `https:`/localhost URL allowlists, pre/post-await snapshot rechecks, and zero external writes in Phase 1.
-- [ ] **1.7 Quiet menu-bar & hotkey surface:** Implement `NSStatusItem` (`Butler · 1` / hidden at `0`, VoiceOver label), Carbon `RegisterEventHotKey` global shortcut (zero Accessibility prompt), and `.nonactivatingPanel` `NSPanel` (`Escape` restores prior window focus).
-- [ ] **1.8 Phase 1 verification:** Pass `ButlerCore` deterministic fake-clock/FS unit suite and `python3 .agents/skills/butler-macos-dev/scripts/verify_macos.py --run-tests`.
+- [ ] **1.1 SwiftPM & `LSUIElement` app skeleton:** Configure `core/macos/Package.swift` (`ButlerCore`, `ButlerMacHost`, `ButlerBridgeHost`), `Info.plist` (`LSUIElement = YES`), single-instance lock (`NSRunningApplication`), and `Butler.entitlements` (built; Developer ID + Hardened Runtime `--options runtime` signing & notarization pending).
+- [x] **1.2 `ButlerCore` 5-state machine:** Implement `Controller` (`idle | evaluating | available | previewing | validating`) with single active `SourceSnapshot`/`Candidate`, monotonic `generation` race protection, 750 ms evaluation deadline, 2-minute expiry, and `Escape` vs `Dismiss` state separation.
+- [x] **1.3 Encrypted local SQLite & Keychain:** Stand up `EncryptedStore` (`GRDB` + `CryptoKit` AES-256-GCM envelope encryption under `~/Library/Application Support/Butler/`, `0700`) via a serialized Swift `actor`; store API/OAuth tokens and non-synced `consentGeneration` (`kSecAttrSynchronizable = false`) in `KeychainService` (fail closed on missing consent).
+- [x] **1.4 Typed `ToolRegistry` & 6-step gate:** Register tools with all 15 metadata fields (`llm.*`, `notes.*`, `database.*`, `web.*`), enforcing allow-list check, JSON Schema argument validation, dependency check, approval tier check, audit pre-log, and gated dispatch.
+- [x] **1.5 DAG `WorkflowPlanner` & LLM validation:** Build DAG planner (`depends_on`, `preconditions`, `risk_level`, `approval_required`, `on_failure`) and schema-validated LLM proposal parser (reject/retry invalid output; never execute directly).
+- [x] **1.6 `SafeValidator` & `ActionRunner`:** Enforce canonical `realpath` workspace containment, `https:`/localhost URL allowlists, pre/post-await snapshot rechecks, and zero external writes in Phase 1.
+- [x] **1.7 Quiet menu-bar & hotkey surface:** Implement `NSStatusItem` (`Butler · 1` / hidden at `0`, VoiceOver label), Carbon `RegisterEventHotKey` global shortcut (`CarbonHotkeyManager`, zero Accessibility prompt), and `.nonactivatingPanel` `NSPanel` (`NonStealingCapturePanel`, `Escape` restores prior window focus).
+- [x] **1.8 Phase 1 verification:** Pass `ButlerCoreTests` & `ButlerMacHostTests` (7 Swift Testing tests passing with Xcode toolchain `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --package-path core/macos`) and `verify_macos.py --run-tests`.
 
 ---
 

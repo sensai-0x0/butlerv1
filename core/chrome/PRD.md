@@ -57,7 +57,7 @@ The **Butler Chrome Extension** (`core/chrome/`) is a thin, least-privilege **ca
 Development strictly follows **contract-first TypeScript/Zod definitions, MV3 Service Worker state resilience, zero-DOM-mutation rendering, and automated Playwright/A11y verification**:
 
 ### Stage 0: Data Models & Contracts (Prerequisite Before Phase 1 Code)
-Mirror canonical `shared/schemas/` definitions as strict TypeScript types + runtime **Zod** validators inside `core/chrome/src/contracts/` (verified by `.agents/skills/butler-contracts`):
+Mirror canonical `shared/schemas/` definitions as strict TypeScript types + runtime **Zod** validators inside `core/chrome/workflow-mirror/src/contracts/` (verified by `.agents/skills/butler-contracts`):
 1. **`BridgeEnvelope`:** `protocolVersion: 1`, `msgId`, `sourceClient: 'chrome'`, `generation`, `sentAtMs`, `type` (`hello | hello_ack | context_event | candidate_offer | candidate_clear | preview_decision | execute_action | action_result | consent_update`), `payload`.
 2. **`BrowserSnapshot`:** `tabId`, `windowId`, `origin`, `normalizedPath`, `domVersion`, `generation`, `capturedAtMs` (never raw HTML dumps or form passwords).
 3. **`TaskEnvelope` Origin & Input Fragment:** `{ surface: 'chrome', app, document_id, url, selection_range }` + `{ input_id, type, source, content_ref, permissions }` sent to macOS on explicit invocation.
@@ -83,7 +83,7 @@ Mirror canonical `shared/schemas/` definitions as strict TypeScript types + runt
 ### Phase 2 (`[MVP]`): Side Panel Console, `butler-bridge` Client & Connectors
 *Detailed tasks: [phase-2-side-panel-and-bridge.md](file:///Users/nullzero/Metacogna/butler/plans/chrome/phase-2-side-panel-and-bridge.md)*
 - **FR-2.1:** `BridgeClient` (`chrome.runtime.connectNative("com.metacogna.butler.bridge")`) handling `hello_ack`, `context_event`, `candidate_offer`/`clear`, `preview_decision`, `execute_action`, and immediate `consent_update` / kill-switch propagation.
-- **FR-2.2:** Preact Side Panel Console rendering intent, editable DAG steps, source-cited extracted facts, draft, field-level DB diff preview, `Approve`/`Edit`/`Change target`/`Cancel`, and Audit Trail.
+- **FR-2.2:** React 19 + Tailwind CSS v4 Side Panel Console (in `core/chrome/workflow-mirror/`) rendering intent, editable DAG steps, source-cited extracted facts, draft, field-level DB diff preview, `Approve`/`Edit`/`Change target`/`Cancel`, and Audit Trail.
 - **FR-2.3:** Connector Badge + `ChromeActionRunner` (`web.capture_selection`, `web.read_page_context`, `web.open_url`, `web.draft_content` without auto-submit) + Notion web & 1 additional connector (Linear/Jira/Docs) via `optional_host_permissions`.
 - **Gate:** Browser-captured meeting note runs end-to-end through macOS companion and updates `Projects` DB after Side Panel approval; `butlerInitiated: true` prevents self-training.
 

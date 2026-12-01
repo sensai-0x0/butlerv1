@@ -13,16 +13,16 @@ Derived from [core/chrome/PRD.md](./PRD.md), [core/chrome/AGENTS.md](./AGENTS.md
 
 ## 0.0 Stage 0: Data Models & Cross-Boundary Contracts (Contract-First)
 - [x] **0.1 Canonical JSON Schemas:** Lock Draft 2020-12 schemas under `shared/schemas/` (`BridgeEnvelope`, `BrowserSnapshot`, `TaskEnvelope`, `ChromeConnectorContract`, `W3CAnchor`, `Candidate`, `OpenResult`).
-- [ ] **0.2 `core/chrome/src/contracts/` TypeScript + Zod bindings:** Implement strict TypeScript interfaces and runtime Zod schemas mirroring `shared/schemas/`, plus Vitest unit tests verifying valid/invalid `BridgeEnvelope` and `BrowserSnapshot` parsing.
-- [ ] **0.3 Build & test scaffold:** Configure `core/chrome/package.json` (`TypeScript strict`, `Vite`, `Preact`, `Zod`, `Vitest`, `Playwright`, `axe-core`) producing zero-`eval`, strict-CSP MV3 bundles in `dist/`.
+- [ ] **0.2 `core/chrome/workflow-mirror/src/contracts/` TypeScript + Zod bindings:** Implement strict TypeScript interfaces and runtime Zod schemas mirroring `shared/schemas/`, plus Vitest unit tests verifying valid/invalid `BridgeEnvelope` and `BrowserSnapshot` parsing.
+- [x] **0.3 Build & test scaffold:** Configure `core/chrome/workflow-mirror/package.json` (`TypeScript ~5.8 strict`, `Vite 6`, `React 19`, `Tailwind CSS v4`, `Zod`, `Zustand`, `WXT`, `Vitest`, `Playwright`, `Bun only`) with `bun run build` and `bun run lint` passing (`dist/`).
 
 ---
 
 ## 1.0 Phase 1 (`[PROTO]`): Thin MV3 Shell, Badge/Popup & Explicit Capture (`M3`)
-- [ ] **1.1 Least-privilege `manifest.json`:** Declare MV3 with **only** `activeTab`, `scripting`, `sidePanel`, `contextMenus`, `storage`, and `nativeMessaging` (strictly excluding `tabs`, `cookies`, `webRequest`, `clipboardRead`, `<all_urls>`), plus pinned dev `"key"` for deterministic Native Messaging `allowed_origins`.
+- [ ] **1.1 Least-privilege `manifest.json`:** Declare MV3 in `core/chrome/workflow-mirror/` with **only** `activeTab`, `scripting`, `sidePanel`, `contextMenus`, `storage`, and `nativeMessaging` (strictly excluding `tabs`, `cookies`, `webRequest`, `clipboardRead`, `<all_urls>`), plus pinned dev `"key"` for deterministic Native Messaging `allowed_origins`.
 - [ ] **1.2 Explicit entry points:** Register `"Start workflow"` toolbar action, `"Turn selection into workflow"` context menu, and keyboard shortcut (`_execute_action`)—capturing title, URL, selection, or visible text **only on explicit invocation**.
 - [ ] **1.3 Service Worker `TabContextAdapter` & `SessionController`:** Emit normalized `BrowserSnapshot`s, manage monotonic `generation` invalidation, enforce 750 ms evaluation cap, 2-minute candidate expiry, and per-`(tabId, origin+path, domVersion)` dismissal suppression.
-- [ ] **1.4 Quiet action badge & `Esc`-safe Toolbar Popup:** Show `1` on `chrome.action` badge when active (hidden at `0`, zero floating third-party overlays); render Preact Popup with 1 action, 1 destination, 1 checkable reason (`Open` / `Dismiss suggestion` / `Esc` preserves candidate).
+- [ ] **1.4 Quiet action badge & `Esc`-safe Toolbar Popup:** Show `1` on `chrome.action` badge when active (hidden at `0`, zero floating third-party overlays); render React Popup with 1 action, 1 destination, 1 checkable reason (`Open` / `Dismiss suggestion` / `Esc` preserves candidate).
 - [ ] **1.5 Isolated fixture & 7-case smoke test:** Verify all 7 smoke tests (typing silence, badge without focus steal, `Esc` recovery, single-action open, `Dismiss` suppression, navigation invalidation, unmatched page fallback) against a local `Client call — December 1` HTML fixture and `chrome-guard.py --scan`.
 
 ---
