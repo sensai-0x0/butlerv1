@@ -9,6 +9,6 @@ Full rules: `.agents/rules/engineering-intelligence.md`. The tiers and agent rul
 - Propose only durable, non-obvious lessons: a rule the code doesn't state, a pitfall that cost real time, a regression and its guard, or a decision and its why. Don't propose facts already in CLAUDE.md, AGENTS.md, rules, or git history.
 - Never put secrets, personal data, raw code, or transcript excerpts in a candidate. Policy rejects secret-shaped text.
 - To change existing knowledge, propose with `--supersedes`. Never create a near-duplicate key.
-- Engineering memory lives in PostgreSQL (ADR-0011) and is separate from Butler.app's user memory. Never copy product or customer data into it, and never print `BUTLER_INTEL_DATABASE_URL`.
+- Engineering memory lives in PostgreSQL (ADR-0011 in `docs/engineering-intelligence/adr/`) and is separate from Butler.app's user memory. Never copy product or customer data into it, and never print `BUTLER_INTEL_DATABASE_URL`.
 - If the database refuses a change (immutable history, agent reviewer, append-only), that is governance working: propose a supersession, don't work around it.
 - Disable capture with `BUTLER_INTEL_DISABLED=1`, or every hook with `BUTLER_HOOKS_DISABLED=1`.

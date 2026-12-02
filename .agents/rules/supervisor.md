@@ -2,7 +2,7 @@
 
 Applies to `core/intelligence/supervisor/`, `shared/schemas/supervisor/`, `docs/supervisor/`, and the Swift `Supervisor*` types in `core/macos/`.
 
-- **Decisions:** ADR-0007 to ADR-0010.
+- **Decisions:** ADR-0007 to ADR-0010 in `docs/adr/`. Every ADR number in this file refers to that series, not to `docs/engineering-intelligence/adr/`.
 - **Constitution:** `docs/supervisor/CHARTER.md`, `AUTHORITY.md`, `policy.json`.
 - **Background:** `docs/supervisor/DOSSIER.md` and `TASKS.md`. Each opens with a Butler mapping. Where a mapping and an ADR disagree, the ADR wins.
 

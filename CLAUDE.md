@@ -47,10 +47,10 @@ Agent tooling (see `.agents/rules/engineering-intelligence.md`):
 # .claude/settings.json hooks inject human-approved knowledge, guard writes/commands, and capture metadata.
 # Kill switches: BUTLER_INTEL_DISABLED=1 (memory off, guards on), BUTLER_HOOKS_DISABLED=1 (all hooks off).
 # Memory hierarchy (read before touching agent memory): docs/engineering-intelligence/memory-hierarchy/README.md
-# Engineering memory is PostgreSQL (ADR-0011): set BUTLER_INTEL_DATABASE_URL, then `uv run butler-intel init`.
+# Engineering memory is PostgreSQL (ADR-0011, docs/engineering-intelligence/adr/): set BUTLER_INTEL_DATABASE_URL, then `uv run butler-intel init`.
 # Runbook: docs/engineering-intelligence/operations/intelligence-postgres.md. Hooks only journal + read the snapshot.
 cd engineering-intelligence && uv run butler-intel --help    # retrieve / propose / candidates / eval / health / memory / flush / import-sqlite
-# Three loops (ADR-0013): `butler-intel decide` each real decision (fast); session end is automatic; `butler-intel consolidate --phase <M>` when a milestone completes.
+# Three loops (ADR-0013, docs/engineering-intelligence/adr/): `butler-intel decide` each real decision (fast); session end is automatic; `butler-intel consolidate --phase <M>` when a milestone completes.
 cd engineering-intelligence && uv run --group dev pytest --cov                   # package tests (80% gate)
 uv run --group dev pytest tests/test_cli.py -k full_review_flow                 # single test
 python3 .agents/skills/butler-security-audit/scripts/security_audit.py           # guards + secret scan + hook wiring
@@ -74,7 +74,7 @@ Key docs, in reading order:
 
 Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, sync) until asked.
 
-**Exception (ADR-0001, ADR-0002):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
+**Exception (ADR-0001, ADR-0002 in `docs/adr/`):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
 
 **Guided Goals** (approved by the user on 2026-12-02; tasks in `plans/guided-goals-tasks.md`, ADRs 0008–0010 in `docs/engineering-intelligence/adr/`): blueprint-driven multi-stage goals in the Studio's Goals section. It runs in Swift `ButlerCore/Goals`, uses only on-device inference, user input and deterministic templates, and its only effect is an approved document export. Web research, cloud models, Chrome/bridge goal messages, and unattended execution stay out of scope.
 

@@ -1,6 +1,6 @@
 # AGENTS.md — `core/intelligence` (`butler_runtime`)
 
-Butler's **product** intelligence runtime: a Python sidecar that Butler for Mac spawns and supervises over stdio. It inherits the root [AGENTS.md](../../AGENTS.md) and [.agents/rules/intelligence.md](../../.agents/rules/intelligence.md). Decisions are recorded in ADR-0001 to ADR-0004, and the design is in `docs/intelligence-runtime/`.
+Butler's **product** intelligence runtime: a Python sidecar that Butler for Mac spawns and supervises over stdio. It inherits the root [AGENTS.md](../../AGENTS.md) and [.agents/rules/intelligence.md](../../.agents/rules/intelligence.md). Decisions are recorded in ADR-0001 to ADR-0004 in `docs/adr/` (every ADR number here refers to that series), and the design is in `docs/intelligence-runtime/`.
 
 ## Layout
 | Path | Owns |

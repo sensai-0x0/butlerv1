@@ -1,6 +1,6 @@
 # Product Intelligence Runtime Rules (`butler_runtime`)
 
-Applies to `core/intelligence/`, `core/macos/Sources/ButlerIntelligenceHost/`, and `shared/schemas/runtime/`. Decisions: ADR-0001 to ADR-0004 in `docs/adr/`. Design: `docs/intelligence-runtime/`.
+Applies to `core/intelligence/`, `core/macos/Sources/ButlerIntelligenceHost/`, and `shared/schemas/runtime/`. Decisions: ADR-0001 to ADR-0004 in `docs/adr/`; every ADR number in this file refers to that series. Design: `docs/intelligence-runtime/`.
 
 This is Butler's **product** runtime, the LLM layer Butler uses with its users. It is not the dev-time engineering intelligence (`engineering-intelligence/`, `butler_intelligence`). The two never import each other, share storage, or share credentials.
 
