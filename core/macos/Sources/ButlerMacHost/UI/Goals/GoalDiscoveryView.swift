@@ -10,18 +10,23 @@ struct GoalDiscoveryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
-            ButlerSectionHeader(title: "A few questions first.",
-                                subtitle: "Answer what you know. Defer the rest, or ask Butler to assume and confirm it later.")
+            ButlerSectionHeader(title: "A few questions first.", subtitle: GoalPresentation.discoverySubtitle)
+            Text(GoalPresentation.assumptionExplanation)
+                .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
             if !goals.episodes.isEmpty {
-                Menu {
-                    ForEach(goals.episodes) { episode in
-                        Button(episode.title) { Task { await goals.reuseAnswers(fromGoal: episode.goalID) } }
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
+                    Menu {
+                        ForEach(goals.episodes) { episode in
+                            Button(episode.title) { Task { await goals.reuseAnswers(fromGoal: episode.goalID) } }
+                        }
+                    } label: {
+                        Label("Reuse answers from a finished goal", systemImage: "arrow.triangle.2.circlepath")
                     }
-                } label: {
-                    Label("Reuse answers from a finished goal", systemImage: "arrow.triangle.2.circlepath")
+                    .fixedSize()
+                    .accessibilityHint(GoalPresentation.reuseExplanation)
+                    Text(GoalPresentation.reuseExplanation)
+                        .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
                 }
-                .fixedSize()
-                .help("Copies your confirmed answers as assumptions. You confirm each one before work relies on it.")
             }
             ForEach(GoalDiscovery.items(for: workspace.blueprint, answers: workspace.goal.answers)) { item in
                 QuestionRow(goals: goals, item: item)
@@ -51,6 +56,8 @@ struct QuestionRow: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s2) {
                 HStack {
                     Text(item.question.prompt + (item.question.required ? " *" : "")).font(ButlerStyle.title)
+                        .accessibilityLabel(item.question.prompt + (item.question.required ? ", required" : ""))
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
                     statusPill
                 }
@@ -58,15 +65,19 @@ struct QuestionRow: View {
                     Text(help).font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
                 }
                 input
+                if item.question.kind == .longText {
+                    Text(GoalPresentation.fileExplanation)
+                        .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
+                }
                 HStack {
                     if item.question.kind == .longText {
                         Button("Use a file…") { pickFile() }.butlerButton(.ghost)
-                            .help("Answer from a plain text or Markdown file you choose. Only that file is read.")
+                            .accessibilityHint(GoalPresentation.fileExplanation)
                     }
                     Spacer()
                     Button("Answer later") { send(nil, .deferred) }.butlerButton(.ghost)
-                    Button("Assume for me") { send(text, .assumed) }.butlerButton(.secondary)
-                        .help("Butler records this as an assumption you must confirm before dependent work is approved")
+                    Button(GoalPresentation.saveAsAssumption) { send(text, .assumed) }.butlerButton(.secondary)
+                        .accessibilityHint(GoalPresentation.assumptionExplanation)
                         .disabled(trimmed.isEmpty)
                     Button("Save answer") { send(text, .userProvided) }.butlerButton(.primary)
                         .disabled(trimmed.isEmpty)
@@ -74,6 +85,19 @@ struct QuestionRow: View {
             }
         }
         .onAppear { text = item.value?.text ?? "" }
+        .onChange(of: item.value?.text) { previous, incoming in
+            text = GoalPresentation.syncedDraft(draft: text, previous: previous, incoming: incoming)
+            trackUnsaved()
+        }
+        .onChange(of: text) { _, _ in trackUnsaved() }
+        .onDisappear { goals.markSaved(editKey) }
+    }
+
+    private var editKey: String { "answer.\(item.question.id)" }
+
+    /// Typing that differs from the saved answer counts as unsaved, so leaving the goal asks first.
+    private func trackUnsaved() {
+        if text == (item.value?.text ?? "") { goals.markSaved(editKey) } else { goals.markEdited(editKey) }
     }
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -123,6 +147,7 @@ struct QuestionRow: View {
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.plainText]
         panel.prompt = "Use this file"
+        panel.message = GoalPresentation.fileExplanation
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await goals.attachFile(questionID: item.question.id, url: url) }
     }

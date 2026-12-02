@@ -13,9 +13,9 @@ struct StudioNavigationTests {
     func sidebarOrder() {
         let workspace = StudioSection.allCases.filter { $0.group == .workspace }
         let system = StudioSection.allCases.filter { $0.group == .system }
-        #expect(workspace == [.workflow, .goals, .library, .activity])
+        #expect(workspace == [.workflow, .reflection, .goals, .library, .activity])
         #expect(system == [.settings])
-        #expect(StudioSection.allCases.map(\.title) == ["Workflow", "Goals", "Library", "Activity", "Settings"])
+        #expect(StudioSection.allCases.map(\.title) == ["Workflow", "Active Reflection", "Goals", "Library", "Activity", "Settings"])
     }
 
     @Test("workflow breadcrumbs follow the Source → Plan → Review step")
@@ -32,6 +32,7 @@ struct StudioNavigationTests {
         #expect(StudioNavigation.breadcrumb(section: .activity, tab: .audit) == "Activity / Local audit")
         #expect(StudioNavigation.breadcrumb(section: .settings, tab: .audit) == "Settings")
         #expect(StudioNavigation.breadcrumb(section: .goals, tab: .capture) == "Goals")
+        #expect(StudioNavigation.breadcrumb(section: .reflection, tab: .review) == "Active Reflection")
     }
 
     @Test("selecting a section sets the view-model tab the way the console always has")
@@ -43,6 +44,7 @@ struct StudioNavigationTests {
         #expect(StudioNavigation.tab(selecting: .activity, current: .capture) == .audit)
         #expect(StudioNavigation.tab(selecting: .settings, current: .capture) == .audit)
         #expect(StudioNavigation.tab(selecting: .goals, current: .proposal) == .proposal)
+        #expect(StudioNavigation.tab(selecting: .reflection, current: .review) == .review)
     }
 
     @Test("a workflow tab change pulls the studio back to the Workflow section")

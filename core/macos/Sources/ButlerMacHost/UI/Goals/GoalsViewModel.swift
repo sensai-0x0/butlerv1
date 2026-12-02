@@ -14,8 +14,18 @@ public final class GoalsViewModel: ObservableObject {
     @Published public private(set) var notes: [String] = []
     /// Finished goals Butler may reuse answers from (empty without local-learning consent).
     @Published public private(set) var episodes: [GoalEpisode] = []
-    @Published public var errorMessage: String?
-    @Published public var infoMessage: String?
+    @Published public var errorMessage: String? {
+        didSet { if let errorMessage, errorMessage != oldValue { announce(errorMessage) } }
+    }
+    @Published public var infoMessage: String? {
+        didSet { if let infoMessage, infoMessage != oldValue { announce(infoMessage) } }
+    }
+    /// A blueprint the user chose to start; the Goals section asks for a name before anything is created.
+    @Published public var pendingStart: GoalBlueprint?
+    /// Set when the user tries to leave a goal with unsaved typing; the view asks before discarding.
+    @Published public var confirmingDiscard = false
+    /// Fields with typing that hasn't been saved, keyed by the view (e.g. "answer.<id>").
+    @Published public private(set) var unsavedEdits: Set<String> = []
     @Published public var enabled: Bool {
         didSet { defaults.set(enabled, forKey: Self.enabledKey) }
     }
@@ -29,14 +39,19 @@ public final class GoalsViewModel: ObservableObject {
     private let exporter: GoalDocumentExporter
     private let recordAudit: @Sendable (_ type: String, _ summary: String) async -> Void
     private let defaults: UserDefaults
+    /// Speaks result messages to VoiceOver, so results far down the page aren't missed.
+    private let announce: @MainActor (String) -> Void
+    private var runningTask: Task<Result<(GoalWorkspace, notes: [String]), GoalCoordinatorError>, Never>?
 
     public init(
         coordinator: GoalCoordinator, exporter: GoalDocumentExporter, defaults: UserDefaults = .standard,
-        audit: @escaping @Sendable (_ type: String, _ summary: String) async -> Void = { _, _ in }
+        audit: @escaping @Sendable (_ type: String, _ summary: String) async -> Void = { _, _ in },
+        announce: @escaping @MainActor (String) -> Void = GoalsViewModel.postAnnouncement
     ) {
         self.coordinator = coordinator
         self.exporter = exporter
         self.recordAudit = audit
+        self.announce = announce
         self.defaults = defaults
         self.blueprints = coordinator.blueprints
         self.enabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
@@ -78,6 +93,25 @@ public final class GoalsViewModel: ObservableObject {
         }
     }
 
+    public var hasUnsavedEdits: Bool { !unsavedEdits.isEmpty }
+
+    public static func postAnnouncement(_ message: String) {
+        AccessibilityNotification.Announcement(message).post()
+    }
+
+    /// Asks for a goal name before creating anything (the Library and the Goals list share this).
+    public func requestStart(blueprintID: String) {
+        pendingStart = blueprints.first { $0.id == blueprintID }
+    }
+
+    public func markEdited(_ key: String) { unsavedEdits.insert(key) }
+    public func markSaved(_ key: String) { unsavedEdits.remove(key) }
+
+    /// Back or Escape: closes straight away, or asks first when typing would be lost.
+    public func requestClose() {
+        if hasUnsavedEdits { confirmingDiscard = true } else { close() }
+    }
+
     public func start(blueprintID: String, title: String) async {
         handle(await coordinator.startGoal(blueprintID: blueprintID, title: title))
         if let ws = workspace { await audit("goal.started", "Started a goal from \(ws.blueprint.name)") }
@@ -86,6 +120,7 @@ public final class GoalsViewModel: ObservableObject {
 
     public func open(goalID: String) async {
         notes = []
+        infoMessage = nil
         handle(await coordinator.workspace(goalID: goalID))
         episodes = workspace?.goal.phase == .discovery
             ? await coordinator.episodes().filter { $0.goalID != goalID } : []
@@ -113,17 +148,27 @@ public final class GoalsViewModel: ObservableObject {
     /// Copies confirmed answers from a finished goal as assumptions to confirm (G7.3).
     public func reuseAnswers(fromGoal episodeGoalID: String) async {
         guard let goalID = workspace?.goal.id else { return }
-        handle(await coordinator.prefill(goalID: goalID, fromEpisode: episodeGoalID))
+        let before = workspace?.goal.answers ?? [:]
+        guard handle(await coordinator.prefill(goalID: goalID, fromEpisode: episodeGoalID)),
+              let after = workspace?.goal.answers else { return }
+        let copied = after.filter { $0.value.provenance == .assumed && before[$0.key] != $0.value }.count
+        infoMessage = copied == 0
+            ? "No answers to copy; your current answers were kept."
+            : "Copied \(copied) answer\(copied == 1 ? "" : "s") as assumptions. Confirm each one before work relies on it."
     }
 
     public func close() {
         workspace = nil
         notes = []
         errorMessage = nil
+        infoMessage = nil
+        unsavedEdits = []
+        confirmingDiscard = false
     }
 
     public func send(_ event: GoalEvent) async {
         guard let goalID = workspace?.goal.id else { return }
+        infoMessage = nil
         let ok = handle(await coordinator.apply(event, goalID: goalID))
         if ok, let type = Self.auditType(event) { await audit(type, "Goal \(Self.eventSummary(event))") }
         await refresh()
@@ -132,8 +177,12 @@ public final class GoalsViewModel: ObservableObject {
     public func run(stageID: String, taskID: String) async {
         guard let goalID = workspace?.goal.id, runningTaskID == nil else { return }
         runningTaskID = taskID
-        defer { runningTaskID = nil }
-        switch await coordinator.runTask(goalID: goalID, stageID: stageID, taskID: taskID) {
+        infoMessage = nil
+        let coordinator = coordinator
+        let task = Task { await coordinator.runTask(goalID: goalID, stageID: stageID, taskID: taskID) }
+        runningTask = task
+        defer { runningTaskID = nil; runningTask = nil }
+        switch await task.value {
         case let .success((ws, notes)):
             workspace = ws
             self.notes = notes
@@ -143,6 +192,11 @@ public final class GoalsViewModel: ObservableObject {
             await open(goalID: goalID) // the goal may have moved while the task ran
             errorMessage = message
         }
+    }
+
+    /// Stops a draft in progress. The router turns cancellation into "Drafting was cancelled."
+    public func cancelRun() {
+        runningTask?.cancel()
     }
 
     public func editSection(documentID: String, sectionID: String, text: String) async {

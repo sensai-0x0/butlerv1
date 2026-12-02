@@ -209,10 +209,12 @@ struct ButlerPanelView: View {
                     Label(cue, systemImage: "flag")
                         .font(ButlerStyle.caption)
                         .foregroundStyle(ButlerStyle.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: DesignTokens.Size.minTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Open this goal in the Studio")
+                .accessibilityLabel(cue)
                 .accessibilityHint("Opens the goal's decisions in Butler Studio")
             }
 

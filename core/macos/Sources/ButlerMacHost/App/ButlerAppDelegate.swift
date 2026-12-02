@@ -266,6 +266,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: ButlerCopy.menuSettings, action: #selector(openButlerSettings), keyEquivalent: ","))
         menu.addItem(NSMenuItem(title: ButlerCopy.menuWorkflowMirror, action: #selector(openConsoleFromMenu), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: ButlerCopy.menuActiveReflection, action: #selector(openActiveReflectionFromMenu), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: ButlerCopy.menuQuit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
 
         statusItem?.menu = menu
@@ -295,6 +296,13 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openConsoleFromMenu() {
         if panel?.isVisible != true {
             toggleConsole()
+        }
+    }
+
+    @objc private func openActiveReflectionFromMenu() {
+        Task {
+            await viewModel.openActiveReflection()
+            if panel?.isVisible != true { toggleConsole() }
         }
     }
 
@@ -352,6 +360,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             await viewModel.workflowArrivedFromChrome(name: name)
         case let .chromeActivity(activity):
             viewModel.applyChromeActivity(activity)
+        case let .activeReflectionRequested(draftId):
+            await viewModel.openActiveReflection(draftID: draftId)
+            if panel?.isVisible != true { toggleConsole() }
         }
     }
 

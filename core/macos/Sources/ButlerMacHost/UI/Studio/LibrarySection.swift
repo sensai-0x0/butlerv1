@@ -57,6 +57,8 @@ struct LibrarySection: View {
                                             .foregroundStyle(ButlerStyle.textSecondary)
                                     }
                                     Spacer()
+                                    Button("Edit") { viewModel.editReflectionWorkflow(workflow) }
+                                        .help("Open this workflow in Active Reflection; saving makes a new version")
                                     Button("Forget") {
                                         Task { await viewModel.deleteSavedWorkflow(id: workflow.workflowID) }
                                     }

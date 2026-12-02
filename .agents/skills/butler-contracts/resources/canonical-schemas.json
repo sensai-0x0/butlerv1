@@ -192,7 +192,10 @@
           "host_status",
           "workflow_draft",
           "workflow_draft_ack",
-          "activity_sync"
+          "activity_sync",
+          "active_reflection_open",
+          "active_reflection_ack",
+          "workflow_saved"
         ]
       }
     },

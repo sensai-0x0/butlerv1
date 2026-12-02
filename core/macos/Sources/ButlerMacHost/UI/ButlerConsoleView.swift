@@ -35,6 +35,9 @@ public struct ButlerConsoleView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .background(ButlerStyle.surface)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if section == .goals { GoalMessageBar(goals: viewModel.goals) }
+                }
                 Divider().overlay(ButlerStyle.line)
                 StudioStatusBar(viewModel: viewModel)
             }
@@ -57,11 +60,12 @@ public struct ButlerConsoleView: View {
     @ViewBuilder private var content: some View {
         switch section {
         case .workflow: WorkflowSection(viewModel: viewModel)
+        case .reflection: ActiveReflectionView(viewModel: viewModel)
         case .goals: GoalsSection(goals: viewModel.goals)
         case .library:
             LibrarySection(viewModel: viewModel) { blueprint in
                 section = .goals
-                Task { await viewModel.goals.start(blueprintID: blueprint.id, title: blueprint.name) }
+                viewModel.goals.requestStart(blueprintID: blueprint.id)
             }
         case .activity: ActivitySection(viewModel: viewModel)
         case .settings: SettingsSection(viewModel: viewModel)
@@ -78,7 +82,7 @@ public struct ButlerConsoleView: View {
         case .workflow: viewModel.activeCandidate == nil ? nil : "1"
         case .activity: viewModel.auditEvents.isEmpty ? nil : String(viewModel.auditEvents.count)
         case .goals: viewModel.goals.enabled && viewModel.goals.decisionCount > 0 ? String(viewModel.goals.decisionCount) : nil
-        case .library, .settings: nil
+        case .reflection, .library, .settings: nil
         }
     }
 }

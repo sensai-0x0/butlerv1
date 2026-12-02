@@ -8,7 +8,7 @@ The contract between the Chrome extension and Butler for Mac. This folder is the
 | `payloads/<Type>.schema.json` | One closed JSON Schema per message type (`additionalProperties: false`). |
 | `fixtures/valid/` | One envelope per message type. Must parse on both sides; Swift must re-encode it to identical JSON. |
 | `fixtures/invalid/` | Envelope-level violations. Both Zod and Swift reject every one. |
-| `fixtures/invalid-payload/` | `<type>_missing_field`, `<type>_wrong_type`, `<type>_extra_field` per type. Both reject every one. `workflow_draft` and `workflow_draft_ack` keep their own sets in `shared/schemas/fixtures/workflow-draft*`. |
+| `fixtures/invalid-payload/` | `<type>_missing_field` (when the type has a required field), `<type>_wrong_type`, `<type>_extra_field` per type. Both reject every one. `workflow_draft` and `workflow_draft_ack` keep their own sets in `shared/schemas/fixtures/workflow-draft*`. |
 | `identity.json` | The extension's pinned public key and ID, used by the Native Messaging manifest. |
 
 ## Transport
@@ -41,6 +41,9 @@ No TCP, HTTP or WebSocket port is ever opened. Butler for Mac writes the Native 
 | `workflow_draft` | Chrome | A recording the user saved | `workflow_draft_ack` |
 | `workflow_draft_ack` | Mac | `accepted`, or `rejected` with `invalid_payload`, `paused` or `storage_failed` | none |
 | `activity_sync` | Chrome | Revisioned snapshot of runs and mode | none |
+| `active_reflection_open` | Chrome | Explicitly open Active Reflection on the Mac, optionally for a saved recording (`draftId`) | `active_reflection_ack` |
+| `active_reflection_ack` | Mac | `opened`, or `unavailable` when no window can show the editor | none |
+| `workflow_saved` | Mac | A workflow version the user saved in Active Reflection: ID, name and version only, never its steps | none |
 
 ## Rules both sides follow
 

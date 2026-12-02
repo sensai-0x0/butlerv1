@@ -88,6 +88,7 @@ public enum ButlerCopy {
     public static func settingsHotkeyFallback(wanted: String, active: String) -> String { "\(wanted) is used by another app, so Butler is using \(active)." }
     public static let settingsApps = "Apps Butler can help in"
     public static let menuWorkflowMirror = "Workflow Mirror…"
+    public static let menuActiveReflection = "Active Reflection…"
     public static let panelSession = "This session"
     public static func panelReplaced(text: String) -> String { "Replaced “\(text)”" }
     public static let panelNotesFolderMissing = "Choose a notes folder in Workflow Mirror first, then try again."

@@ -136,4 +136,25 @@ enum GoalPresentation {
         }
     }
 
+    // MARK: Discovery copy (UX review: the action records the user's text as an assumption)
+
+    static let saveAsAssumption = "Save as assumption"
+    static let discoverySubtitle = "Answer what you know. Defer the rest, or save a best guess as an assumption and confirm it later."
+    static let assumptionExplanation = "An assumption is your best guess. You confirm it before work that depends on it is approved."
+    static let fileExplanation = "Answer from one plain text or Markdown file you choose. Only that file is read."
+    static let reuseExplanation = "Copies your confirmed answers as assumptions. You confirm each one before work relies on it."
+
+    /// Shown as text, not a tooltip, so keyboard and VoiceOver users see it before changing an answer.
+    static func answerImpact(questionID: String, workspace: GoalWorkspace) -> String {
+        DocumentImpact.preview(of: .answer(questionID), plan: workspace.goal.plan, blueprint: workspace.blueprint)
+            .map { $0 + ". They'll be marked as needing an update." }
+            ?? "No documents depend on this answer."
+    }
+
+    /// A question field follows a changed answer (e.g. reused from a finished goal) unless the user
+    /// has typed something of their own since the last saved value.
+    static func syncedDraft(draft: String, previous: String?, incoming: String?) -> String {
+        let untouched = draft == (previous ?? "")
+        return untouched ? (incoming ?? "") : draft
+    }
 }

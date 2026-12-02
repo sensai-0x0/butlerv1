@@ -10,6 +10,7 @@ struct GoalStageList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
             Text("STAGES").font(ButlerStyle.caption.weight(.semibold)).foregroundStyle(ButlerStyle.textSecondary).tracking(1)
+                .accessibilityAddTraits(.isHeader)
             ForEach(workspace.goal.plan?.included ?? [], id: \.self) { stageID in
                 if let stage = workspace.blueprint.stage(stageID), let state = workspace.displayState(stageID) {
                     ButlerCard {
@@ -45,7 +46,9 @@ struct GoalStageList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(stage.name), \(status.title)")
+        .accessibilityLabel("\(stage.name), \(status.title)"
+                            + (waiting.isEmpty ? "" : ", waiting on " + waiting.joined(separator: ", ")))
+        .accessibilityValue(expanded == stage.id ? "Expanded" : "Collapsed")
         .accessibilityHint(expanded == stage.id ? "Collapse" : "Show tasks and documents")
     }
 }
@@ -91,10 +94,14 @@ private struct StageWork: View {
             }
             Spacer()
             if task.capability != .userInput, task.capability != .questionnaire {
+                if goals.runningTaskID == task.id {
+                    Button("Stop") { goals.cancelRun() }.butlerButton(.secondary)
+                        .accessibilityLabel("Stop drafting \(task.name)")
+                }
                 ButlerAsyncButton(title: goals.runningTaskID == task.id ? "Working…" : "Draft", systemName: "wand.and.stars") {
                     await goals.run(stageID: stage.id, taskID: task.id)
                 }
-                .disabled(goals.runningTaskID != nil)
+                .disabled(goals.runningTaskID != nil && goals.runningTaskID != task.id)
             }
         }
     }

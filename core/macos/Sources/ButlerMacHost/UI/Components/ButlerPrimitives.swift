@@ -100,6 +100,9 @@ struct ButlerAsyncButton: View {
 
     var body: some View {
         Button {
+            // Ignore repeat presses while running, but stay enabled: a disabled button drops
+            // keyboard focus, and keyboard users would have to find their place again.
+            guard !isRunning else { return }
             Task { @MainActor in
                 isRunning = true
                 await action()
@@ -116,7 +119,7 @@ struct ButlerAsyncButton: View {
             }
         }
         .butlerButton(variant)
-        .disabled(isRunning)
+        .accessibilityValue(isRunning ? "Working" : "")
         .accessibilityHint(isRunning ? "Butler is working" : "")
     }
 }

@@ -14,6 +14,8 @@ public enum BridgeUIEvent: Sendable {
     case workflowDraftReceived(name: String)
     /// Latest live activity from Chrome. In memory only; never persisted.
     case chromeActivity(ActivitySyncPayload)
+    /// Chrome explicitly asked to open Active Reflection, optionally for a saved recording.
+    case activeReflectionRequested(draftId: String?)
 }
 
 /// Native Messaging frame codec (4-byte little-endian uint32 length prefix + UTF-8 JSON).
@@ -308,6 +310,21 @@ public actor BridgeServerActor {
         broadcast(await consentEnvelope())
     }
 
+    /// Tells Chrome a workflow version was saved: ID, name and version only, never its steps.
+    public func broadcastWorkflowSaved(_ workflow: Workflow) async {
+        broadcast(BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            typedPayload: .workflowSaved(WorkflowSavedPayload(
+                workflowId: workflow.workflowID,
+                name: workflow.name,
+                version: workflow.version
+            ))
+        ), to: .chrome)
+    }
+
     /// Clears the active candidate everywhere once its TTL has passed.
     public func sweepExpiredCandidate() async {
         guard await controller.expireIfNeeded() else { return }
@@ -522,6 +539,25 @@ public actor BridgeServerActor {
             }
             await uiEventHandler?(.consentChanged(enabled: newEnabled, learningEnabled: newLearning))
             return nil
+
+        case let .activeReflectionOpen(request):
+            // Only Chrome may ask, and only a running UI can show the editor: otherwise fail closed.
+            guard envelope.sourceClient == .chrome else { return nil }
+            let available = uiEventHandler != nil
+            if available {
+                await uiEventHandler?(.activeReflectionRequested(draftId: request.draftId))
+            }
+            return BridgeEnvelope(
+                msgId: UUID().uuidString,
+                sourceClient: .macos,
+                generation: gen,
+                sentAtMs: clock.nowMs(),
+                inReplyTo: envelope.msgId,
+                typedPayload: .activeReflectionAck(ActiveReflectionAckPayload(
+                    status: available ? .opened : .unavailable,
+                    draftId: request.draftId
+                ))
+            )
 
         case let .workflowDraft(draft):
             guard envelope.sourceClient == .chrome else { return nil }

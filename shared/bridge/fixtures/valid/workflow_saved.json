@@ -1,0 +1,13 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_workflow_saved",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600080,
+  "type": "workflow_saved",
+  "payload": {
+    "workflowId": "fx_workflow_1",
+    "name": "Weekly review",
+    "version": 2
+  }
+}

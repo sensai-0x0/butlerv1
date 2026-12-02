@@ -12,9 +12,16 @@ export default defineConfig({
     name: 'Butler',
     description: 'Notices the workflows you repeat across sites and helps you keep them.',
     minimum_chrome_version: '116',
-    permissions: ['storage', 'nativeMessaging', 'scripting', 'activeTab'],
+    permissions: ['storage', 'nativeMessaging', 'scripting', 'activeTab', 'contextMenus'],
     optional_host_permissions: [...ALL_PRESET_ORIGINS],
     action: { default_title: 'Butler' },
+    // Opens the popup; "Turn selection into workflow" lives in the page's context menu.
+    commands: {
+      _execute_action: {
+        suggested_key: { default: 'Alt+Shift+B', mac: 'MacCtrl+Shift+B' },
+        description: 'Open Butler',
+      },
+    },
     // Pins the extension ID so Butler for Mac can allow it without a manual paste.
     key: EXTENSION_PUBLIC_KEY,
   },

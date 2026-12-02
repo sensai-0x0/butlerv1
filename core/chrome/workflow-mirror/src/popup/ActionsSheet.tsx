@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { SITE_PRESETS } from '@/core/sites';
 import type { Settings, SettingsPatch } from '@/core/settings';
 import { TRANSITION } from '@/ui/tokens';
+import type { ActiveReflectionView, PresenceView } from '@/contracts/messages';
+import { ActiveReflectionAction } from './ActiveReflectionAction';
 import { Switch } from './Switch';
 import { releaseSites, requestSites } from './permissions';
 
@@ -11,6 +13,9 @@ type Props = Readonly<{
   onPatch: (patch: SettingsPatch) => void;
   onSitesChanged: () => void;
   onClose: () => void;
+  activeReflection: ActiveReflectionView;
+  workflowSaved: PresenceView['workflowSaved'];
+  onOpenActiveReflection: () => void;
 }>;
 
 /** Moves focus between rows with the arrow keys, like a command palette. */
@@ -29,7 +34,15 @@ function onArrowKeys(e: KeyboardEvent<HTMLElement>) {
  * Every setting in one keyboard-first list (⌘K). Butler-wide switches sync with the Mac;
  * site switches ask Chrome for access.
  */
-export function ActionsSheet({ settings, onPatch, onSitesChanged, onClose }: Props) {
+export function ActionsSheet({
+  settings,
+  onPatch,
+  onSitesChanged,
+  onClose,
+  activeReflection,
+  workflowSaved,
+  onOpenActiveReflection,
+}: Props) {
   const firstRef = useRef<HTMLDivElement>(null);
   useEffect(() => firstRef.current?.querySelector<HTMLButtonElement>('[role="switch"]')?.focus(), []);
 
@@ -82,6 +95,14 @@ export function ActionsSheet({ settings, onPatch, onSitesChanged, onClose }: Pro
             onChange={(v) => void toggleSite(site.id, v)}
           />
         ))}
+      </div>
+      <div>
+        <h2 className="px-2 pb-1 text-[11.5px] text-muted">Butler for Mac</h2>
+        <ActiveReflectionAction
+          activeReflection={activeReflection}
+          workflowSaved={workflowSaved}
+          onOpen={onOpenActiveReflection}
+        />
       </div>
     </motion.section>
   );

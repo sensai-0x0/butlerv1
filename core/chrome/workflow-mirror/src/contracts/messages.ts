@@ -3,6 +3,7 @@ import { SettingsPatchSchema, SettingsSchema } from '@/core/settings';
 import { StepSchema } from '@/core/presence';
 import { RunViewSchema } from '@/core/runs';
 import { CandidateOfferSchema } from '@/background/candidate';
+import { WorkflowSavedPayloadSchema } from '@/contracts/bridge';
 
 export const BridgeStatusSchema = z.enum(['connected', 'connecting', 'offline']);
 export type BridgeStatus = z.infer<typeof BridgeStatusSchema>;
@@ -30,6 +31,15 @@ export type WindowContext = Readonly<z.infer<typeof WindowContextSchema>>;
 
 export const PatternSchema = z.object({ from: z.string(), to: z.string(), count: z.number().int().min(1) });
 
+/** Where an explicit "open Active Reflection on the Mac" request stands. */
+export const ActiveReflectionViewSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('idle') }),
+  z.object({ status: z.literal('opening') }),
+  z.object({ status: z.literal('opened'), draftId: z.string().min(1).max(64).optional() }),
+  z.object({ status: z.literal('unavailable'), draftId: z.string().min(1).max(64).optional() }),
+]);
+export type ActiveReflectionView = z.infer<typeof ActiveReflectionViewSchema>;
+
 /**
  * Everything the popup renders. Sent by the background over a long-lived port and
  * validated on arrival: the popup never trusts a message by casting it.
@@ -50,6 +60,9 @@ export const PresenceViewSchema = z.object({
   drafts: z.object({ total: z.number().int().min(0), unsynced: z.number().int().min(0) }),
   /** Active suggestion from Butler for Mac, if any (task-uiux 10.2). */
   candidate: CandidateOfferSchema.nullable(),
+  activeReflection: ActiveReflectionViewSchema,
+  /** Latest workflow the user saved in Active Reflection on the Mac: ID, name and version only. */
+  workflowSaved: WorkflowSavedPayloadSchema.nullable(),
 });
 export type PresenceView = z.infer<typeof PresenceViewSchema>;
 
@@ -60,6 +73,7 @@ export const PopupRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('discard-recording') }),
   z.object({ type: z.literal('sites-changed') }),
   z.object({ type: z.literal('candidate-decision'), choice: z.enum(['open', 'dismiss']) }),
+  z.object({ type: z.literal('open-active-reflection'), draftId: z.string().min(1).max(64).optional() }),
 ]);
 
 export type PopupRequest = z.infer<typeof PopupRequestSchema>;

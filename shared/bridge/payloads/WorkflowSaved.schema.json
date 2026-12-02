@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/WorkflowSaved.schema.json",
+  "title": "WorkflowSavedPayload",
+  "description": "Non-sensitive confirmation sent by Butler for Mac after a workflow version is saved.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workflowId", "name", "version"],
+  "properties": {
+    "workflowId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "version": { "type": "integer", "minimum": 1 }
+  }
+}
