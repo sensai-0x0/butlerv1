@@ -36,7 +36,7 @@ hooks ◄── knowledge-snapshot.json ◄── export ◄── Postgres (kno
 | `domain/` | Frozen dataclasses: `Experience`, `Reflection`, `KnowledgeCandidate`, `KnowledgeItem`, `Evidence`, `ApprovalDecision`, `EvalCase`/`EvalReport` |
 | `application/` | Use cases: capture, retrieve, reflect, propose, approve/reject, supersede/retire, evaluate |
 | `storage/` | `ports.py` (repository protocols), `postgres/` (psycopg adapter, checksummed migrations, `tsvector` prefilter), `memory.py` (in-process adapter for tests), `journal.py` (working memory), `snapshot.py` (hook-readable approved knowledge), `legacy_sqlite.py` (one-shot import) |
-| `ingestion/` | Claude Code hook payloads, git log, test results (JUnit and runner summaries), `redaction.py` |
+| `ingestion/` | Claude Code hook payloads, git log, test results (JUnit and runner summaries), `redaction.py` (`redact` is broad and lossy for captured text; `contains_secret` decides guard denials, so it is high-precision: known token formats, URL passwords, or a credential-named assignment to a literal — never code like `getToken()` or `process.env.X`) |
 | `retrieval/` | `lexical.py` (BM25), `ranking.py` (lexical, confidence, scope, recency), `context_builder.py` (bounded, labelled block) |
 | `evaluation/` | JSONL datasets, recall@k, precision@k, MRR, threshold and regression gate |
 | `governance/` | Policy validation, the human-only approval state machine, provenance, versioning |

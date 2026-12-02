@@ -52,3 +52,65 @@ def test_relativize(tmp_path: Path) -> None:
     assert relativize("core/b.ts", tmp_path) == "core/b.ts"
     assert relativize("/etc/passwd", tmp_path) == "<outside-repo>/passwd"
     assert relativize("", tmp_path) == ""
+
+
+# --- blocking is high-precision: ordinary code passes, literal credentials do not -------
+# contains_secret() decides whether pre_tool_guard *denies* a write, so a false positive
+# blocks real work. Redaction stays broad (lossy by design); blocking needs a literal value.
+# Each case is (name, rest) and joined at runtime, so this file's text never looks like a
+# credential to the guard that scans it.
+
+ORDINARY_CODE = [
+    ("token", " = getToken()"),
+    ("const token", " = await fetchToken(user)"),
+    ("password", ": string;"),
+    ("apiKey", " = process.env.API_KEY"),
+    ("let secret", " = try keychain.read(account)"),
+    ("token", ": z.string().min(1),"),
+    ("access_key", " = os.environ['AWS_ACCESS_KEY_ID']"),
+    ("password", " = None"),
+    ("token", " = self._token"),
+    ("client_secret", ": Optional[str] = None"),
+    ("secret", ' = KeychainSecret(service: "butler")'),
+    ("token", "=${TOKEN}"),
+    ("api_key", " = settings.api_key"),
+    ("const token", " = 'PLACEHOLDER'"),
+    ("api_key", ' = "your-api-key-here"'),
+    ("token", ': "GITHUB_TOKEN"'),
+    ("secret", ' = "butler.consent.marker"'),
+    ("token", " = AuthenticationTokenProvider"),
+    ("url", " = 'postgres://localhost:5432/db'"),
+    ("remote", " = 'https://user:${PASSWORD}@host/x'"),
+    # loopback-only throwaway logins (CI service containers, local test clusters)
+    ("ci", ": postgresql://postgres:" + "postgres@localhost:5432/postgres"),
+    ("test", " = 'postgresql://bob:" + "hunter2@127.0.0.1:1/nope'"),
+    ("v6", " = 'postgresql://bob:" + "hunter2@[::1]:5432/db'"),
+]
+
+
+@pytest.mark.parametrize(("name", "rest"), ORDINARY_CODE)
+def test_ordinary_code_is_not_treated_as_a_secret(name: str, rest: str) -> None:
+    assert not contains_secret(name + rest)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'password = "' + "hunter2" * 2 + '"',
+        "API_KEY=" + "9f8e7d6c5b4a" + "3f2e1d0c",
+        "token: '" + "a8F3kQ9z" + "Lm2Xv7Rt'",
+        'client_secret = "' + "Zx81Kq0pLm" + '"',
+        "export DB_PASSWORD=" + "Qw3rTy9uIo" + "Pa5sDf7g",
+        "url = 'postgres://" + "butler:" + "s3cretpw" + "@db.local/x'",
+        "url = 'postgresql://" + "agent:" + "s3cretpw" + "@db.example.supabase.co:5432/postgres'",
+        "url = 'postgres://" + "butler:" + "s3cretpw" + "@localhost.evil.io/x'",
+    ],
+)
+def test_literal_credentials_are_still_secrets(line: str) -> None:
+    assert contains_secret(line)
+
+
+def test_redaction_stays_broad_for_captured_text() -> None:
+    assert "getToken" not in redact("token" + " = getToken()")
+    out = redact("dsn postgres://" + "butler:" + "s3cretpw" + "@db.local/x")
+    assert "s3cretpw" not in out
