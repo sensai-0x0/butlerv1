@@ -1,0 +1,5 @@
+// Template: expected keys must exist as approved knowledge in your local store before this passes.
+{"id": "chrome-perms", "query": "which permissions am I allowed to add to the extension manifest", "expected": ["rule/mv3-permissions"], "path": "core/chrome/"}
+{"id": "bridge-transport", "query": "can the bridge host listen on a localhost port for debugging", "expected": ["rule/bridge-socket"], "path": "core/macos/"}
+{"id": "macos-hotkey", "query": "how should I register the global shortcut without permission prompts", "expected": ["rule/macos-hotkeys"], "path": "core/macos/"}
+{"id": "abstain-unrelated", "query": "deploy the helm chart to kubernetes", "expected": []}
