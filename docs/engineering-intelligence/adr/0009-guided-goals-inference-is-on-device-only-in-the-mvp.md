@@ -1,6 +1,6 @@
 # ADR-0009: Guided Goals inference is on-device only in the MVP
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-02)
 - **Date:** 2026-12-02
 - **Deciders:** _pending human review_
 

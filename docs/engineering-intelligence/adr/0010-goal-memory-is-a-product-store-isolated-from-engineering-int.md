@@ -1,6 +1,6 @@
 # ADR-0010: Goal memory is a product store isolated from engineering intelligence
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-02)
 - **Date:** 2026-12-02
 - **Deciders:** _pending human review_
 

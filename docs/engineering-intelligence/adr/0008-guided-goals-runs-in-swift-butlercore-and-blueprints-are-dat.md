@@ -1,6 +1,6 @@
 # ADR-0008: Guided Goals runs in Swift ButlerCore and blueprints are data
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-02)
 - **Date:** 2026-12-02
 - **Deciders:** _pending human review_
 
