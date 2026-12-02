@@ -4,7 +4,6 @@ import SwiftUI
 /// The Studio's Goals section (guided-goals G6.1): the goal list, or one goal's workspace.
 struct GoalsSection: View {
     @ObservedObject var goals: GoalsViewModel
-    @State private var starting: GoalBlueprint?
 
     var body: some View {
         Group {
@@ -18,11 +17,11 @@ struct GoalsSection: View {
             }
         }
         .task { await goals.refresh() }
-        .sheet(item: $starting) { blueprint in
+        .sheet(item: $goals.pendingStart) { blueprint in
             StartGoalSheet(blueprint: blueprint) { title in
-                starting = nil
+                goals.pendingStart = nil
                 Task { await goals.start(blueprintID: blueprint.id, title: title) }
-            } onCancel: { starting = nil }
+            } onCancel: { goals.pendingStart = nil }
         }
     }
 
@@ -42,7 +41,7 @@ struct GoalsSection: View {
                     }
                 }
             }
-            BlueprintList(blueprints: goals.blueprints) { starting = $0 }
+            BlueprintList(blueprints: goals.blueprints) { goals.requestStart(blueprintID: $0.id) }
         }
     }
 }
@@ -73,7 +72,8 @@ private struct GoalRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(goal.title), \(status.title), \(decisions) decisions waiting")
+        .accessibilityLabel("\(goal.title), \(status.title)"
+                            + (decisions > 0 ? ", \(decisions) decision\(decisions == 1 ? "" : "s") waiting" : ""))
     }
 }
 

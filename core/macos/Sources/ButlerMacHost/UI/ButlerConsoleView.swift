@@ -35,6 +35,9 @@ public struct ButlerConsoleView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .background(ButlerStyle.surface)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if section == .goals { GoalMessageBar(goals: viewModel.goals) }
+                }
                 Divider().overlay(ButlerStyle.line)
                 StudioStatusBar(viewModel: viewModel)
             }
@@ -61,7 +64,7 @@ public struct ButlerConsoleView: View {
         case .library:
             LibrarySection(viewModel: viewModel) { blueprint in
                 section = .goals
-                Task { await viewModel.goals.start(blueprintID: blueprint.id, title: blueprint.name) }
+                viewModel.goals.requestStart(blueprintID: blueprint.id)
             }
         case .activity: ActivitySection(viewModel: viewModel)
         case .settings: SettingsSection(viewModel: viewModel)

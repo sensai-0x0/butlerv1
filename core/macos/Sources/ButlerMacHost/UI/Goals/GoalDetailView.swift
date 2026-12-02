@@ -10,7 +10,7 @@ struct GoalDetailView: View {
         if let ws = goals.workspace {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
                 header(ws)
-                messages
+                notes
                 DecisionsCard(workspace: ws)
                 switch ws.goal.phase {
                 case .discovery: GoalDiscoveryView(goals: goals, workspace: ws)
@@ -23,6 +23,13 @@ struct GoalDetailView: View {
                     AssumptionsRegister(goals: goals, workspace: ws)
                 }
                 links(ws.blueprint)
+            }
+            .confirmationDialog("Discard unsaved changes?", isPresented: $goals.confirmingDiscard,
+                                titleVisibility: .visible) {
+                Button("Discard and go back", role: .destructive) { goals.close() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("You have typing that hasn't been saved. Going back loses it.")
             }
             .confirmationDialog("Delete this goal?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete goal and documents", role: .destructive) {
@@ -38,10 +45,11 @@ struct GoalDetailView: View {
     private func header(_ ws: GoalWorkspace) -> some View {
         let phase = GoalPresentation.phase(ws.goal.phase)
         return HStack(alignment: .top) {
-            Button { goals.close() } label: { Label("Goals", systemImage: "chevron.left") }
+            Button { goals.requestClose() } label: { Label("Goals", systemImage: "chevron.left") }
                 .butlerButton(.ghost).keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Back to all goals")
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
-                Text(ws.goal.title).font(ButlerStyle.heading)
+                Text(ws.goal.title).font(ButlerStyle.heading).accessibilityAddTraits(.isHeader)
                 Text(ws.blueprint.name).font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
             }
             Spacer()
@@ -50,16 +58,9 @@ struct GoalDetailView: View {
         }
     }
 
-    @ViewBuilder private var messages: some View {
-        if let error = goals.errorMessage {
-            Label(error, systemImage: "exclamationmark.triangle")
-                .font(ButlerStyle.body).foregroundStyle(ButlerStyle.warning)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.updatesFrequently)
-        }
-        if let info = goals.infoMessage {
-            Label(info, systemImage: "checkmark.circle").font(ButlerStyle.body).foregroundStyle(ButlerStyle.success)
-        }
+    /// Notes about the last draft (e.g. figures to check) stay with the goal. Errors and
+    /// confirmations show in the pinned `GoalMessageBar`, so they're never scrolled out of view.
+    @ViewBuilder private var notes: some View {
         ForEach(goals.notes, id: \.self) { note in
             Label(note, systemImage: "info.circle").font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
         }
@@ -90,8 +91,8 @@ struct DecisionsCard: View {
                     Label("Decisions waiting · \(decisions.count)", systemImage: "hand.raised")
                         .font(ButlerStyle.title).foregroundStyle(ButlerStyle.warning)
                     ForEach(decisions, id: \.self) { decision in
-                        Text("• " + GoalPresentation.decision(decision, blueprint: workspace.blueprint))
-                            .font(ButlerStyle.body)
+                        let text = GoalPresentation.decision(decision, blueprint: workspace.blueprint)
+                        Text("• " + text).font(ButlerStyle.body).accessibilityLabel(text)
                     }
                 }
             }
