@@ -1,0 +1,6 @@
+{
+  "protocolVersion": 1,
+  "id": "q1",
+  "method": "runtime.shutdown",
+  "params": {}
+}

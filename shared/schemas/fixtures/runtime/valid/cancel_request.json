@@ -1,0 +1,8 @@
+{
+  "protocolVersion": 1,
+  "id": "c1",
+  "method": "runtime.cancel",
+  "params": {
+    "targetId": "g1"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "protocolVersion": 1,
+  "id": "x1",
+  "inReplyTo": "g1",
+  "error": {
+    "code": "provider_rate_limited",
+    "message": "The model is busy.",
+    "retryable": true,
+    "retryAfterMs": 2000
+  }
+}

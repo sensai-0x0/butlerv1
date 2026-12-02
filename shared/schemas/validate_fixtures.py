@@ -10,6 +10,8 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2]) / "shared/schemas"
 schemas = {p.name: json.loads(p.read_text()) for p in root.glob("*.schema.json")}
+# Subfolder schemas (runtime/) are keyed by their folder-relative path; refs resolve via $id.
+schemas.update({f"{p.parent.name}/{p.name}": json.loads(p.read_text()) for p in root.glob("runtime/*.schema.json")})
 registry = Registry().with_resources(
     [(s["$id"], Resource.from_contents(s)) for s in schemas.values()] +
     [(name, Resource.from_contents(s)) for name, s in schemas.items()]
@@ -24,6 +26,11 @@ def check(schema_name, folder):
                 bad += 1
                 print(f"MISMATCH {folder}/{kind}/{f.name}")
     return bad
-bad = check("BridgeEnvelope.schema.json", "bridge") + check("WorkflowDraft.schema.json", "workflow-draft") + check("WorkflowDraftAck.schema.json", "workflow-draft-ack")
+bad = (
+    check("BridgeEnvelope.schema.json", "bridge")
+    + check("WorkflowDraft.schema.json", "workflow-draft")
+    + check("WorkflowDraftAck.schema.json", "workflow-draft-ack")
+    + check("runtime/RuntimeEnvelope.schema.json", "runtime")
+)
 print("PASS: all fixtures agree with schemas" if not bad else f"FAIL: {bad} mismatches")
 sys.exit(1 if bad else 0)

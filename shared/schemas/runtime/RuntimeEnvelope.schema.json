@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/runtime/RuntimeEnvelope.schema.json",
+  "title": "RuntimeEnvelope",
+  "description": "One frame on the Butler for Mac <-> butler_runtime stdio channel (4-byte LE uint32 length prefix + UTF-8 JSON, 1..1048576 bytes). JSON-RPC 2.0-shaped: exactly one of method (request), result (response), error, or event (stream notification). Streams end with a result or error envelope carrying the same inReplyTo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "id"],
+  "properties": {
+    "protocolVersion": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "method": {
+      "type": "string",
+      "enum": [
+        "runtime.hello",
+        "runtime.ping",
+        "runtime.generate",
+        "runtime.stream",
+        "runtime.cancel",
+        "runtime.shutdown",
+        "host.credentials.get",
+        "host.memory.search",
+        "host.tool.propose"
+      ]
+    },
+    "params": { "type": "object" },
+    "result": { "type": "object" },
+    "error": { "$ref": "RuntimeError.schema.json" },
+    "event": { "$ref": "ModelEvent.schema.json" },
+    "inReplyTo": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "sessionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "deadlineMs": { "type": "integer", "minimum": 1, "maximum": 600000 }
+  },
+  "oneOf": [
+    {
+      "title": "request",
+      "required": ["method", "params"],
+      "not": { "anyOf": [{ "required": ["result"] }, { "required": ["error"] }, { "required": ["event"] }, { "required": ["inReplyTo"] }] }
+    },
+    {
+      "title": "response",
+      "required": ["result", "inReplyTo"],
+      "not": { "anyOf": [{ "required": ["method"] }, { "required": ["params"] }, { "required": ["error"] }, { "required": ["event"] }] }
+    },
+    {
+      "title": "error",
+      "required": ["error"],
+      "not": { "anyOf": [{ "required": ["method"] }, { "required": ["params"] }, { "required": ["result"] }, { "required": ["event"] }] }
+    },
+    {
+      "title": "event",
+      "required": ["event", "inReplyTo"],
+      "not": { "anyOf": [{ "required": ["method"] }, { "required": ["params"] }, { "required": ["result"] }, { "required": ["error"] }] }
+    }
+  ],
+  "allOf": [
+    { "if": { "required": ["method"], "properties": { "method": { "const": "runtime.hello" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/HelloParams" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "runtime.ping" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/Empty" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "runtime.generate" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/GenerateParams" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "runtime.stream" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/GenerateParams" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "runtime.cancel" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/CancelParams" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "runtime.shutdown" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/Empty" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "host.credentials.get" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/CredentialsGetParams" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "host.memory.search" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/MemorySearchParams" } } } },
+    { "if": { "required": ["method"], "properties": { "method": { "const": "host.tool.propose" } } }, "then": { "properties": { "params": { "$ref": "RuntimeMethods.schema.json#/$defs/ToolProposeParams" } } } }
+  ]
+}

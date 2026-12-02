@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/runtime/ModelRequest.schema.json",
+  "title": "ModelRequest",
+  "description": "Provider-neutral model request. Butler owns the canonical history and sends the budgeted turns every time; provider-side conversation state is never used (ADR-0002).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requestId", "modelProfile", "messages"],
+  "properties": {
+    "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "modelProfile": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$", "maxLength": 64 },
+    "instructions": { "type": ["string", "null"], "maxLength": 32000 },
+    "messages": { "type": "array", "minItems": 1, "maxItems": 500, "items": { "$ref": "#/$defs/Message" } },
+    "responseSchema": { "type": ["object", "null"] },
+    "tools": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ToolDefinition" } },
+    "maxOutputTokens": { "type": "integer", "minimum": 1, "maximum": 128000 },
+    "temperature": { "type": "number", "minimum": 0, "maximum": 1 },
+    "metadata": { "$ref": "#/$defs/RequestMetadata" }
+  },
+  "$defs": {
+    "Message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "content"],
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/ContentPart" } }
+      }
+    },
+    "ContentPart": {
+      "oneOf": [
+        { "$ref": "#/$defs/TextPart" },
+        { "$ref": "#/$defs/ToolCallPart" },
+        { "$ref": "#/$defs/ToolResultPart" }
+      ]
+    },
+    "TextPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "const": "text" },
+        "text": { "type": "string", "maxLength": 200000 }
+      }
+    },
+    "ToolCallPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "name", "arguments"],
+      "properties": {
+        "type": { "const": "tool_call" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "$ref": "#/$defs/ToolName" },
+        "arguments": { "type": "object" }
+      }
+    },
+    "ToolResultPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "toolCallId", "content", "isError"],
+      "properties": {
+        "type": { "const": "tool_result" },
+        "toolCallId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "content": { "type": "string", "maxLength": 200000 },
+        "isError": { "type": "boolean" }
+      }
+    },
+    "ToolName": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$", "maxLength": 64 },
+    "ToolDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "inputSchema"],
+      "properties": {
+        "name": { "$ref": "#/$defs/ToolName" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "inputSchema": { "type": "object" }
+      }
+    },
+    "RequestMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "promptVersion": { "type": "string", "maxLength": 64 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "contextRefIds": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 128 } }
+      }
+    }
+  }
+}

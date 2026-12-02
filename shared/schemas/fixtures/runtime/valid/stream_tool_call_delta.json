@@ -1,0 +1,11 @@
+{
+  "protocolVersion": 1,
+  "id": "e2",
+  "inReplyTo": "g1",
+  "event": {
+    "type": "tool_call_delta",
+    "toolCallId": "t1",
+    "name": "memory.search",
+    "argumentsDelta": "{\"q"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "id": "g9",
+  "method": "runtime.generate",
+  "params": {
+    "request": {
+      "requestId": "req-1",
+      "modelProfile": "chat.default",
+      "messages": []
+    }
+  }
+}

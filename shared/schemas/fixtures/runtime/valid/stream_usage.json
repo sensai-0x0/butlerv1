@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "id": "e3",
+  "inReplyTo": "g1",
+  "event": {
+    "type": "usage",
+    "usage": {
+      "inputTokens": 3,
+      "outputTokens": 9
+    }
+  }
+}

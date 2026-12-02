@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/runtime/RuntimeError.schema.json",
+  "title": "RuntimeError",
+  "description": "Typed error carried by a RuntimeEnvelope or a ModelEvent. The message is plain language and must never contain prompts, completions, context snippets, or credentials.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message", "retryable"],
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "invalid_request",
+        "unsupported_version",
+        "provider_auth",
+        "provider_rate_limited",
+        "provider_unavailable",
+        "timeout",
+        "cancelled",
+        "schema_violation",
+        "policy_denied",
+        "internal"
+      ]
+    },
+    "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "retryable": { "type": "boolean" },
+    "retryAfterMs": { "type": "integer", "minimum": 0, "maximum": 3600000 }
+  }
+}

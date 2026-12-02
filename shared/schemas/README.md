@@ -26,6 +26,13 @@ Canonical **JSON Schema (Draft 2020-12)** source-of-truth contracts shared acros
 | [ContextObject.schema.json](./ContextObject.schema.json) | `ContextObject` | Normalised active-surface observation (app, scoped text block, confidence, privacy) for the selection assistant |
 | [WorkflowDraft.schema.json](./WorkflowDraft.schema.json) | `WorkflowDraft` | `workflow_draft` payload: a Chrome Building-mode recording (structural steps only) sent to Butler for Mac |
 | [WorkflowDraftAck.schema.json](./WorkflowDraftAck.schema.json) | `WorkflowDraftAck` | `workflow_draft_ack` payload: accepted, or rejected with a reason |
+| [runtime/RuntimeEnvelope.schema.json](./runtime/RuntimeEnvelope.schema.json) | `RuntimeEnvelope` | Frame on the Butler for Mac ↔ `butler_runtime` stdio channel: request, response, error, or stream event (ADR-0001) |
+| [runtime/RuntimeMethods.schema.json](./runtime/RuntimeMethods.schema.json) | `RuntimeMethods` | Params and results for `runtime.*` and `host.*` methods |
+| [runtime/RuntimeError.schema.json](./runtime/RuntimeError.schema.json) | `RuntimeError` | Typed error taxonomy (`provider_rate_limited`, `schema_violation`, …) |
+| [runtime/ModelRequest.schema.json](./runtime/ModelRequest.schema.json) | `ModelRequest` | Provider-neutral request; Butler sends the history it owns (ADR-0002) |
+| [runtime/ModelResponse.schema.json](./runtime/ModelResponse.schema.json) | `ModelResponse` | Provider-neutral response; tool calls are proposals only (ADR-0004) |
+| [runtime/ModelEvent.schema.json](./runtime/ModelEvent.schema.json) | `ModelEvent` | Streaming event union: `text_delta`, `tool_call_delta`, `structured_delta`, `usage`, `done`, `error` |
+| [runtime/ModelCapabilities.schema.json](./runtime/ModelCapabilities.schema.json) | `ModelCapabilities` | Per provider/model capabilities, never flattened |
 
 ## Validation
 

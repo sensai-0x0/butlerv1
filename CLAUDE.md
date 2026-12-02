@@ -54,7 +54,9 @@ Key docs, in reading order:
 2. **"That's how I work."** — opt-in local learning of the usual next file; later, user-taught routines read back in plain language and confirmed once.
 3. **"I didn't have to carry that between tools."** — bounded multi-step routines (run checks, draft an issue, never post). Direction only, not MVP.
 
-Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, cloud inference, sync) until asked.
+Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, sync) until asked.
+
+**Exception (ADR-0001, ADR-0002):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
 
 ## MVP architecture (from the architecture guide)
 

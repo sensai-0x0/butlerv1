@@ -1,0 +1,22 @@
+{
+  "protocolVersion": 1,
+  "id": "g9",
+  "method": "runtime.generate",
+  "params": {
+    "request": {
+      "requestId": "req-1",
+      "modelProfile": "claude-sonnet",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Summarise my week."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

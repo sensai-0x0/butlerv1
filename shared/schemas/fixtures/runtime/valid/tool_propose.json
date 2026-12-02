@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "id": "tp1",
+  "method": "host.tool.propose",
+  "params": {
+    "toolCallId": "t1",
+    "name": "goals.create",
+    "arguments": {
+      "title": "Plan"
+    }
+  }
+}

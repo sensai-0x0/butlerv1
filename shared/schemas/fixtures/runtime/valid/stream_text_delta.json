@@ -1,0 +1,9 @@
+{
+  "protocolVersion": 1,
+  "id": "e1",
+  "inReplyTo": "g1",
+  "event": {
+    "type": "text_delta",
+    "text": "Here"
+  }
+}

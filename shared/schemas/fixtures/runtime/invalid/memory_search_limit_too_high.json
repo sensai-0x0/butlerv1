@@ -1,0 +1,9 @@
+{
+  "protocolVersion": 1,
+  "id": "m9",
+  "method": "host.memory.search",
+  "params": {
+    "query": "x",
+    "limit": 50
+  }
+}
