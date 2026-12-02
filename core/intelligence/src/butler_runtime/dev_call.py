@@ -29,10 +29,15 @@ from butler_runtime.dev_keychain import KeychainLookupError, keychain_credential
 from butler_runtime.observability.tracing import LangSmithSettings, TraceSink
 from butler_runtime.providers.anthropic import AnthropicProvider
 from butler_runtime.providers.base import CapabilityRegistry, CredentialSupplier, ModelProvider
+from butler_runtime.providers.gemini import GeminiProvider
 from butler_runtime.providers.traced import TracedProvider
-from butler_runtime.runtime.model_router import ANTHROPIC_PROFILES, ModelRouter
+from butler_runtime.runtime.intelligence import IntelligenceService
+from butler_runtime.runtime.model_router import DEFAULT_PROFILES, DEFAULT_TIERS, ModelRouter, prefer_fast_provider
 
 TRACE_PROJECT_ENV = "BUTLER_RUNTIME_LANGSMITH_PROJECT"
+PROVIDERS_ENV = "BUTLER_RUNTIME_PROVIDERS"  # e.g. "anthropic,gemini"
+FAST_PROVIDER_ENV = "BUTLER_RUNTIME_FAST_PROVIDER"  # anthropic (Haiku) or gemini (Flash)
+PROFILE_ENV = "BUTLER_RUNTIME_PROFILE"  # e.g. summarize.fast, reason.deep
 
 
 def tracing_sink_from_env(environ: dict[str, str], credentials: CredentialSupplier = keychain_credentials
@@ -54,16 +59,22 @@ def tracing_sink_from_env(environ: dict[str, str], credentials: CredentialSuppli
 
 async def call(prompt: str, sink: TraceSink | None = None,
                credentials: CredentialSupplier = keychain_credentials) -> int:
-    provider: ModelProvider = AnthropicProvider()
+    providers: dict[str, ModelProvider] = {"anthropic": AnthropicProvider(), "gemini": GeminiProvider()}
     if sink is not None:
-        provider = TracedProvider(provider, sink)
-    router = ModelRouter(ANTHROPIC_PROFILES, CapabilityRegistry({"anthropic": provider}))
-    route = router.resolve("chat.default", credentials, None)
+        providers = {name: TracedProvider(p, sink) for name, p in providers.items()}
+    enabled = frozenset(p.strip() for p in os.environ.get(PROVIDERS_ENV, "anthropic").split(",") if p.strip())
+    tiers = prefer_fast_provider(DEFAULT_TIERS, os.environ.get(FAST_PROVIDER_ENV, "anthropic"))
+    router = ModelRouter(DEFAULT_PROFILES, CapabilityRegistry(providers), tiers=tiers, enabled=enabled)
+    service = IntelligenceService(router)
     request = ModelRequest.model_validate({
         "requestId": "dev-call",
-        "modelProfile": "chat.default",
+        "modelProfile": os.environ.get(PROFILE_ENV, "chat.default"),
         "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}]}],
     })
+    prepared = service.prepare(request, credentials)
+    route, request = prepared.route, prepared.request
+    print(f"[route] {route.context.tier or 'fixed'} → {route.provider.name}:{route.context.model} "
+          f"({', '.join(route.context.route_reasons) or 'profile'})", file=sys.stderr)
     try:
         async for event in route.provider.stream(request, route.context):
             if isinstance(event, TextDelta):
@@ -88,7 +99,9 @@ def main(argv: list[str] | None = None) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        keychain_secret("anthropic")  # pre-flight so a missing key prints how to store it
+        for provider in os.environ.get(PROVIDERS_ENV, "anthropic").split(","):
+            if provider.strip():
+                keychain_secret(provider.strip())  # pre-flight so a missing key prints how to store it
     except KeychainLookupError as exc:
         print(f"[keychain] {exc}", file=sys.stderr)
         return 2

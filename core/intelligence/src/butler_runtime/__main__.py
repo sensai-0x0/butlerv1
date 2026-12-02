@@ -19,7 +19,17 @@ from butler_runtime.observability.tracing import LangSmithSettings, TraceSink
 from butler_runtime.providers.base import CapabilityRegistry, ModelProvider
 from butler_runtime.providers.fake import FakeProvider
 from butler_runtime.providers.traced import TracedProvider
-from butler_runtime.runtime.model_router import ANTHROPIC_PROFILES, FAKE_PROFILES, ModelRouter, Profile, load_profiles
+from butler_runtime.runtime.complexity import Tier
+from butler_runtime.runtime.model_router import (
+    DEFAULT_PROFILES,
+    DEFAULT_TIERS,
+    FAKE_TIERS,
+    AnyProfile,
+    ModelChoice,
+    ModelRouter,
+    load_profiles,
+    prefer_fast_provider,
+)
 
 if TYPE_CHECKING:
     from butler_runtime.observability.langsmith_sink import LangSmithSink
@@ -27,7 +37,12 @@ if TYPE_CHECKING:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="butler-runtime", description=__doc__)
-    parser.add_argument("--provider", choices=("anthropic", "fake"), required=True)
+    parser.add_argument("--provider", choices=("cloud", "anthropic", "fake"), required=True,
+                        help="cloud: real providers (anthropic is an alias); fake: deterministic test provider")
+    parser.add_argument("--providers", default="anthropic",
+                        help="comma list of cloud providers with a saved key: anthropic, gemini")
+    parser.add_argument("--fast-provider", choices=("anthropic", "gemini"), default="anthropic",
+                        help="which provider serves the fast tier first (Haiku or Gemini Flash)")
     parser.add_argument("--profiles", type=Path, help="JSON file of named model profiles")
     parser.add_argument("--fake-delay-ms", type=int, default=0, help="fake provider: delay between chunks")
     tracing = parser.add_argument_group("LangSmith tracing (developer builds only, off by default; ADR-0005)")
@@ -58,23 +73,45 @@ def build_tracing(args: argparse.Namespace, session: object | None = None) -> La
     return LangSmithSink(settings, session=session)
 
 
-def build_router(args: argparse.Namespace, sink: TraceSink | None = None) -> ModelRouter:
-    providers: dict[str, ModelProvider]
-    profiles: dict[str, Profile]
-    if args.provider == "fake":
-        providers = {"fake": FakeProvider(chunk_delay_s=max(args.fake_delay_ms, 0) / 1000)}
-        profiles = FAKE_PROFILES
-    else:
+CLOUD_PROVIDERS = ("anthropic", "gemini")
+
+
+def _cloud_providers(names: list[str]) -> dict[str, ModelProvider]:
+    providers: dict[str, ModelProvider] = {}
+    if "anthropic" in names:
         from butler_runtime.providers.anthropic import AnthropicProvider  # SDK itself stays lazy
 
-        providers = {"anthropic": AnthropicProvider()}
-        profiles = ANTHROPIC_PROFILES
+        providers["anthropic"] = AnthropicProvider()
         prewarm("anthropic")
+    if "gemini" in names:
+        from butler_runtime.providers.gemini import GeminiProvider
+
+        providers["gemini"] = GeminiProvider()
+        prewarm("google.genai")
+    return providers
+
+
+def build_router(args: argparse.Namespace, sink: TraceSink | None = None) -> ModelRouter:
+    providers: dict[str, ModelProvider]
+    profiles: dict[str, AnyProfile] = dict(DEFAULT_PROFILES)
+    tiers: dict[Tier, tuple[ModelChoice, ...]]
+    if args.provider == "fake":
+        providers = {"fake": FakeProvider(chunk_delay_s=max(args.fake_delay_ms, 0) / 1000)}
+        tiers = dict(FAKE_TIERS)
+    else:
+        names = [n.strip() for n in args.providers.split(",") if n.strip()]
+        unknown = sorted(set(names) - set(CLOUD_PROVIDERS))
+        if unknown or not names:
+            raise ValueError(f"unknown or empty --providers: {unknown or names}")
+        providers = _cloud_providers(names)
+        tiers = prefer_fast_provider(DEFAULT_TIERS, args.fast_provider)
     if args.profiles is not None:
-        profiles = load_profiles(args.profiles)
+        loaded_profiles, loaded_tiers = load_profiles(args.profiles)
+        profiles = loaded_profiles
+        tiers = loaded_tiers or tiers
     if sink is not None:
         providers = {name: TracedProvider(provider, sink) for name, provider in providers.items()}
-    return ModelRouter(profiles, CapabilityRegistry(providers))
+    return ModelRouter(profiles, CapabilityRegistry(providers), tiers=tiers)
 
 
 def prewarm(module: str) -> None:
@@ -115,7 +152,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     report = harden_process()  # before any thread starts or the frame channel opens
     diagnostics.log("hardened", count=report.closed_fds)
-    router = build_router(args, sink)
+    try:
+        router = build_router(args, sink)
+    except ValueError as exc:
+        diagnostics.log("router_config_error", error_class=type(exc).__name__)
+        return 2
     frames_fd = reserve_stdout_for_frames()
     return asyncio.run(run(router, frames_fd, sink))
 

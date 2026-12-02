@@ -23,7 +23,7 @@ from butler_runtime.observability.tracing import CREDENTIAL_NAME, LangSmithSetti
 from butler_runtime.providers.base import CallContext, CapabilityRegistry
 from butler_runtime.providers.fake import FakeProvider
 from butler_runtime.providers.traced import TracedProvider
-from butler_runtime.runtime.model_router import FAKE_PROFILES, ModelRouter
+from butler_runtime.runtime.model_router import FAKE_PROFILES, FAKE_TIERS, ModelRouter
 from support import HELLO, MemorySink, generate_frame, send
 
 PROMPT = "summarise the quarterly board notes"
@@ -149,7 +149,7 @@ async def test_server_cancel_mid_stream_closes_the_span() -> None:
     sink = RecordingSink()
     provider = TracedProvider(FakeProvider(slow_delay_s=0.05), sink)
     frames = MemorySink()
-    server = RuntimeServer(ModelRouter(FAKE_PROFILES, CapabilityRegistry({"fake": provider})), frames)
+    server = RuntimeServer(ModelRouter(FAKE_PROFILES, CapabilityRegistry({"fake": provider}), tiers=FAKE_TIERS), frames)
     await send(server, HELLO)
     await send(server, generate_frame("s1", "#slow a b c d e f g h"))
     await frames.wait_for(lambda f: f.get("inReplyTo") == "s1" and "event" in f)
@@ -280,8 +280,9 @@ async def run_one_stream(router: ModelRouter, text: str = PROMPT) -> list:
     async def no_credentials(_: str) -> str:
         raise AssertionError("fake provider never asks for credentials")
 
-    route = router.resolve("chat.default", no_credentials, None)
-    return await collect(route.provider.stream(make_request(text), route.context))
+    request = make_request(text)
+    route = router.resolve("chat.default", no_credentials, None, request)
+    return await collect(route.provider.stream(request, route.context))
 
 
 async def test_langsmith_client_is_configured_from_settings_and_host_key() -> None:
@@ -300,7 +301,7 @@ async def test_langsmith_client_is_configured_from_settings_and_host_key() -> No
     sent = session.bodies()
     assert "butler-runtime-test" in sent  # project
     assert '"run_type":"llm"' in sent and '"name":"fake.stream"' in sent
-    assert '"ls_model_name":"fake-1"' in sent and '"usage_metadata"' in sent
+    assert '"ls_model_name":"fake-fast"' in sent and '"usage_metadata"' in sent
     assert '"butler-runtime-0.1.0"' in sent  # pinned revision id, no VCS lookup
     assert PROMPT not in sent and "You said" not in sent  # shape-only by default
     assert PLACEHOLDER not in sent  # the key travels only in the auth header

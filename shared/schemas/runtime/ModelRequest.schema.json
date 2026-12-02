@@ -81,7 +81,12 @@
       "properties": {
         "promptVersion": { "type": "string", "maxLength": 64 },
         "sessionId": { "type": "string", "maxLength": 128 },
-        "contextRefIds": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 128 } }
+        "contextRefIds": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 128 } },
+        "complexityHint": {
+          "description": "Caller override for model-tier selection (fast: Haiku / Gemini Flash; standard and deep: larger models). Omit to let the runtime classify the task.",
+          "type": "string",
+          "enum": ["fast", "standard", "deep"]
+        }
       }
     }
   }

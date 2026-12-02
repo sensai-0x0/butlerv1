@@ -25,6 +25,9 @@ class CallContext:
     max_output_tokens: int
     effort: Effort | None = None
     credentials: CredentialSupplier = no_credentials
+    tier: str | None = None  # complexity tier chosen by the router, for tracing and evaluation
+    route_reasons: tuple[str, ...] = ()
+    prompt_version: str | None = None
 
 
 @runtime_checkable

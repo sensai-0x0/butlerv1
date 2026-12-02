@@ -8,6 +8,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 from butler_runtime.__main__ import build_router, parse_args
 from butler_runtime.api.framing import encode_frame, read_frame
 from butler_runtime.dev_call import main as dev_main
@@ -67,11 +69,17 @@ async def test_process_exits_cleanly_on_eof_and_nonzero_on_bad_frame() -> None:
 
 def test_build_router_variants(tmp_path) -> None:
     assert build_router(parse_args(["--provider", "fake"])).capabilities()[0].provider == "fake"
-    assert build_router(parse_args(["--provider", "anthropic"])).capabilities()[0].model == "claude-opus-5-5"
+    models = {c.model for c in build_router(parse_args(["--provider", "cloud"])).capabilities()}
+    assert {"claude-haiku-5-5", "claude-opus-5-5"} <= models and "gemini-2.5-flash" not in models
+    both = build_router(parse_args(["--provider", "cloud", "--providers", "anthropic,gemini", "--fast-provider",
+                                    "gemini"]))
+    assert both.resolve("summarize.fast", lambda _: None, None).context.model == "gemini-2.5-flash"
+    with pytest.raises(ValueError):
+        build_router(parse_args(["--provider", "cloud", "--providers", "openai"]))
     profiles = tmp_path / "p.json"
     profiles.write_text(json.dumps({"chat.default": {"provider": "fake", "model": "m2", "maxOutputTokens": 9}}))
     router = build_router(parse_args(["--provider", "fake", "--profiles", str(profiles)]))
-    assert router.capabilities()[0].model == "m2"
+    assert "m2" in {c.model for c in router.capabilities()}
 
 
 def test_dev_call_without_arguments_prints_usage() -> None:

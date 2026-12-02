@@ -16,6 +16,7 @@ import subprocess
 SERVICE = "com.metacogna.butler.dev"
 ACCOUNTS = {
     "anthropic": "butler.provider.anthropic.key",
+    "gemini": "butler.provider.gemini.key",
     "langsmith": "butler.dev.langsmith.key",
 }
 SECURITY_TOOL = "/usr/bin/security"

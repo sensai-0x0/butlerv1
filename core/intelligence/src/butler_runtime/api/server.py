@@ -38,6 +38,7 @@ from butler_runtime.api.methods import (
     Ok,
 )
 from butler_runtime.diagnostics import log
+from butler_runtime.runtime.intelligence import IntelligenceService
 from butler_runtime.runtime.model_router import ModelRouter
 
 MAX_IN_FLIGHT = 16
@@ -54,6 +55,7 @@ class ServerStats:
 class RuntimeServer:
     def __init__(self, router: ModelRouter, sink: FrameSink, host: HostClient | None = None) -> None:
         self._router = router
+        self._intelligence = IntelligenceService(router)
         self._sink = sink
         self.host = host or HostClient(sink)
         self._tasks: dict[str, asyncio.Task[None]] = {}
@@ -187,15 +189,11 @@ class RuntimeServer:
             await self._send_error(RuntimeFault(ErrorCode.INTERNAL), request.id)
 
     async def _generate(self, request_id: str, model_request: ModelRequest) -> None:
-        route = self._router.resolve(model_request.model_profile, self.host.credentials,
-                                     model_request.max_output_tokens)
-        response = await route.provider.generate(model_request, route.context)
+        response = await self._intelligence.generate(model_request, self.host.credentials)
         await self._send_result(request_id, GenerateResult(response=response).to_wire())
 
     async def _stream(self, request_id: str, model_request: ModelRequest) -> None:
-        route = self._router.resolve(model_request.model_profile, self.host.credentials,
-                                     model_request.max_output_tokens)
-        async for event in route.provider.stream(model_request, route.context):
+        async for event in self._intelligence.stream(model_request, self.host.credentials):
             if isinstance(event, DoneEvent):
                 await self._send_result(request_id, GenerateResult(response=event.response).to_wire())
                 return

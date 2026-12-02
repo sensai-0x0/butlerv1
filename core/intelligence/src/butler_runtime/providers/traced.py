@@ -67,7 +67,9 @@ class TracedProvider:
             "effort": ctx.effort,
             "max_output_tokens": ctx.max_output_tokens,
             "runtime_version": __version__,
-            "prompt_version": meta.prompt_version if meta else None,
+            "prompt_version": (meta.prompt_version if meta else None) or ctx.prompt_version,
+            "tier": ctx.tier,
+            "route_reasons": list(ctx.route_reasons) or None,
             "session_id": meta.session_id if meta else None,
             "context_ref_ids": list(meta.context_ref_ids or ()) if meta else [],
         }

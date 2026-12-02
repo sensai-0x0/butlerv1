@@ -1,0 +1,1 @@
+Classify the text the person provides, following the response schema exactly. Choose only from the allowed values. When the text does not clearly fit any value, choose the most cautious option the schema offers instead of guessing.

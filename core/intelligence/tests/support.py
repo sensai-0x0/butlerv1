@@ -10,7 +10,7 @@ from butler_runtime.api.framing import encode_frame
 from butler_runtime.api.server import RuntimeServer
 from butler_runtime.providers.base import CapabilityRegistry, ModelProvider
 from butler_runtime.providers.fake import FakeProvider
-from butler_runtime.runtime.model_router import FAKE_PROFILES, ModelRouter, Profile
+from butler_runtime.runtime.model_router import DEFAULT_TIERS, FAKE_PROFILES, FAKE_TIERS, AnyProfile, ModelRouter
 
 HELLO = {"protocolVersion": 1, "id": "hello-1", "method": "runtime.hello",
          "params": {"supportedVersions": [1], "host": {"app": "butler-macos", "version": "test"}}}
@@ -45,11 +45,12 @@ class MemorySink:
                 await self.changed.wait()
 
 
-def make_server(provider: ModelProvider | None = None, profiles: dict[str, Profile] | None = None
+def make_server(provider: ModelProvider | None = None, profiles: dict[str, AnyProfile] | None = None
                 ) -> tuple[RuntimeServer, MemorySink]:
     provider = provider or FakeProvider()
     sink = MemorySink()
-    router = ModelRouter(profiles or FAKE_PROFILES, CapabilityRegistry({provider.name: provider}))
+    tiers = FAKE_TIERS if provider.name == "fake" else DEFAULT_TIERS
+    router = ModelRouter(profiles or FAKE_PROFILES, CapabilityRegistry({provider.name: provider}), tiers=tiers)
     return RuntimeServer(router, sink), sink
 
 

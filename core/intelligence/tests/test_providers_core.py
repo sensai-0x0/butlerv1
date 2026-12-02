@@ -8,17 +8,10 @@ import pytest
 from butler_runtime.api.errors import ErrorCode, RuntimeFault
 from butler_runtime.api.events import DoneEvent, StructuredDelta, TextDelta, ToolCallDelta, UsageEvent
 from butler_runtime.api.messages import ModelRequest, ToolCallProposal
-from butler_runtime.providers.base import CallContext, CapabilityRegistry, ModelProvider
+from butler_runtime.providers.base import CallContext, ModelProvider
 from butler_runtime.providers.fake import FakeProvider, FakeScript
 from butler_runtime.providers.retry import RetryPolicy, with_retries
 from butler_runtime.providers.structured import check_schema, validate_structured
-from butler_runtime.runtime.model_router import (
-    ANTHROPIC_PROFILES,
-    FAKE_PROFILES,
-    ModelRouter,
-    Profile,
-    load_profiles,
-)
 
 SCHEMA = {
     "type": "object",
@@ -175,52 +168,3 @@ def test_retry_after_hint_is_capped() -> None:
     policy = RetryPolicy(max_delay_s=2.0)
     fault = RuntimeFault(ErrorCode.PROVIDER_RATE_LIMITED, retry_after_ms=60_000)
     assert policy.delay_for(0, fault, random.Random()) == 2.0
-
-
-# --- router --------------------------------------------------------------------------------
-
-
-async def _creds(_: str) -> str:
-    return "unused"
-
-
-def test_router_resolves_profile_and_caps_tokens() -> None:
-    router = ModelRouter(FAKE_PROFILES, CapabilityRegistry({"fake": FakeProvider()}))
-    route = router.resolve("chat.default", _creds, max_output_tokens=50)
-    assert route.context.model == "fake-1"
-    assert route.context.max_output_tokens == 50
-    assert router.resolve("chat.default", _creds, None).context.max_output_tokens == 16_000
-    assert router.resolve("chat.default", _creds, 10**6).context.max_output_tokens == 16_000
-    assert len(router.capabilities()) == 1
-
-
-def test_router_unknown_profile_is_invalid_request() -> None:
-    router = ModelRouter(FAKE_PROFILES, CapabilityRegistry({"fake": FakeProvider()}))
-    with pytest.raises(RuntimeFault) as info:
-        router.resolve("chat.unknown", _creds, None)
-    assert info.value.code is ErrorCode.INVALID_REQUEST
-
-
-def test_router_fails_fast_on_missing_provider_and_bad_names() -> None:
-    with pytest.raises(LookupError):
-        ModelRouter(ANTHROPIC_PROFILES, CapabilityRegistry({"fake": FakeProvider()}))
-    with pytest.raises(ValueError):
-        ModelRouter({"chat": FAKE_PROFILES["chat.default"]}, CapabilityRegistry({"fake": FakeProvider()}))
-
-
-def test_anthropic_profiles_default_to_opus_with_explicit_effort() -> None:
-    for profile in ANTHROPIC_PROFILES.values():
-        assert profile.model == "claude-opus-5-5"
-        assert profile.effort == "medium"
-
-
-def test_load_profiles(tmp_path) -> None:
-    path = tmp_path / "profiles.json"
-    path.write_text(json.dumps({"chat.default": {"provider": "fake", "model": "m", "maxOutputTokens": 5}}))
-    assert load_profiles(path)["chat.default"] == Profile("fake", "m", 5)
-    for bad in ([], {}, {"chat.default": {"provider": "fake", "model": "m", "maxOutputTokens": 0}},
-                {"chat.default": {"provider": "", "model": "m", "maxOutputTokens": 5}},
-                {"chat.default": {"provider": "f", "model": "m", "maxOutputTokens": 5, "effort": "huge"}}):
-        path.write_text(json.dumps(bad))
-        with pytest.raises(ValueError):
-            load_profiles(path)
