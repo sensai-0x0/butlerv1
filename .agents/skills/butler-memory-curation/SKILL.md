@@ -35,11 +35,11 @@ The governed write path for engineering memory. Policy is enforced in `engineeri
 ## Human steps (review) — run only when the user asks
 ```bash
 uv run --project engineering-intelligence butler-intel candidates --verbose
-uv run --project engineering-intelligence butler-intel approve <candidate-id> --reviewer "<human name>" --rationale "<why>"
-uv run --project engineering-intelligence butler-intel reject  <candidate-id> --reviewer "<human name>" --rationale "<why>"
-uv run --project engineering-intelligence butler-intel retire  <key> --reviewer "<human name>" --rationale "<why>"
+uv run --project engineering-intelligence butler-intel approve <candidate-id> --rationale "<why>"
+uv run --project engineering-intelligence butler-intel reject  <candidate-id> --rationale "<why>"
+uv run --project engineering-intelligence butler-intel retire  <key> --rationale "<why>"
 ```
-When walking a human through review, present each candidate's title, body, evidence, and your recommendation, then run their decision verbatim.
+When walking a human through review, present each candidate's title, body, evidence, and your recommendation, then run their decision verbatim. Claude Code asks the human to accept each decision (PreToolUse guard), and the reviewer recorded is the OS account running it; there is no `--reviewer` flag.
 
 ## Validation
 - `propose` exits `1` with the policy violations listed. Fix the candidate; don't work around the policy.
