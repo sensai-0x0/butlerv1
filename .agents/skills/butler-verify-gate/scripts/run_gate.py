@@ -29,6 +29,25 @@ def invoke_skill(name: str, script_rel: str, extra_args: list[str]) -> dict:
     return data
 
 
+def check_goal_blueprints(repo_root: Path) -> dict:
+    """Guided Goals: bundled blueprints are valid and match their YAML sources (ADR-0008)."""
+    import shutil
+
+    builder = repo_root / "shared" / "blueprints" / "build_blueprints.py"
+    if not builder.exists():
+        return {"skill": "goal-blueprints", "ok": True, "warnings": ["shared/blueprints not present"], "errors": []}
+    uv = shutil.which("uv")
+    if uv is None:
+        return {"skill": "goal-blueprints", "ok": False, "warnings": [],
+                "errors": ["uv is required to run build_blueprints.py --check (pyyaml, jsonschema)"]}
+    cmd = [uv, "run", "--quiet", "--with", "pyyaml", "--with", "jsonschema", "python3", str(builder), "--check"]
+    proc = subprocess.run(cmd, text=True, capture_output=True, check=False, cwd=repo_root)
+    errors = [line for line in proc.stdout.splitlines() if line.startswith("FAIL")]
+    if proc.returncode != 0 and not errors:
+        errors = [proc.stderr.strip() or "build_blueprints.py --check failed"]
+    return {"skill": "goal-blueprints", "ok": proc.returncode == 0, "warnings": [], "errors": errors}
+
+
 def check_governance(repo_root: Path) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
@@ -85,6 +104,7 @@ def main() -> int:
         invoke_skill("butler-bridge-dev", "bridge_doctor.py", ["--check-manifest", "--frame-selftest"]),
         invoke_skill("butler-macos-dev", "verify_macos.py", ["--repo-root", str(repo_root), *test_flags]),
         invoke_skill("butler-chrome-dev", "verify_chrome.py", ["--repo-root", str(repo_root), *test_flags]),
+        check_goal_blueprints(repo_root),
         check_governance(repo_root),
     ]
 
