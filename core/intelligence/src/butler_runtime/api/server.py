@@ -38,7 +38,7 @@ from butler_runtime.api.methods import (
     Ok,
 )
 from butler_runtime.diagnostics import log
-from butler_runtime.runtime.intelligence import IntelligenceService
+from butler_runtime.runtime.intelligence import AdvertisedHost, IntelligenceService
 from butler_runtime.runtime.model_router import ModelRouter
 
 MAX_IN_FLIGHT = 16
@@ -58,6 +58,7 @@ class RuntimeServer:
         self._intelligence = IntelligenceService(router)
         self._sink = sink
         self.host = host or HostClient(sink)
+        self._host_view = AdvertisedHost(self.host, frozenset())
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._replies: set[asyncio.Task[None]] = set()
         self._handshake_done = False
@@ -133,6 +134,7 @@ class RuntimeServer:
             await self._send_error(RuntimeFault(ErrorCode.UNSUPPORTED_VERSION), request.id)
             return
         self._handshake_done = True
+        self._host_view = AdvertisedHost(self.host, frozenset(request.params.host_features or ()))
         result = HelloResult(
             protocol_version=max(common),
             runtime_version=__version__,
@@ -189,11 +191,11 @@ class RuntimeServer:
             await self._send_error(RuntimeFault(ErrorCode.INTERNAL), request.id)
 
     async def _generate(self, request_id: str, model_request: ModelRequest) -> None:
-        response = await self._intelligence.generate(model_request, self.host.credentials)
+        response = await self._intelligence.generate(model_request, self._host_view)
         await self._send_result(request_id, GenerateResult(response=response).to_wire())
 
     async def _stream(self, request_id: str, model_request: ModelRequest) -> None:
-        async for event in self._intelligence.stream(model_request, self.host.credentials):
+        async for event in self._intelligence.stream(model_request, self._host_view):
             if isinstance(event, DoneEvent):
                 await self._send_result(request_id, GenerateResult(response=event.response).to_wire())
                 return

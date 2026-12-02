@@ -7,7 +7,8 @@ This is Butler's **product** runtime, the LLM layer Butler uses with its users. 
 ## 1. Authority boundary
 - **Swift is the authority.** `Butler.app` owns OS access, consent, Keychain credentials, `EncryptedStore`, and tool execution. The runtime proposes; Swift disposes.
 - The runtime **never** opens the database, reads files outside its package, spawns processes, or executes tools. It reaches the host only through these RPC methods: `host.credentials.get`, `host.memory.search`, `host.tool.propose`.
-- Tool authority stays in the Swift `ToolRegistry` → `SafeValidator` → `ActionRunner` gate. There is no tool registry in Python. `memory.promote` is human-only and never model-proposable.
+- Tool authority stays in the Swift `ToolRegistry` → `SafeValidator` → `ActionRunner` gate. There is no tool registry in Python. Models may propose only `PermissionBroker.modelProposable` (`memory.search`, `goals.create`), and a tool joins that list only together with an executor in `ToolProposalBroker`. `memory.promote` is human-only and never model-proposable.
+- The runtime calls only the `host.*` features the host advertised in `runtime.hello`.
 - The runtime is untrusted too. Butler for Mac validates every result against the request it sent (request id, offered tools, structured output), refuses `host.*` calls before the handshake, caps them, and grants credentials only while a model call it started is pending.
 - Model output is untrusted. Structured output is schema-validated. On failure, return `schema_violation` and never pass unvalidated JSON through.
 

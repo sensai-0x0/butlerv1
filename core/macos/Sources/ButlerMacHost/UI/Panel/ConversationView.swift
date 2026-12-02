@@ -7,6 +7,7 @@ import SwiftUI
 struct ConversationView: View {
     @ObservedObject var model: ConversationViewModel
     @ObservedObject var runtime: IntelligenceRuntimeController
+    @ObservedObject var goals: GoalCenter
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -18,8 +19,20 @@ struct ConversationView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             transcript
+            if let goal = model.suggestedGoal {
+                HStack(spacing: DesignTokens.Spacing.s2) {
+                    Text(ButlerCopy.goalSuggest).font(ButlerStyle.caption)
+                    Spacer()
+                    ButlerAsyncButton(title: ButlerCopy.goalPlan, systemName: "list.number", variant: .secondary) {
+                        model.dismissGoalSuggestion()
+                        _ = await goals.plan(goal)
+                    }
+                    Button(ButlerCopy.goalDismiss, action: model.dismissGoalSuggestion).butlerButton(.ghost)
+                }
+            }
             composer
             footer
+            GoalsSection(center: goals)
         }
     }
 
@@ -43,7 +56,8 @@ struct ConversationView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
                     ForEach(model.transcript.turns) { turn in
-                        TurnRow(turn: turn, onRetry: model.retry).id(turn.id)
+                        TurnRow(turn: turn, onRetry: model.retry, onReveal: { ref in Task { await model.reveal(ref) } })
+                            .id(turn.id)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,6 +126,16 @@ struct ConversationView: View {
 private struct TurnRow: View {
     let turn: ConversationTranscript.Turn
     let onRetry: () -> Void
+    let onReveal: (String) -> Void
+
+    private var tierLabel: String? {
+        switch turn.tier {
+        case "fast": ButlerCopy.conversationTierFast
+        case "standard": ButlerCopy.conversationTierStandard
+        case "deep": ButlerCopy.conversationTierDeep
+        default: nil
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
@@ -137,8 +161,21 @@ private struct TurnRow: View {
                     Button(ButlerCopy.conversationRetry, action: onRetry).butlerButton(.ghost)
                 }
             case .complete where turn.role == .assistant:
+                if !turn.sources.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ButlerCopy.conversationSources).font(ButlerStyle.caption.weight(.semibold))
+                            .foregroundStyle(ButlerStyle.textSecondary)
+                        ForEach(Array(turn.sources.enumerated()), id: \.element.id) { index, source in
+                            let title = source.title ?? source.sourceRef
+                            Button("[\(index + 1)] \(title)") { onReveal(source.sourceRef) }
+                                .buttonStyle(.link)
+                                .font(ButlerStyle.caption)
+                                .accessibilityLabel(ButlerCopy.conversationSourceOpen(title: title))
+                        }
+                    }
+                }
                 if let model = turn.model {
-                    Text(ButlerCopy.conversationAnsweredBy(model: model))
+                    Text(ButlerCopy.conversationAnsweredBy(model: tierLabel.map { "\(model) · \($0)" } ?? model))
                         .font(ButlerStyle.caption)
                         .foregroundStyle(ButlerStyle.textSecondary)
                 }

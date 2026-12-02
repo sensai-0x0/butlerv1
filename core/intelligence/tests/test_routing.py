@@ -15,7 +15,7 @@ from butler_runtime.providers.fake import FakeProvider
 from butler_runtime.providers.gemini import GeminiProvider
 from butler_runtime.runtime.complexity import DEEP_MIN_INPUT_CHARS, Tier, classify
 from butler_runtime.runtime.conversation import fit_to_budget
-from butler_runtime.runtime.intelligence import IntelligenceService
+from butler_runtime.runtime.intelligence import CredentialsOnlyHost, IntelligenceService
 from butler_runtime.runtime.model_router import (
     DEFAULT_PROFILES,
     DEFAULT_TIERS,
@@ -179,7 +179,8 @@ def test_load_profiles_with_tiers(tmp_path) -> None:
 
 
 def test_prompt_registry_has_every_family_and_falls_back_to_chat() -> None:
-    assert {"chat", "summarize", "extract", "draft", "critique", "reason", "classify"} <= set(registry())
+    assert {"chat", "summarize", "extract", "draft", "critique", "reason", "classify", "plan"} <= set(registry())
+    assert prompt_for_profile("plan.goal").version_id == "plan-v1"
     assert prompt_for_profile("summarize.fast").version_id == "summarize-v1"
     assert prompt_for_profile("unknown.thing").version_id == "chat-v1"
 
@@ -213,12 +214,13 @@ def test_budget_always_keeps_the_newest_turn_even_if_too_big() -> None:
 async def test_service_applies_prompt_route_and_budget() -> None:
     service = IntelligenceService(ModelRouter(DEFAULT_PROFILES, CapabilityRegistry({"fake": FakeProvider()}),
                                               tiers=FAKE_TIERS))
-    prepared = service.prepare(req("summarize this", "summarize.fast"), creds)
+    host = CredentialsOnlyHost(creds)
+    prepared = await service.prepare(req("summarize this", "summarize.fast"), host)
     assert prepared.route.context.model == "fake-fast"
     assert prepared.request.instructions == prompt_for_profile("summarize.fast").text
     assert prepared.request.metadata.prompt_version == "summarize-v1"
     assert prepared.route.context.prompt_version == "summarize-v1"
-    own = service.prepare(req("hi", instructions="Be terse."), creds)
+    own = await service.prepare(req("hi", instructions="Be terse."), host)
     assert own.request.instructions == "Be terse." and own.route.context.prompt_version == "caller"
-    response = await service.generate(req("plan the migration " * 40, "chat.default"), creds)
-    assert response.model == "fake-deep"
+    response = await service.generate(req("plan the migration " * 40, "chat.default"), host)
+    assert response.model == "fake-deep" and response.tier == "deep" and response.prompt_version == "chat-v1"

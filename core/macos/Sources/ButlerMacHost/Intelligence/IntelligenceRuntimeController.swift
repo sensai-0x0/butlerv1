@@ -32,6 +32,10 @@ public final class IntelligenceRuntimeController: ObservableObject {
 
     private let keychain: KeychainService
     private let audit: RuntimeAuditSink?
+    private let memory: MemoryIndexPort?
+    private let goals: GoalProposalSink?
+    private let toolStore: StorePort?
+    private let registry = ToolRegistry()
     private let launcher: RuntimeLauncher
     private let configuration: ConfigurationFactory
     private let defaults: UserDefaults
@@ -40,9 +44,13 @@ public final class IntelligenceRuntimeController: ObservableObject {
 
     public init(keychain: KeychainService, audit: RuntimeAuditSink?, launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
                 configuration: @escaping ConfigurationFactory = IntelligenceRuntimeController.developmentConfiguration,
-                defaults: UserDefaults = .standard) {
+                defaults: UserDefaults = .standard, memory: MemoryIndexPort? = nil, goals: GoalProposalSink? = nil,
+                toolStore: StorePort? = nil) {
         self.keychain = keychain
         self.audit = audit
+        self.memory = memory
+        self.goals = goals
+        self.toolStore = toolStore
         self.launcher = launcher
         self.configuration = configuration
         self.defaults = defaults
@@ -53,6 +61,12 @@ public final class IntelligenceRuntimeController: ObservableObject {
     public var llmClient: LLMClientPort? {
         guard case .ready = status, let supervisor else { return nil }
         return RuntimeLLMClient(supervisor: supervisor)
+    }
+
+    /// Tools offered to the model for this session (allow-list ∩ registry, nothing without consent).
+    public func proposableTools() async -> [RuntimeToolDefinition] {
+        guard case .ready = status, memory != nil, goals != nil else { return [] }
+        return await PermissionBroker(registry: registry, consent: keychain).proposableTools()
     }
 
     public func connection() async throws -> RuntimeConnection {
@@ -78,8 +92,16 @@ public final class IntelligenceRuntimeController: ObservableObject {
         status = .starting
         let broker = CredentialBroker(activeProviders: Set(providers), launch: launch, store: keychain,
                                       consent: keychain, audit: audit)
-        let next = RuntimeSupervisor(configuration: launch, launcher: launcher,
-                                     hostHandler: RuntimeHostRouter(credentials: broker))
+        let router = RuntimeHostRouter(
+            credentials: broker,
+            memory: memory.map { MemorySearchBroker(index: $0, consent: keychain) },
+            tools: memory.flatMap { index in goals.map { sink in
+                ToolProposalBroker(permissions: PermissionBroker(registry: registry, consent: keychain), registry: registry,
+                                   memory: index, goals: sink, store: toolStore, clock: SystemClock())
+            } }
+        )
+        let next = RuntimeSupervisor(configuration: launch, launcher: launcher, hostHandler: router,
+                                     hostFeatures: router.features)
         supervisor = next
         do {
             try await next.start()

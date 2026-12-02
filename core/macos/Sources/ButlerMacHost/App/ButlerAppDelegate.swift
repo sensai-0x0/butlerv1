@@ -49,19 +49,21 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private let panelSettings = PanelSettingsModel()
     private lazy var routineLibrary = RoutineLibrary(store: viewModel.store)
     private lazy var routineRunner = RoutineRunner(library: routineLibrary, assist: assist, notes: viewModel.notesConnector)
+    private lazy var memoryIndex = LocalMemoryIndex(store: viewModel.store, notes: viewModel.notesConnector)
+    private lazy var goalCenter: GoalCenter = makeGoalCenter()
     private lazy var intelligenceRuntime = IntelligenceRuntimeController(
-        keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store)
+        keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store),
+        memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store
     )
-    private lazy var conversation = ConversationViewModel(store: viewModel.store) { [unowned self] in
-        try await self.intelligenceRuntime.connection()
-    }
+    private lazy var conversation: ConversationViewModel = makeConversation()
     private lazy var butlerPanel = ButlerPanelController(
         model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
         settings: panelSettings,
         library: routineLibrary,
         runner: routineRunner,
         conversation: conversation,
-        runtime: intelligenceRuntime
+        runtime: intelligenceRuntime,
+        goals: goalCenter
     )
     private lazy var routineSuggester = RoutineSuggester(library: routineLibrary, assist: assist) { [weak self] routine in
         self?.butlerPanel.showRoutine(routine)
@@ -69,6 +71,23 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
 
     private let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
+
+    private func makeGoalCenter() -> GoalCenter {
+        let center = GoalCenter(store: viewModel.store)
+        center.planner = GoalPlanner { [unowned self] in try await self.intelligenceRuntime.connection() }
+        return center
+    }
+
+    private func makeConversation() -> ConversationViewModel {
+        let model = ConversationViewModel(store: viewModel.store) { [unowned self] in
+            try await self.intelligenceRuntime.connection()
+        }
+        model.tools = { [unowned self] in await self.intelligenceRuntime.proposableTools() }
+        model.interpreter = IntentInterpreter { [unowned self] in try await self.intelligenceRuntime.connection() }
+        let index = memoryIndex
+        model.reveal = { ref in await index.reveal(ref) }
+        return model
+    }
 
     public init(viewModel: ButlerConsoleViewModel, bridgeServer: BridgeServerActor) {
         self.viewModel = viewModel
@@ -136,6 +155,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             viewModel.intelligenceRuntime = intelligenceRuntime
             await viewModel.bootstrap()
             await intelligenceRuntime.refresh()
+            await goalCenter.load()
             await routineLibrary.load()
             routineSuggester.start()
             refreshStatusBadge()

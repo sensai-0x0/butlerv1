@@ -43,9 +43,13 @@ class HostInfo(WireModel):
     version: str = Field(min_length=1, max_length=32)
 
 
+HostFeature = Literal["memory.search", "tool.propose"]
+
+
 class HelloParams(WireModel):
     supported_versions: tuple[Annotated[int, Field(ge=1)], ...] = Field(min_length=1, max_length=8)
     host: HostInfo
+    host_features: tuple[HostFeature, ...] | None = Field(default=None, max_length=8)
 
 
 class HelloResult(WireModel):
@@ -99,6 +103,7 @@ class MemoryItem(WireModel):
     snippet: str = Field(max_length=2000)
     source_ref: str = Field(min_length=1, max_length=256)
     sensitivity: Literal["normal", "sensitive"]
+    title: str | None = Field(default=None, max_length=200)
 
 
 class MemorySearchResult(WireModel):

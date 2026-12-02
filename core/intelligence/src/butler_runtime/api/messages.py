@@ -54,6 +54,8 @@ class RequestMetadata(WireModel):
     session_id: str | None = Field(default=None, max_length=128)
     context_ref_ids: tuple[Annotated[str, Field(max_length=128)], ...] | None = Field(default=None, max_length=64)
     complexity_hint: Literal["fast", "standard", "deep"] | None = None
+    use_context: bool | None = None
+    include_sensitive: bool | None = None
 
 
 class ModelRequest(WireModel):
@@ -81,6 +83,13 @@ class Usage(WireModel):
 
 
 FinishReason = Literal["stop", "length", "tool_use", "refusal", "cancelled"]
+TierName = Literal["fast", "standard", "deep"]
+
+
+class SourceRef(WireModel):
+    id: Id
+    source_ref: str = Field(min_length=1, max_length=256)
+    title: str | None = Field(default=None, max_length=200)
 
 
 class ModelResponse(WireModel):
@@ -92,10 +101,24 @@ class ModelResponse(WireModel):
     usage: Usage
     provider: str = Field(pattern=PROVIDER_PATTERN)
     model: str = Field(min_length=1, max_length=128)
+    sources: tuple[SourceRef, ...] | None = Field(default=None, max_length=20)
+    tier: TierName | None = None
+    prompt_version: str | None = Field(default=None, max_length=64)
+    tool_rounds: int | None = Field(default=None, ge=0, le=8)
+
+    _OPTIONAL = ("sources", "tier", "prompt_version", "tool_rounds")
 
     def to_wire(self) -> dict[str, Any]:
-        # content and structuredOutput are required-but-nullable on the wire.
-        return self.model_dump(by_alias=True, mode="json", exclude={"usage"}) | {"usage": self.usage.to_wire()}
+        # content and structuredOutput are required-but-nullable on the wire; the rest are omitted when unset.
+        wire = self.model_dump(by_alias=True, mode="json", exclude={"usage", "sources", *self._OPTIONAL})
+        wire["usage"] = self.usage.to_wire()
+        if self.sources is not None:
+            wire["sources"] = [s.to_wire() for s in self.sources]
+        for name in ("tier", "prompt_version", "tool_rounds"):
+            value = getattr(self, name)
+            if value is not None:
+                wire[{"prompt_version": "promptVersion", "tool_rounds": "toolRounds"}.get(name, name)] = value
+        return wire
 
 
 class ModelCapabilities(WireModel):

@@ -83,6 +83,19 @@ public enum RuntimeFinishReason: String, Codable, Sendable {
     case toolUse = "tool_use"
 }
 
+/// A context item an answer was given (P5.3). `sourceRef` is opaque; only the host resolves it.
+public struct RuntimeSourceRef: Codable, Sendable, Equatable, Hashable {
+    public let id: String
+    public let sourceRef: String
+    public let title: String?
+
+    public init(id: String, sourceRef: String, title: String? = nil) {
+        self.id = id
+        self.sourceRef = sourceRef
+        self.title = title
+    }
+}
+
 public struct RuntimeModelResponse: Codable, Sendable, Equatable {
     public let requestId: String
     public let content: String?
@@ -92,6 +105,10 @@ public struct RuntimeModelResponse: Codable, Sendable, Equatable {
     public let usage: RuntimeUsage
     public let provider: String
     public let model: String
+    public var sources: [RuntimeSourceRef]? = nil
+    public var tier: String? = nil
+    public var promptVersion: String? = nil
+    public var toolRounds: Int? = nil
 }
 
 public struct RuntimeModelCapabilities: Codable, Sendable, Equatable {
@@ -209,13 +226,17 @@ public struct RuntimeRequestMetadata: Sendable, Equatable, Encodable {
     public let sessionId: String?
     public let contextRefIds: [String]?
     public let complexityHint: RuntimeComplexityHint?
+    public let useContext: Bool?
+    public let includeSensitive: Bool?
 
     public init(promptVersion: String? = nil, sessionId: String? = nil, contextRefIds: [String]? = nil,
-                complexityHint: RuntimeComplexityHint? = nil) {
+                complexityHint: RuntimeComplexityHint? = nil, useContext: Bool? = nil, includeSensitive: Bool? = nil) {
         self.promptVersion = promptVersion
         self.sessionId = sessionId
         self.contextRefIds = contextRefIds
         self.complexityHint = complexityHint
+        self.useContext = useContext
+        self.includeSensitive = includeSensitive
     }
 }
 

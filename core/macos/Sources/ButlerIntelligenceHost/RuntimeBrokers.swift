@@ -78,15 +78,10 @@ public struct CredentialBroker: Sendable {
 /// intersected with `ToolRegistry`, and nothing while consent is off. Proposals still go through
 /// the full gate; this only limits what the model is offered.
 public struct PermissionBroker: Sendable {
-    /// Tools a model may propose. New tools are not proposable until added here deliberately.
-    /// Excluded on purpose: navigation (`web.open_url`, Gen 3) and human-only `memory.promote` (ADR-0004).
-    public static let modelProposable: Set<String> = [
-        "llm.extract_structured_data", "llm.summarize", "llm.draft_document", "llm.critique_draft", "llm.map_fields",
-        "notes.read_note", "notes.search_notes", "notes.create_note", "notes.append_to_note",
-        "database.describe_schema", "database.query_records", "database.read_page",
-        "database.create_page", "database.update_page_properties", "database.append_page_content",
-        "web.capture_selection", "web.read_page_context", "web.draft_content",
-    ]
+    /// Tools a model may propose: only those with an executor for model proposals (`ToolProposalBroker`).
+    /// New tools are not proposable until added here deliberately with an executor. Excluded on purpose:
+    /// navigation (`web.open_url`, Gen 3) and human-only `memory.promote` (ADR-0004).
+    public static let modelProposable: Set<String> = ["memory.search", "goals.create"]
     /// Defence in depth on top of the allow-list.
     public static let neverProposable: Set<String> = ["memory.promote", "web.open_url"]
     public static let forbiddenPrefixes = ["email.", "browser.", "payment.", "database.delete", "database.drop", "shell."]
@@ -116,18 +111,31 @@ public struct PermissionBroker: Sendable {
     }
 }
 
-/// Routes `host.*` calls from the runtime. Memory search and tool proposals stay denied until P5.
+/// Routes `host.*` calls from the runtime. Without a memory or tool broker those methods are refused.
 public struct RuntimeHostRouter: RuntimeHostHandler {
     private let credentials: CredentialBroker
+    private let memory: MemorySearchBroker?
+    private let tools: ToolProposalBroker?
 
-    public init(credentials: CredentialBroker) {
+    public init(credentials: CredentialBroker, memory: MemorySearchBroker? = nil, tools: ToolProposalBroker? = nil) {
         self.credentials = credentials
+        self.memory = memory
+        self.tools = tools
+    }
+
+    /// Features to advertise in `runtime.hello`, so the runtime only calls what this host serves.
+    public var features: [String] {
+        (memory == nil ? [] : ["memory.search"]) + (tools == nil ? [] : ["tool.propose"])
     }
 
     public func handle(method: RuntimeMethod, params: [String: JSONValue]) async throws -> [String: JSONValue] {
         switch method {
         case .credentialsGet:
             return try await credentials.credentials(params: params)
+        case .memorySearch where memory != nil:
+            return try await memory!.search(params: params)
+        case .toolPropose where tools != nil:
+            return try await tools!.propose(params: params)
         default:
             throw RuntimeHostError.runtime(RuntimeErrorPayload(code: .policyDenied, message: "Butler's settings don't allow this request."))
         }

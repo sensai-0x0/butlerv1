@@ -93,6 +93,8 @@ DEFAULT_PROFILES: dict[str, AnyProfile] = {
     "chat.auto": TieredProfile(16_000),
     "summarize.fast": TieredProfile(2_000, Tier.FAST),
     "classify.fast": TieredProfile(1_000, Tier.FAST),
+    "classify.intent": TieredProfile(300, Tier.FAST),
+    "plan.goal": TieredProfile(8_000, Tier.DEEP),
     "extract.structured": TieredProfile(8_000, Tier.STANDARD),
     "draft.standard": TieredProfile(4_000, Tier.STANDARD),
     "critique.standard": TieredProfile(2_000, Tier.STANDARD),

@@ -82,7 +82,7 @@ struct IntelligenceRuntimeHostTests {
 
         conversation.input = "hello there"
         conversation.send()
-        let finished = await waitOnMain(seconds: 30) { !conversation.transcript.isStreaming }
+        let finished = await waitOnMain(seconds: 30) { conversation.transcript.turns.last?.state == .complete }
         #expect(finished)
         let answer = try #require(conversation.transcript.turns.last)
         #expect(answer.text == "You said: hello there" && answer.model == "fake-fast")
@@ -103,6 +103,39 @@ struct IntelligenceRuntimeHostTests {
         #expect(try await store.listConversationTurns(conversationID: id).isEmpty)
         #expect(conversation.transcript.turns.isEmpty && conversation.transcript.id != id)
 
+        await controller.shutdown()
+        await cleanUp(keychain)
+    }
+
+    /// P5 end to end: the runtime asks this host for memory (advertised in hello) and the answer
+    /// comes back with the sources it was given.
+    @Test func answersCarrySourcesFromHostMemory() async throws {
+        let keychain = KeychainService(service: "com.metacogna.butler.rttests.\(UUID().uuidString)")
+        let defaults = UserDefaults(suiteName: "butler.rttests.\(UUID().uuidString)")!
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("butler-src-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let store = try EncryptedStore(directoryURL: tempDir, encryptionKey: SymmetricKey(size: .bits256))
+        let record = ConversationRecord(id: "c1", createdAtMs: 1, updatedAtMs: 1, saved: true, title: "Pricing decision")
+        try await store.saveConversation(record)
+        try await store.replaceConversationTurns([ConversationTurnRecord(id: "t", conversationID: "c1", atMs: 1, role: .assistant,
+                                                                         text: "We chose annual pricing.")], for: record)
+        let goals = GoalCenter(store: store)
+        let controller = IntelligenceRuntimeController(
+            keychain: keychain, audit: nil, configuration: Self.fakeConfiguration, defaults: defaults,
+            memory: LocalMemoryIndex(store: store, notes: LocalMarkdownNotesConnector()), goals: goals, toolStore: store)
+        try await keychain.setCloudInferenceEnabled(true)
+        try await keychain.saveProviderSecret(Self.placeholder, provider: "anthropic")
+        await controller.refresh()
+        #expect(await controller.proposableTools().map(\.name).sorted() == ["goals.create", "memory.search"])
+
+        let conversation = ConversationViewModel(store: nil, defaults: defaults) { try await controller.connection() }
+        conversation.input = "what did we decide about pricing"
+        conversation.send()
+        let finished = await waitOnMain(seconds: 30) { conversation.transcript.turns.last?.state == .complete }
+        #expect(finished)
+        let answer = try #require(conversation.transcript.turns.last)
+        #expect(answer.sources.map(\.sourceRef) == ["conversation:c1"])
+        #expect(answer.sources.first?.title == "Pricing decision" && answer.tier == "fast")
         await controller.shutdown()
         await cleanUp(keychain)
     }

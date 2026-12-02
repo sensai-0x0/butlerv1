@@ -274,6 +274,14 @@ public actor EncryptedStore: StorePort {
                 t.column("payload", .blob).notNull()
             }
         }
+        migrator.registerMigration("v6_goals") { db in
+            // P6: approved guided goals (sealed); created only after the person approves a blueprint.
+            try db.create(table: "goals", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("updated_at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+        }
         try migrator.migrate(dbPool)
     }
 

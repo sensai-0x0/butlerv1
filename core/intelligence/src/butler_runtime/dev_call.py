@@ -31,7 +31,7 @@ from butler_runtime.providers.anthropic import AnthropicProvider
 from butler_runtime.providers.base import CapabilityRegistry, CredentialSupplier, ModelProvider
 from butler_runtime.providers.gemini import GeminiProvider
 from butler_runtime.providers.traced import TracedProvider
-from butler_runtime.runtime.intelligence import IntelligenceService
+from butler_runtime.runtime.intelligence import CredentialsOnlyHost, IntelligenceService
 from butler_runtime.runtime.model_router import DEFAULT_PROFILES, DEFAULT_TIERS, ModelRouter, prefer_fast_provider
 
 TRACE_PROJECT_ENV = "BUTLER_RUNTIME_LANGSMITH_PROJECT"
@@ -71,7 +71,7 @@ async def call(prompt: str, sink: TraceSink | None = None,
         "modelProfile": os.environ.get(PROFILE_ENV, "chat.default"),
         "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}]}],
     })
-    prepared = service.prepare(request, credentials)
+    prepared = await service.prepare(request, CredentialsOnlyHost(credentials))
     route, request = prepared.route, prepared.request
     print(f"[route] {route.context.tier or 'fixed'} → {route.provider.name}:{route.context.model} "
           f"({', '.join(route.context.route_reasons) or 'profile'})", file=sys.stderr)

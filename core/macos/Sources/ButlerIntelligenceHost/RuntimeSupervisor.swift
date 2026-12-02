@@ -34,6 +34,7 @@ public actor RuntimeSupervisor {
     private let configuration: RuntimeLaunchConfiguration
     private let launcher: RuntimeLauncher
     private let hostHandler: RuntimeHostHandler
+    private let hostFeatures: [String]
     private let sleep: Sleep
     public private(set) var state: RuntimeSupervisorState = .idle
     public private(set) var capabilities: [RuntimeModelCapabilities] = []
@@ -48,11 +49,13 @@ public actor RuntimeSupervisor {
         configuration: RuntimeLaunchConfiguration,
         launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
         hostHandler: RuntimeHostHandler = DenyAllHostHandler(),
+        hostFeatures: [String] = [],
         sleep: @escaping Sleep = RuntimeSupervisor.systemSleep
     ) {
         self.configuration = configuration
         self.launcher = launcher
         self.hostHandler = hostHandler
+        self.hostFeatures = hostFeatures
         self.sleep = sleep
     }
 
@@ -140,7 +143,8 @@ public actor RuntimeSupervisor {
             await self?.processExited(launch: currentLaunch, code: code)
         }
         do {
-            let hello = try await connection.hello(hostVersion: configuration.hostVersion, timeout: configuration.helloTimeout)
+            let hello = try await connection.hello(hostVersion: configuration.hostVersion, timeout: configuration.helloTimeout,
+                                                   features: hostFeatures)
             guard launchID == currentLaunch, !stopping else { return }
             capabilities = hello.capabilities
             state = .ready(runtimeVersion: hello.runtimeVersion)

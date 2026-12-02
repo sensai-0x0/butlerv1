@@ -54,6 +54,18 @@ Butler for Mac (Swift, authority)                 butler_runtime (Python sidecar
 - **Ask tab** (panel): `ConversationViewModel` over `ConversationTranscript`, the Butler-owned history. It streams answers, supports Stop (which cancels the runtime request) and Try again, and offers "Use a larger model" (deep tier). Conversations are ephemeral unless saved (D3): metadata is always sealed in `EncryptedStore`, but the title and turn text are stored only after Save, and Forget deletes both. Token use is shown, with a soft budget warning.
 - **Existing LLM features:** extraction, summary, draft and critique use `RuntimeLLMClient` (an `LLMClientPort`) whenever the runtime is ready. Each task names its profile, so summaries take the fast tier and the rest the standard tier. Swift validates every result again (`RuntimeResponseValidator`).
 
+## Memory, tools and goals (P5, P6)
+
+- **Host features.** In `runtime.hello` the host advertises `hostFeatures` (`memory.search`, `tool.propose`). The runtime calls only advertised features (`AdvertisedHost`), so a host that cannot serve memory is never asked.
+- **Context (P5.1, P5.2).** For `chat.*` and `reason.*` (or when `metadata.useContext` is set), the runtime asks `host.memory.search` for items relevant to the latest question. `MemorySearchBroker` requires cloud consent. `LocalMemoryIndex` searches saved conversations, project records, approved goals and authorized notes with a deterministic lexical ranking, and returns opaque `sourceRef`s (`note:<hash>`, never paths). Items marked sensitive are dropped unless `includeSensitive` is set. The context is labelled as information, not instructions, and capped at 6 items and 6,000 characters.
+- **Sources (P5.3).** The response carries `sources`; the Ask tab lists them under the answer, and a note source opens in its app after re-validation against the authorized folders.
+- **Tools (P5.6).**
+  - Conversations offer the model only `PermissionBroker.modelProposable` ∩ registry: `memory.search` (read) and `goals.create` (low-risk write).
+  - Each call goes `host.tool.propose` → `ToolProposalBroker` → argument schema → the registry's 6-step gate (audited) → executor. Reads run; writes are queued for approval.
+  - The runtime loops at most 4 tool rounds and returns `toolRounds`. The model never executes anything.
+- **Intent (P5.4).** `IntentInterpreter` uses `classify.intent` (fast tier) with a schema, and any failure falls back to plain chat. A `plan_goal` intent shows "Plan as a guided goal" in the Ask tab.
+- **Guided goals (P6).** A `GoalBlueprint` (schema-first) comes from `plan.goal` (deep tier) or from a `goals.create` proposal. It compiles through `WorkflowPlanner.validateDAG`, so it must be acyclic and over registered tools. The person approves or declines it in `GoalCenter`, and only then is a sealed `GoalRecord` stored. Only the person marks steps done, and a step can't be completed before its dependencies.
+
 ## Invariants
 
 1. **Recommender proposes; action runner disposes.** No effect happens in Python.

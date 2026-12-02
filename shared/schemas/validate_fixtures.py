@@ -31,6 +31,7 @@ bad = (
     + check("WorkflowDraft.schema.json", "workflow-draft")
     + check("WorkflowDraftAck.schema.json", "workflow-draft-ack")
     + check("runtime/RuntimeEnvelope.schema.json", "runtime")
+    + check("runtime/GoalBlueprint.schema.json", "goal-blueprint")
 )
 print("PASS: all fixtures agree with schemas" if not bad else f"FAIL: {bad} mismatches")
 sys.exit(1 if bad else 0)

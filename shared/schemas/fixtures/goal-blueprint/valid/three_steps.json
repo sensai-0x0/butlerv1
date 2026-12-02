@@ -1,0 +1,29 @@
+{
+  "title": "Draft the business plan",
+  "objective": "Have a first business plan ready to share with Sam.",
+  "steps": [
+    {
+      "id": "research",
+      "title": "Collect market notes",
+      "kind": "manual",
+      "dependsOn": []
+    },
+    {
+      "id": "outline",
+      "title": "Outline the plan",
+      "kind": "assisted",
+      "dependsOn": [
+        "research"
+      ],
+      "detail": "Sections: problem, customers, pricing."
+    },
+    {
+      "id": "review",
+      "title": "Review with Sam",
+      "kind": "manual",
+      "dependsOn": [
+        "outline"
+      ]
+    }
+  ]
+}

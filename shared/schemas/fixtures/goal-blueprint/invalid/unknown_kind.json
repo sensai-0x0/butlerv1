@@ -1,0 +1,12 @@
+{
+  "title": "Draft the business plan",
+  "objective": "Have a first business plan ready to share with Sam.",
+  "steps": [
+    {
+      "id": "research",
+      "title": "Collect market notes",
+      "kind": "automatic",
+      "dependsOn": []
+    }
+  ]
+}

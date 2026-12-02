@@ -11,7 +11,16 @@ from butler_runtime.api.base import WireModel
 from butler_runtime.api.envelope import ErrorFrame, Response, new_id, request_frame
 from butler_runtime.api.errors import ErrorCode, RuntimeFault
 from butler_runtime.api.framing import FrameSink
-from butler_runtime.api.methods import CredentialsGetParams, CredentialsGetResult, Method
+from butler_runtime.api.messages import ToolCallProposal
+from butler_runtime.api.methods import (
+    CredentialsGetParams,
+    CredentialsGetResult,
+    MemorySearchParams,
+    MemorySearchResult,
+    Method,
+    ToolProposeParams,
+    ToolProposeResult,
+)
 
 R = TypeVar("R", bound=WireModel)
 DEFAULT_HOST_TIMEOUT_S = 10.0
@@ -60,6 +69,16 @@ class HostClient:
         for future in self._pending.values():
             if not future.done():
                 future.set_exception(fault)
+
+    async def memory_search(self, query: str, limit: int) -> MemorySearchResult:
+        """Read-only, consent-scoped retrieval from Butler for Mac's store (P5.2). The runtime never opens it."""
+        params = MemorySearchParams(query=query[:2000], limit=max(1, min(limit, 20)))
+        return await self.call(Method.MEMORY_SEARCH, params, MemorySearchResult)
+
+    async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:
+        """Hands a model tool call to the Swift gate (ADR-0004); the runtime never executes anything."""
+        params = ToolProposeParams(tool_call_id=call.id, name=call.name, arguments=call.arguments)
+        return await self.call(Method.TOOL_PROPOSE, params, ToolProposeResult)
 
     async def credentials(self, provider: str) -> str:
         """Credential supplier for providers: one fetch per call, never cached (ADR-0001)."""

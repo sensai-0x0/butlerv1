@@ -18,12 +18,22 @@ public final class ConversationViewModel: ObservableObject {
     @Published public var useLargerModel = false
     @Published public private(set) var saved = false
     @Published public private(set) var budgetExceeded = false
+    /// Set when the last question reads like a goal (P5.4); the UI offers to plan it as a guided goal.
+    @Published public private(set) var suggestedGoal: String?
+
+    /// Tools offered to the model (from the runtime controller); empty means plain chat.
+    public var tools: @MainActor () async -> [RuntimeToolDefinition] = { [] }
+    /// Fast-tier intent check; nil disables it.
+    public var interpreter: IntentInterpreter?
+    /// Opens a source the answer used (notes only; other kinds are shown, not opened).
+    public var reveal: @MainActor (String) async -> Void = { _ in }
 
     private let connection: ConnectionProvider
     private let store: EncryptedStore?
     private let defaults: UserDefaults
     private let timeout: Duration
     private var task: Task<Void, Never>?
+    @Published public private(set) var sending = false
     private var createdAtMs = ConversationViewModel.nowMs()
 
     public init(store: EncryptedStore?, defaults: UserDefaults = .standard, timeout: Duration = .seconds(120),
@@ -40,20 +50,38 @@ public final class ConversationViewModel: ObservableObject {
     }
 
     public var canSend: Bool {
-        !transcript.isStreaming && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !sending && !transcript.isStreaming && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     public func send() {
         let question = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !transcript.isStreaming else { return }
+        guard !question.isEmpty, !sending, !transcript.isStreaming else { return }
         input = ""
-        let request = transcript.ask(question, hint: useLargerModel ? .deep : nil)
-        run(request)
+        suggestedGoal = nil
+        sending = true
+        let hint: RuntimeComplexityHint? = useLargerModel ? .deep : nil
+        Task { [weak self] in
+            guard let self else { return }
+            let request = self.transcript.ask(question, hint: hint, tools: await self.tools())
+            self.sending = false
+            self.run(request)
+            if let interpreter = self.interpreter, await interpreter.interpret(question) == .planGoal {
+                self.suggestedGoal = question
+            }
+        }
+    }
+
+    public func dismissGoalSuggestion() {
+        suggestedGoal = nil
     }
 
     public func retry() {
-        guard !transcript.isStreaming, let request = transcript.retryLast(hint: useLargerModel ? .deep : nil) else { return }
-        run(request)
+        guard !transcript.isStreaming else { return }
+        let hint: RuntimeComplexityHint? = useLargerModel ? .deep : nil
+        Task { [weak self] in
+            guard let self, let request = self.transcript.retryLast(hint: hint, tools: await self.tools()) else { return }
+            self.run(request)
+        }
     }
 
     /// Cancels the stream; the runtime request is cancelled by the stream's termination handler.

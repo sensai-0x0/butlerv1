@@ -13,6 +13,8 @@ public struct ConversationTranscript: Sendable, Equatable {
         public var text: String
         public var state: State
         public var model: String?
+        public var tier: String?
+        public var sources: [RuntimeSourceRef] = []
 
         public init(id: String = UUID().uuidString, role: Role, text: String, state: State = .complete, model: String? = nil) {
             self.id = id
@@ -37,21 +39,21 @@ public struct ConversationTranscript: Sendable, Equatable {
     public var isStreaming: Bool { turns.last?.state == .streaming }
 
     /// Appends the question and an empty streaming answer; returns the request to send.
-    public mutating func ask(_ text: String, profile: String = "chat.default",
-                             hint: RuntimeComplexityHint? = nil) -> RuntimeModelRequest {
+    public mutating func ask(_ text: String, profile: String = "chat.default", hint: RuntimeComplexityHint? = nil,
+                             tools: [RuntimeToolDefinition] = []) -> RuntimeModelRequest {
         turns.append(Turn(role: .user, text: text))
         let history = completedHistory()
         turns.append(Turn(role: .assistant, text: "", state: .streaming))
-        return RuntimeModelRequest(modelProfile: profile, messages: history,
+        return RuntimeModelRequest(modelProfile: profile, messages: history, tools: tools.isEmpty ? nil : tools,
                                    metadata: RuntimeRequestMetadata(sessionId: id, complexityHint: hint))
     }
 
     /// Re-asks the most recent question after a failure or stop.
-    public mutating func retryLast(hint: RuntimeComplexityHint? = nil) -> RuntimeModelRequest? {
+    public mutating func retryLast(hint: RuntimeComplexityHint? = nil, tools: [RuntimeToolDefinition] = []) -> RuntimeModelRequest? {
         guard let lastUser = turns.lastIndex(where: { $0.role == .user }) else { return nil }
         let question = turns[lastUser].text
         turns.removeSubrange(lastUser...)
-        return ask(question, hint: hint)
+        return ask(question, hint: hint, tools: tools)
     }
 
     public mutating func apply(_ event: RuntimeModelEvent) {
@@ -63,6 +65,8 @@ public struct ConversationTranscript: Sendable, Equatable {
             answer.text = response.content ?? answer.text
             answer.state = .complete
             answer.model = response.model
+            answer.tier = response.tier
+            answer.sources = response.sources ?? []
             record(usage: response.usage, model: response.model)
         case .error(let payload):
             answer.state = .failed(ConversationFailure(code: payload.code))

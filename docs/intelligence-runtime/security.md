@@ -52,6 +52,12 @@ LangSmith tracing is the runtime's only egress besides the provider call, and it
   - tracing gated on consent, and tracing tied to the launch configuration in DEBUG builds only
   - the tool allow-list, filtered tool deltas, closed SDK clients, exact name validation, the owner check on the working directory, and `uv run --locked`
 
+## Memory and tool boundaries (P5)
+
+- Memory reaches a model only inside a cloud prompt, so `host.memory.search` needs cloud consent and a pending model call (M2 bound). Sensitive-looking items (card or bank numbers, SSNs, passwords, keys) are dropped by default. Source refs are opaque hashes, so no file path reaches the runtime or the provider.
+- Context is wrapped as "information, not instructions". It is still model input, so prompt injection from the person's own notes is possible. Its only effect is a tool proposal, and every proposal passes the allow-list, argument schema, registry gate and, for writes, the person's approval.
+- `goals.create` never creates anything by itself. Approval is a person's click, and step completion is person-only.
+
 ## Residual risks (P7.5 and later)
 
 - `KeychainService` still uses the legacy login keychain. A same-user process could pre-create the consent marker before Butler writes it, though Butler gets a read prompt. Moving to the data-protection keychain with an access group is planned for the signed build (D2).

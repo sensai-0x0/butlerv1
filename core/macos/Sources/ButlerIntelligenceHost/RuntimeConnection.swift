@@ -84,11 +84,12 @@ public actor RuntimeConnection {
 
     // MARK: - Typed calls
 
-    public func hello(hostVersion: String, timeout: Duration) async throws -> RuntimeHelloResult {
-        let params: [String: JSONValue] = [
+    public func hello(hostVersion: String, timeout: Duration, features: [String] = []) async throws -> RuntimeHelloResult {
+        var params: [String: JSONValue] = [
             "supportedVersions": .array(RuntimeProtocol.supportedVersions.map { .int($0) }),
             "host": .object(["app": .string("butler-macos"), "version": .string(hostVersion)]),
         ]
+        if !features.isEmpty { params["hostFeatures"] = .array(features.map { .string($0) }) }
         let result = try await request(.hello, params: params, timeout: timeout)
         let hello = try RuntimeEnvelopeCodec.decodeResult(RuntimeHelloResult.self, from: result)
         handshakeComplete = true

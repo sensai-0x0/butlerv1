@@ -112,7 +112,7 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 - [x] **P3.2 Cloud-inference consent**: a separate, off-by-default toggle stating what leaves the Mac. Revoking it cancels in-flight calls and blocks new ones. Track it with a consent generation, like learning consent.
 - [x] **P3.3 `CredentialBroker.swift`**: answers `host.credentials.get` only for the active provider, only while consent is on, and audit-logs the access (shape only).
 - [x] **P3.4 Runtime side**: credentials are held in memory per call and never cached to disk. Add a test asserting the secret never appears in stderr or trace output.
-- [x] **P3.5 `PermissionBroker.swift`**: answers which capabilities this session may propose, derived from `ToolRegistry` + consent (feeds P5).
+- [x] **P3.5 `PermissionBroker.swift`**: answers which capabilities this session may propose, derived from `ToolRegistry` + consent (feeds P5). *(Revised in P5: the allow-list is now exactly the tools with a model-proposal executor, `memory.search` and `goals.create`. Offering tools that could only be denied misled the model.)*
 - [x] **P3.6 Sandbox the sidecar**: restricted working directory, no inherited fds except stdio, resource limits (memory/CPU time). Document the residual risk in `security.md`.
 - [x] **P3.7** Run the `butler-security-audit` skill, then `security-reviewer`. Fix CRITICAL/HIGH findings before P4. *(0 critical, 1 high, 3 medium, 11 low; all fixed with regression tests except the data-protection Keychain migration, which is deferred to D2. See security.md.)*
 
@@ -131,27 +131,27 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 
 ## P5 — Context, memory, structured outputs, and tools
 
-**Owner:** `learning-engineer` + `macos-engineer` · **Depends on:** P4 · **Exit:** context-aware answers with source references, and model-proposed actions that execute only through the Swift gate.
+**Owner:** `learning-engineer` + `macos-engineer` · **Depends on:** P4 · **Exit:** context-aware answers with source references, and model-proposed actions that execute only through the Swift gate. *(Met. See `docs/intelligence-runtime/architecture.md` → Memory, tools and goals.)*
 
-- [ ] **P5.1 Context assembler** `runtime/context_builder.py`: deterministic, minimal context package (no full memory, no browser history) with source references and sensitivity metadata. Reuse `SensitivityClassifier`/`ContextHierarchy` semantics from ButlerCore. Drop `sensitive` items unless the user includes them.
-- [ ] **P5.2 `host.memory.search`** (Swift): read-only, consent-scoped retrieval over `EncryptedStore` that returns ids, snippets, and source refs (R6).
-- [ ] **P5.3 Source references in the UI**: each answer lists the context items it used, and clicking one reveals the source.
-- [ ] **P5.4 Structured intent interpretation**: a structured call that returns a validated intent object. On `schema_violation`, fall back to plain chat and never guess.
+- [x] **P5.1 Context assembler** `runtime/context_builder.py`: deterministic, minimal context package (no full memory, no browser history) with source references and sensitivity metadata. Reuse `SensitivityClassifier`/`ContextHierarchy` semantics from ButlerCore. Drop `sensitive` items unless the user includes them.
+- [x] **P5.2 `host.memory.search`** (Swift): read-only, consent-scoped retrieval over `EncryptedStore` that returns ids, snippets, and source refs (R6).
+- [x] **P5.3 Source references in the UI**: each answer lists the context items it used, and clicking one reveals the source.
+- [x] **P5.4 Structured intent interpretation**: a structured call that returns a validated intent object. On `schema_violation`, fall back to plain chat and never guess.
 - [x] **P5.5 Route `LLMClientPort` through the runtime**: `RuntimeLLMClient` implements `extractStructuredFacts` / `summarize` / `draftProjectUpdate` / `critiqueDraft`. Add a parity test against `MockLLMClient` fixtures. Keep `GeminiLLMClient` behind a flag until parity, then remove it (R5).
-- [ ] **P5.6 Tool proposals** `orchestration/tool_coordinator.py`
-  - [ ] P5.6.1 Expose the allowed tools (from P3.5) to the model as provider tool definitions.
-  - [ ] P5.6.2 Model tool call → `host.tool.propose` → Swift runs `ToolRegistry` gate → `SafeValidator` → approval UI if required → `ActionRunner` → result returned to the runtime (§5.1 steps 1–7).
-  - [ ] P5.6.3 Add the new tools to `ToolRegistry` with metadata (`memory.search`: `read`; `goals.create`: `low_risk_write` + confirm). `memory.promote` stays **human-only and never model-proposable**. Don't add `email.send`/`browser.navigate` (Gen 3, R8).
-  - [ ] P5.6.4 Tests: the model can't grant itself a capability, an unapproved write never executes, idempotency keys are deduplicated, and a stale generation drops the result.
+- [x] **P5.6 Tool proposals** `orchestration/tool_coordinator.py`
+  - [x] P5.6.1 Expose the allowed tools (from P3.5) to the model as provider tool definitions.
+  - [x] P5.6.2 Model tool call → `host.tool.propose` → Swift runs `ToolRegistry` gate → `SafeValidator` → approval UI if required → `ActionRunner` → result returned to the runtime (§5.1 steps 1–7).
+  - [x] P5.6.3 Add the new tools to `ToolRegistry` with metadata (`memory.search`: `read`; `goals.create`: `low_risk_write` + confirm). `memory.promote` stays **human-only and never model-proposable**. Don't add `email.send`/`browser.navigate` (Gen 3, R8).
+  - [x] P5.6.4 Tests: the model can't grant itself a capability, an unapproved write never executes, idempotency keys are deduplicated, and a stale generation drops the result.
 
 ## P6 — Goal orchestration (first Guided Goal)
 
 **Owner:** `architect` → `learning-engineer` · **Depends on:** P5 · **Exit:** one end-to-end Guided Goal: proposed by the LLM, approved by the user, executed by the deterministic planner.
 
-- [ ] **P6.1 Goal blueprint schema** `shared/schemas/runtime/GoalBlueprint.schema.json` that compiles to existing `PlanStep`/`Workflow` (reuse, don't fork).
-- [ ] **P6.2 Goal planner** `goals/`: LLM proposes a blueprint → schema validation → shown to the user → on approval, Swift `WorkflowPlanner` (existing DAG) owns task state. The LLM never marks steps approved or complete (§5).
-- [ ] **P6.3 Packaging** (blocked on **D2**): embed and sign the runtime in `Butler.app` (hardened runtime, notarization-compatible), and add it to `make -C core/macos app` and the Xcode target.
-- [ ] **P6.4 LangGraph (optional, gated)**: introduce it only for a workflow that needs branching, checkpoints, or human interrupts (§8). It must sit behind an `orchestration/` interface, must not own memory or workflow state, and must be swappable. This is a separate ADR.
+- [x] **P6.1 Goal blueprint schema** `shared/schemas/runtime/GoalBlueprint.schema.json` that compiles to existing `PlanStep`/`Workflow` (reuse, don't fork).
+- [x] **P6.2 Goal planner** `goals/`: LLM proposes a blueprint → schema validation → shown to the user → on approval, Swift `WorkflowPlanner` (existing DAG) owns task state. The LLM never marks steps approved or complete (§5).
+- [ ] **P6.3 Packaging** (still blocked on **D2**; dev builds run the runtime through uv. Release builds report "not available in this build"): embed and sign the runtime in `Butler.app` (hardened runtime, notarization-compatible), and add it to `make -C core/macos app` and the Xcode target.
+- [x] **P6.4 LangGraph (optional, gated)** — *decided not to introduce it: no workflow needs branching, checkpoints, or human interrupts beyond the approval queue. The tool loop and `WorkflowPlanner` cover current needs. Revisit if a multi-step guided goal needs resumable state.*: introduce it only for a workflow that needs branching, checkpoints, or human interrupts (§8). It must sit behind an `orchestration/` interface, must not own memory or workflow state, and must be swappable. This is a separate ADR.
 
 ## P7 — Evaluation, observability, and hardening
 

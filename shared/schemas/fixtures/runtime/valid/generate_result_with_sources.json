@@ -1,0 +1,30 @@
+{
+  "protocolVersion": 1,
+  "id": "r2",
+  "inReplyTo": "g1",
+  "result": {
+    "response": {
+      "requestId": "req-1",
+      "content": "Here is your week.",
+      "structuredOutput": null,
+      "toolCalls": [],
+      "finishReason": "stop",
+      "usage": {
+        "inputTokens": 12,
+        "outputTokens": 5
+      },
+      "provider": "fake",
+      "model": "fake-1",
+      "sources": [
+        {
+          "id": "m1",
+          "sourceRef": "note:4f2a",
+          "title": "Board notes"
+        }
+      ],
+      "tier": "fast",
+      "promptVersion": "chat-v1",
+      "toolRounds": 1
+    }
+  }
+}
