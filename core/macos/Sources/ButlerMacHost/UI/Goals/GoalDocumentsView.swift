@@ -26,10 +26,31 @@ struct DocumentEditor: View {
                 }
             }
             ForEach(spec.sections) { sectionSpec in section(sectionSpec) }
+            changes
         }
         .padding(DesignTokens.Spacing.s3)
         .background(ButlerStyle.raised)
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous))
+    }
+
+    /// Section-level changes against the approved (or previous) version (G5.2.2).
+    @ViewBuilder private var changes: some View {
+        if let document, let latest = document.latest, let base = DocumentVersioning.comparisonBase(document) {
+            let diff = DocumentVersioning.diff(from: base, to: latest)
+            if !diff.isEmpty {
+                DisclosureGroup("Changes since v\(base.number)\(base.number == document.approvedVersion ? " (approved)" : "")") {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.s2) {
+                        ForEach(diff, id: \.sectionID) { change in
+                            Text(spec.sections.first { $0.id == change.sectionID }?.title ?? change.sectionID)
+                                .font(ButlerStyle.label)
+                            DiffView(segments: WordDiff.diff(change.before ?? "", change.after ?? ""))
+                        }
+                    }
+                    .padding(.top, DesignTokens.Spacing.s2)
+                }
+                .font(ButlerStyle.caption)
+            }
+        }
     }
 
     private var unconfirmedIDs: Set<String>? {

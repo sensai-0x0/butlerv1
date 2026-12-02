@@ -96,6 +96,16 @@ public enum DocumentVersioning {
         return changes + removed
     }
 
+    /// The version the latest should be compared with: the approved one when there is newer work,
+    /// otherwise the latest's parent. Nil for a first draft.
+    public static func comparisonBase(_ document: GoalDocument) -> DocumentVersion? {
+        guard let latest = document.latest else { return nil }
+        if let approved = document.approvedVersion, approved != latest.number, let version = document.version(approved) {
+            return version
+        }
+        return latest.parent.flatMap(document.version)
+    }
+
     /// Drops the oldest versions beyond `maxVersions`, never the newest or the approved one.
     static func pruned(_ versions: [DocumentVersion], keeping approved: Int?) -> [DocumentVersion] {
         var kept = versions

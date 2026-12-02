@@ -82,6 +82,19 @@ struct DocumentVersioningTests {
         #expect(DocumentVersioning.diff(from: nil, to: v2).map(\.kind) == [.added])
     }
 
+    @Test("changes are shown against the approved version, else the previous one")
+    func comparisonBase() throws {
+        var doc = try draft()
+        #expect(DocumentVersioning.comparisonBase(doc) == nil, "a first draft has nothing to compare")
+        doc = try DocumentVersioning.edit("summary", text: "v2", in: doc, spec: brief, generation: 0, nowMs: 2).get()
+        #expect(DocumentVersioning.comparisonBase(doc)?.number == 1)
+        doc.approvedVersion = 2
+        #expect(DocumentVersioning.comparisonBase(doc)?.number == 1, "the approved latest compares with its parent")
+        doc = try DocumentVersioning.edit("summary", text: "v3", in: doc, spec: brief, generation: 0, nowMs: 3).get()
+        doc = try DocumentVersioning.edit("summary", text: "v4", in: doc, spec: brief, generation: 0, nowMs: 4).get()
+        #expect(DocumentVersioning.comparisonBase(doc)?.number == 2, "newer work compares with what was approved")
+    }
+
     @Test("pruning keeps the newest and the approved version")
     func pruning() throws {
         var doc = try draft()
