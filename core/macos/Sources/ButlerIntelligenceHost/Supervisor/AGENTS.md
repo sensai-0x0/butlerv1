@@ -2,28 +2,30 @@
 
 Instructions for agents working on `RuntimeSupervisor`, the Swift actor that owns the intelligence runtime process. This file takes precedence for this directory. It inherits [core/macos/AGENTS.md](../../../AGENTS.md), [.agents/rules/intelligence.md](../../../../../.agents/rules/intelligence.md) and [ADR-0001](../../../../../docs/adr/0001-product-intelligence-runtime-is-a-python-sidecar-supervised-.md).
 
-## 1. The metacognitive role
+## 1. Role: the process layer, not the Supervisor
 
-Butler's model work happens in a separate, untrusted Python process: the intelligence runtime. If that runtime is where Butler *thinks*, the supervisor is how Butler *knows about and governs its own thinking*. That is a metacognitive role: it monitors the thinking process and controls it, but it never does the thinking and never reads what is thought.
+`RuntimeSupervisor` is **not** Butler's Supervisor. The metacognitive role (watching how well Butler's in-app AI does its work, forming evidence-backed judgements, and proposing improvements a person approves) belongs to the product **Supervisor**, `butler_supervisor`. See [core/intelligence/supervisor/AGENTS.md](../../../../intelligence/supervisor/AGENTS.md) and [docs/supervisor/CHARTER.md](../../../../../docs/supervisor/CHARTER.md).
 
-| Metacognitive job | How the supervisor does it |
+`RuntimeSupervisor` is the operational layer underneath: it keeps the model runtime process alive, compatible and current, so that work exists to be judged. It monitors and controls the *process*, never the quality or content of what the model produces.
+
+| Job | How it does it |
 |---|---|
-| **Know what I can think with** | The `runtime.hello` handshake records the runtime's version and model capabilities. An incompatible version is a hard stop (`failed(.incompatibleVersion)`), never a restart. |
-| **Know whether my thinking is working** | `ping(timeout:)` checks health. A runtime that misses a ping is terminated, and the exit handler restarts it. |
-| **Know whether it can be trusted to keep working** | Crashes are counted within `RestartPolicy.window`. At `maxCrashes` it stops trying (`failed(.crashLoop)`) rather than thrash. |
-| **Know when a thought is no longer relevant** | `bumpGeneration()` passes a context or consent change to the connection, which cancels stale in-flight work so it can't render (repo invariant). |
-| **Decide when to stop thinking** | `shutdown()` asks the runtime to exit, then terminates it after `shutdownTimeout`. A deliberate stop is never mistaken for a crash. |
+| **Know what the runtime can do** | The `runtime.hello` handshake records the runtime's version and model capabilities. An incompatible version is a hard stop (`failed(.incompatibleVersion)`), never a restart. |
+| **Know whether it is working** | `ping(timeout:)` checks health. A runtime that misses a ping is terminated, and the exit handler restarts it. |
+| **Know whether it keeps working** | Crashes are counted within `RestartPolicy.window`. At `maxCrashes` it stops trying (`failed(.crashLoop)`) rather than thrash. |
+| **Drop work that is no longer relevant** | `bumpGeneration()` passes a context or consent change to the connection, which cancels stale in-flight work so it can't render (repo invariant). |
+| **Stop cleanly** | `shutdown()` asks the runtime to exit, then terminates it after `shutdownTimeout`. A deliberate stop is never mistaken for a crash. |
 | **Recover honestly** | On a crash every in-flight call fails with a typed error (`connectionLost`), then the runtime restarts with exponential backoff. Nothing is silently retried on the user's behalf. |
-| **Report one honest state** | `RuntimeSupervisorState` (`idle`, `starting`, `ready`, `restarting`, `failed`, `stopped`) is the single answer to "can Butler think right now?". `activeConnection()` returns a connection only when `ready`. |
+| **Report one honest state** | `RuntimeSupervisorState` (`idle`, `starting`, `ready`, `restarting`, `failed`, `stopped`) answers "can Butler call a model right now?". `activeConnection()` returns a connection only when `ready`. |
 
-The supervisor is monitoring and control, never content. It sees process events, versions, capabilities, timings and exit codes. It does not see or judge prompts, answers or context.
+It sees process events, versions, capabilities, timings and exit codes. It does not see or judge prompts, answers or context, and it forms no findings or proposals: that is the Supervisor's job.
 
 ## 2. What it must not do
 
 - **Never read, log or judge content.** Log shape only: state changes and exit status. No prompts, completions, context snippets, tool arguments or keys (`.agents/rules/intelligence.md` §3).
 - **Never grant authority.** The default host handler is `DenyAllHostHandler`. What the runtime may ask the host for comes from the brokers the app injects (`CredentialBroker`, `MemorySearchBroker`, `ToolProposalBroker`). Tool authority stays with `ToolRegistry` → `SafeValidator` → `ActionRunner` (ADR-0004).
 - **Never decide consent.** Whether the runtime should run at all is decided by `IntelligenceRuntimeController` in `ButlerMacHost` (cloud-inference consent and saved keys). On revocation the controller bumps the generation before stopping. The supervisor only carries out start and stop.
-- **Never judge answer quality.** Result validation is `RuntimeResponseValidator`; call shape goes to the injected `RuntimeCallObserver`; quality is measured by the evaluation suite ([evaluation.md](../../../../../docs/intelligence-runtime/evaluation.md)).
+- **Never judge answer quality.** Result validation is `RuntimeResponseValidator`; call shape goes to the injected `RuntimeCallObserver`; quality is measured by the evaluation suite ([evaluation.md](../../../../../docs/intelligence-runtime/evaluation.md)) and judged by the Supervisor.
 - **Never hold secrets.** The runtime starts from `RuntimeLaunchConfiguration` with a scrubbed environment and a private working directory. Keys reach it per call through `host.credentials.get`, never argv, env or disk.
 - **Never retry a model call after a crash.** Fail it typed; the caller decides what to do.
 - **Never block or sleep for real in tests.** Time is injected (`sleep:`), and so is the process (`launcher:`).
