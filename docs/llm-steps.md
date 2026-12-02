@@ -1,7 +1,7 @@
 ---
 title: "LLM integration — implementation steps"
 source: docs/llm-implementation.md
-status: proposed
+status: in-progress (P0–P2 implemented)
 updated: 2026-12-02
 ---
 
@@ -34,7 +34,13 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 | R9 | `docs/intelligence-runtime/*.md` | Docs live in `docs/`, and ADRs come from the `butler-adr-lifecycle` skill. | Keep `docs/intelligence-runtime/`, and generate the ADRs through the skill. |
 | R10 | Python tooling unspecified | Repo Python uses **uv** (`engineering-intelligence`, `mlOps`). Bun applies to JS only. | `core/intelligence` uses uv with `pytest --cov` and `fail_under = 80`. |
 
-### Open decisions (block the noted tasks)
+### Decisions (resolved 2026-12-02)
+
+- **D1 → Anthropic Messages API**, via the official `anthropic` Python SDK. Profiles default to `claude-opus-5-5` with explicit `effort: medium`, and server-side refusal fallback is on (`fallbacks: "default"`).
+- **D2 → uv environment for dev builds.** The packaging choice for the signed app stays open until the pilot build (P6.3).
+- **D3 → Ephemeral by default, with a Save option.** Only Butler-side metadata persists unless the user saves the conversation (P4.4).
+
+### Open decisions (original framing, kept for history)
 
 - **D1 — First cloud provider** (blocks P1.4): Anthropic Messages API, OpenAI Responses API, or keep Gemini (already wired). The doc says to activate one and prove it before building a second.
 - **D2 — Python packaging inside the signed app** (blocks P6.3): python-build-standalone embedded in `Contents/Resources`, a PyInstaller/Nuitka single binary in `Contents/Helpers`, or a user-installed uv env for dev builds only.
@@ -47,56 +53,56 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 **Owner:** `architect` → `bridge-engineer` · **Depends on:** — · **Exit:** the Swift/Python boundary is agreed in ADRs, schemas validate, and the guardrail docs are updated.
 
 - [ ] **P0.1 Write ADRs** (via `butler-adr-lifecycle`)
-  - [ ] P0.1.1 ADR: Product intelligence runtime is a Python sidecar supervised by Swift, and Swift stays the OS/permission authority (source doc §2–3).
-  - [ ] P0.1.2 ADR: Provider abstraction. Butler owns the canonical conversation state, and provider-side state is never relied on (§4.2).
-  - [ ] P0.1.3 ADR: Package naming and isolation from `engineering-intelligence` (R1) and contract location (R2).
-  - [ ] P0.1.4 ADR: Single tool authority stays in the Swift `ToolRegistry` (R3).
-  - **Done when:** the ADRs are accepted by a human and linked from `docs/intelligence-runtime/architecture.md`.
-- [ ] **P0.2 Update the scope guardrails** (R8)
-  - [ ] P0.2.1 Amend `CLAUDE.md` "Product generations" and `.claude/rules/architecture.md` to allow the runtime and cloud inference behind consent, citing the ADR.
-  - [ ] P0.2.2 Add `.agents/rules/intelligence.md` (owner surface, invariants, forbidden actions), plus `core/intelligence/AGENTS.md`.
+  - [x] P0.1.1 ADR: Product intelligence runtime is a Python sidecar supervised by Swift, and Swift stays the OS/permission authority (source doc §2–3).
+  - [x] P0.1.2 ADR: Provider abstraction. Butler owns the canonical conversation state, and provider-side state is never relied on (§4.2).
+  - [x] P0.1.3 ADR: Package naming and isolation from `engineering-intelligence` (R1) and contract location (R2).
+  - [x] P0.1.4 ADR: Single tool authority stays in the Swift `ToolRegistry` (R3).
+  - **Done when:** the ADRs are accepted by a human and linked from `docs/intelligence-runtime/architecture.md`. *(ADR-0001 to ADR-0004 are drafted as Proposed and linked. Human acceptance is pending.)*
+- [x] **P0.2 Update the scope guardrails** (R8)
+  - [x] P0.2.1 Amend `CLAUDE.md` "Product generations" and `.claude/rules/architecture.md` to allow the runtime and cloud inference behind consent, citing the ADR.
+  - [x] P0.2.2 Add `.agents/rules/intelligence.md` (owner surface, invariants, forbidden actions), plus `core/intelligence/AGENTS.md`.
   - **Done when:** the rules no longer contradict the plan.
-- [ ] **P0.3 Define the runtime protocol schemas** in `shared/schemas/runtime/`
-  - [ ] P0.3.1 `RuntimeEnvelope.schema.json`: `protocolVersion`, `id`, `method` | `result` | `error` | `event`, `inReplyTo`, `sessionId`, `deadlineMs`.
-  - [ ] P0.3.2 Error taxonomy `RuntimeError.schema.json`: `invalid_request`, `unsupported_version`, `provider_auth`, `provider_rate_limited`, `provider_unavailable`, `timeout`, `cancelled`, `schema_violation`, `policy_denied`, `internal`.
-  - [ ] P0.3.3 `ModelRequest` / `ModelResponse` / `ModelCapabilities` / `ModelEvent` (discriminated union: `text_delta`, `tool_call_delta`, `structured_delta`, `usage`, `done`, `error`) (§4.1).
-  - [ ] P0.3.4 Host-side methods the runtime may call: `host.credentials.get`, `host.memory.search`, `host.tool.propose`. Runtime-side methods the host may call: `runtime.hello`, `runtime.generate`, `runtime.stream`, `runtime.cancel`, `runtime.shutdown`.
-  - [ ] P0.3.5 Valid and invalid fixtures under `shared/schemas/fixtures/runtime/`, and register them in `validate_fixtures.py`.
+- [x] **P0.3 Define the runtime protocol schemas** in `shared/schemas/runtime/`
+  - [x] P0.3.1 `RuntimeEnvelope.schema.json`: `protocolVersion`, `id`, `method` | `result` | `error` | `event`, `inReplyTo`, `sessionId`, `deadlineMs`.
+  - [x] P0.3.2 Error taxonomy `RuntimeError.schema.json`: `invalid_request`, `unsupported_version`, `provider_auth`, `provider_rate_limited`, `provider_unavailable`, `timeout`, `cancelled`, `schema_violation`, `policy_denied`, `internal`.
+  - [x] P0.3.3 `ModelRequest` / `ModelResponse` / `ModelCapabilities` / `ModelEvent` (discriminated union: `text_delta`, `tool_call_delta`, `structured_delta`, `usage`, `done`, `error`) (§4.1).
+  - [x] P0.3.4 Host-side methods the runtime may call: `host.credentials.get`, `host.memory.search`, `host.tool.propose`. Runtime-side methods the host may call: `runtime.hello`, `runtime.generate`, `runtime.stream`, `runtime.cancel`, `runtime.shutdown`.
+  - [x] P0.3.5 Valid and invalid fixtures under `shared/schemas/fixtures/runtime/`, and register them in `validate_fixtures.py`.
   - **Done when:** `python3 shared/schemas/validate_fixtures.py` and `check_contracts.py` pass.
-- [ ] **P0.4 Write the docs skeleton** `docs/intelligence-runtime/{architecture,provider-interface,runtime-protocol,security,evaluation}.md`, filled from §2–9 of the source doc and the decisions above.
+- [x] **P0.4 Write the docs skeleton** `docs/intelligence-runtime/{architecture,provider-interface,runtime-protocol,security,evaluation}.md`, filled from §2–9 of the source doc and the decisions above.
 
 ## P1 — Provider interface and first adapter
 
 **Owner:** `learning-engineer` (Python) · **Depends on:** P0.3 · **Exit:** a real model call succeeds from a CLI harness, with typed errors, retries, and structured output.
 
-- [ ] **P1.1 Scaffold the package** `core/intelligence/` (uv, `pyproject.toml`, `src/butler_runtime/`, `tests/`, ruff, `pytest --cov` with `fail_under = 80`).
-  - [ ] P1.1.1 Isolation test: `butler_runtime` must not import `butler_intelligence`, and the reverse must also fail (R1).
-  - [ ] P1.1.2 Add the package to `butler-verify-gate` (`run_gate.py`).
-- [ ] **P1.2 Domain models** `api/messages.py`, `api/events.py`: Pydantic v2 mirrors of the P0.3 schemas, with a round-trip test against the shared fixtures.
-- [ ] **P1.3 Provider protocol** `providers/base.py`: `ModelProvider` with `generate`, `stream`, and `get_capabilities`, plus a capability registry. Don't flatten provider differences (§4.1).
-  - [ ] P1.3.1 `providers/fake.py`: a deterministic scripted provider for all downstream tests.
+- [x] **P1.1 Scaffold the package** `core/intelligence/` (uv, `pyproject.toml`, `src/butler_runtime/`, `tests/`, ruff, `pytest --cov` with `fail_under = 80`).
+  - [x] P1.1.1 Isolation test: `butler_runtime` must not import `butler_intelligence`, and the reverse must also fail (R1).
+  - [x] P1.1.2 Add the package to `butler-verify-gate` (`run_gate.py`).
+- [x] **P1.2 Domain models** `api/messages.py`, `api/events.py`: Pydantic v2 mirrors of the P0.3 schemas, with a round-trip test against the shared fixtures.
+- [x] **P1.3 Provider protocol** `providers/base.py`: `ModelProvider` with `generate`, `stream`, and `get_capabilities`, plus a capability registry. Don't flatten provider differences (§4.1).
+  - [x] P1.3.1 `providers/fake.py`: a deterministic scripted provider for all downstream tests.
 - [ ] **P1.4 First adapter** (blocked on **D1**) `providers/<provider>.py`
-  - [ ] P1.4.1 Map `ModelRequest` to the provider request: messages, instructions, response schema, tools.
-  - [ ] P1.4.2 Map provider stream events to `ModelEvent`.
-  - [ ] P1.4.3 Error mapping to the P0.3.2 taxonomy. Retry with jittered backoff only for `rate_limited`/`unavailable`, with bounded attempts.
-  - [ ] P1.4.4 Structured output: validate against `response_schema`, and on failure return `schema_violation` (never pass unvalidated JSON through).
-  - [ ] P1.4.5 Usage and cost extraction into `ModelResponse.usage`.
-  - **Done when:** unit tests use recorded/fake HTTP (no live network in CI), and a manual `uv run python -m butler_runtime.dev_call` succeeds with a dev key.
-- [ ] **P1.5 Model profiles** `runtime/model_router.py`: named profiles (`chat.default`, `extract.structured`) resolved to provider and model in config, not hardcoded at call sites.
+  - [x] P1.4.1 Map `ModelRequest` to the provider request: messages, instructions, response schema, tools.
+  - [x] P1.4.2 Map provider stream events to `ModelEvent`.
+  - [x] P1.4.3 Error mapping to the P0.3.2 taxonomy. Retry with jittered backoff only for `rate_limited`/`unavailable`, with bounded attempts.
+  - [x] P1.4.4 Structured output: validate against `response_schema`, and on failure return `schema_violation` (never pass unvalidated JSON through).
+  - [x] P1.4.5 Usage and cost extraction into `ModelResponse.usage`.
+  - **Done when:** unit tests use recorded/fake HTTP (no live network in CI), and a manual `uv run python -m butler_runtime.dev_call` succeeds with a dev key. *(Mocked-HTTP tests pass. The manual call with a real key has not been run yet.)*
+- [x] **P1.5 Model profiles** `runtime/model_router.py`: named profiles (`chat.default`, `extract.structured`) resolved to provider and model in config, not hardcoded at call sites.
 
 ## P2 — Native integration: sidecar, stdio protocol, streaming
 
 **Owner:** `macos-engineer` + `bridge-engineer` · **Depends on:** P1.3 (fake provider is enough) · **Exit:** Swift starts the runtime, streams a fake response, cancels it, and recovers from a crash.
 
-- [ ] **P2.1 Python stdio server** `api/protocol.py`: length-prefixed frame reader and writer (R7), dispatch, per-request deadlines, cancellation by `id`, and stdout reserved for frames (lint/test that `print` is never used).
-- [ ] **P2.2 Swift module** `core/macos/Sources/ButlerIntelligenceHost/` (new SwiftPM target, ButlerCore-free of AppKit)
-  - [ ] P2.2.1 `RuntimeConnection.swift`: framing that reuses the bridge-host frame code (extract a shared helper rather than copying it), request correlation, and `AsyncThrowingStream` for events.
-  - [ ] P2.2.2 `RuntimeSupervisor.swift`: spawn with a scrubbed environment, `runtime.hello` version handshake, health ping, restart with backoff and a crash-loop breaker, and graceful `runtime.shutdown` on quit.
-  - [ ] P2.2.3 Generation counter: context change → generation bump → stale streams are cancelled and may not render (repo invariant).
-- [ ] **P2.3 Tests**
-  - [ ] P2.3.1 Swift Testing: framing round-trip, oversize-frame rejection, timeout, cancel mid-stream, child crash → restart → in-flight requests fail with a typed error.
-  - [ ] P2.3.2 Python: protocol fuzz with malformed frames (fail closed, never crash the loop).
-  - [ ] P2.3.3 `bridge_doctor.py --frame-selftest` (or a sibling `runtime_doctor.py`) covers the runtime channel.
+- [x] **P2.1 Python stdio server** `api/protocol.py`: length-prefixed frame reader and writer (R7), dispatch, per-request deadlines, cancellation by `id`, and stdout reserved for frames (lint/test that `print` is never used).
+- [x] **P2.2 Swift module** `core/macos/Sources/ButlerIntelligenceHost/` (new SwiftPM target, ButlerCore-free of AppKit)
+  - [x] P2.2.1 `RuntimeConnection.swift`: framing that reuses the bridge-host frame code (extract a shared helper rather than copying it), request correlation, and `AsyncThrowingStream` for events.
+  - [x] P2.2.2 `RuntimeSupervisor.swift`: spawn with a scrubbed environment, `runtime.hello` version handshake, health ping, restart with backoff and a crash-loop breaker, and graceful `runtime.shutdown` on quit.
+  - [x] P2.2.3 Generation counter: context change → generation bump → stale streams are cancelled and may not render (repo invariant).
+- [x] **P2.3 Tests**
+  - [x] P2.3.1 Swift Testing: framing round-trip, oversize-frame rejection, timeout, cancel mid-stream, child crash → restart → in-flight requests fail with a typed error.
+  - [x] P2.3.2 Python: protocol fuzz with malformed frames (fail closed, never crash the loop).
+  - [x] P2.3.3 `bridge_doctor.py --frame-selftest` (or a sibling `runtime_doctor.py`) covers the runtime channel.
 
 ## P3 — Credentials, permissions, and privacy boundary
 

@@ -9,6 +9,7 @@ let package = Package(
     products: [
         .library(name: "ButlerCore", targets: ["ButlerCore"]),
         .library(name: "ButlerMacHostKit", targets: ["ButlerMacHostKit"]),
+        .library(name: "ButlerIntelligenceHost", targets: ["ButlerIntelligenceHost"]),
         .executable(name: "ButlerMacHost", targets: ["ButlerMacHost"]),
         .executable(name: "butler-bridge-host", targets: ["ButlerBridgeHost"])
     ],
@@ -29,6 +30,11 @@ let package = Package(
             ],
             path: "Sources/ButlerMacHost"
         ),
+        .target(
+            name: "ButlerIntelligenceHost",
+            dependencies: ["ButlerCore"],
+            path: "Sources/ButlerIntelligenceHost"
+        ),
         .executableTarget(
             name: "ButlerMacHost",
             dependencies: [
@@ -47,6 +53,11 @@ let package = Package(
             name: "ButlerCoreTests",
             dependencies: ["ButlerCore"],
             path: "Tests/ButlerCoreTests"
+        ),
+        .testTarget(
+            name: "ButlerIntelligenceHostTests",
+            dependencies: ["ButlerCore", "ButlerIntelligenceHost"],
+            path: "Tests/ButlerIntelligenceHostTests"
         ),
         .testTarget(
             name: "ButlerMacHostTests",

@@ -21,14 +21,10 @@ public enum NativeMessagingFraming {
         case truncatedPayload
     }
 
-    public static let maxFrameBytes: UInt32 = 1_048_576
+    public static let maxFrameBytes = UInt32(LengthPrefixedFrame.maxBodyBytes)
 
     public static func encode(_ envelope: BridgeEnvelope) throws -> Data {
-        let payload = try JSONEncoder().encode(envelope)
-        var length = UInt32(payload.count).littleEndian
-        var frame = Data(bytes: &length, count: 4)
-        frame.append(payload)
-        return frame
+        try LengthPrefixedFrame.encode(envelope)
     }
 
     public static func readFrame(from fd: Int32) throws -> BridgeEnvelope? {
