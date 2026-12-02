@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""
+Validates every shared fixture against its JSON Schema (Draft 2020-12), including the
+type-dependent payload rules in shared/bridge/envelope.schema.json.
+
+  uv run --with jsonschema python3 shared/schemas/validate_fixtures.py
+"""
+import json, pathlib, sys
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+repo = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2])
+schemas_dir = repo / "shared/schemas"
+bridge_dir = repo / "shared/bridge"
+
+schemas = {p.name: json.loads(p.read_text()) for p in schemas_dir.glob("*.schema.json")}
+# The envelope lives with the bridge protocol; register it under its historical file name too,
+# since its $id and the payload $refs are location-independent.
+schemas["BridgeEnvelope.schema.json"] = json.loads((bridge_dir / "envelope.schema.json").read_text())
+registry = Registry().with_resources(
+    [(s["$id"], Resource.from_contents(s)) for s in schemas.values()] +
+    [(name, Resource.from_contents(s)) for name, s in schemas.items()]
+)
+
+
+def check(schema_name: str, fixtures: pathlib.Path) -> int:
+    v = Draft202012Validator(schemas[schema_name], registry=registry)
+    bad = 0
+    for kind in ("valid", "invalid"):
+        for f in sorted((fixtures / kind).glob("*.json")):
+            ok = not list(v.iter_errors(json.loads(f.read_text())))
+            if ok != (kind == "valid"):
+                bad += 1
+                print(f"MISMATCH {fixtures.relative_to(repo)}/{kind}/{f.name}")
+    return bad
+
+
+bad = (
+    check("BridgeEnvelope.schema.json", bridge_dir / "fixtures")
+    + check("WorkflowDraft.schema.json", schemas_dir / "fixtures/workflow-draft")
+    + check("WorkflowDraftAck.schema.json", schemas_dir / "fixtures/workflow-draft-ack")
+)
+print("PASS: all fixtures agree with schemas" if not bad else f"FAIL: {bad} mismatches")
+sys.exit(1 if bad else 0)

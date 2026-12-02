@@ -1,13 +1,15 @@
 # butler-bridge protocol
 
-The contract between the Chrome extension and Butler for Mac. This folder is the source of truth; the Zod schemas in `core/chrome/workflow-mirror/src/contracts/bridge.ts` and the Swift types in `core/macos/Sources/ButlerCore/Contracts/` mirror it, and conformance tests on both sides prove they agree.
+The contract between the Chrome extension and Butler for Mac. This folder is the source of truth. The Zod schemas in `core/chrome/workflow-mirror/src/contracts/bridge.ts` and the Swift types in `core/macos/Sources/ButlerCore/Contracts/` (`BridgePayload.swift`, `BridgePayloads.swift`, `WorkflowDraft.swift`) mirror it, and both apps' test suites load the same fixtures to prove they agree.
 
-| File | What it is |
+| Path | What it is |
 |---|---|
-| `envelope.schema.json` | The frame every message travels in. |
-| `messages.json` | Catalogue of message types: who sends each, its payload schema, and the expected reply. |
-| `payloads/*.schema.json` | One JSON Schema per typed payload. All are closed (`additionalProperties: false`). |
-| `fixtures/valid/`, `fixtures/invalid/` | Golden envelopes. Every implementation must accept each valid fixture and reject each invalid one. |
+| `envelope.schema.json` | The frame every message travels in, with the `type` enum. Its `$id` is location-independent, so `$ref`s resolve by URL. |
+| `payloads/<Type>.schema.json` | One closed JSON Schema per message type (`additionalProperties: false`). |
+| `fixtures/valid/` | One envelope per message type. Must parse on both sides; Swift must re-encode it to identical JSON. |
+| `fixtures/invalid/` | Envelope-level violations. Both Zod and Swift reject every one. |
+| `fixtures/invalid-payload/` | `<type>_missing_field`, `<type>_wrong_type`, `<type>_extra_field` per type. Both reject every one. `workflow_draft` and `workflow_draft_ack` keep their own sets in `shared/schemas/fixtures/workflow-draft*`. |
+| `identity.json` | The extension's pinned public key and ID, used by the Native Messaging manifest. |
 
 ## Transport
 
@@ -15,64 +17,52 @@ The contract between the Chrome extension and Butler for Mac. This folder is the
 Chrome service worker ── connectNative("com.metacogna.butler.bridge")
    │  Native Messaging stdio: 4-byte little-endian length, then UTF-8 JSON. Max 1 MiB per frame.
    ▼
-butler-bridge-host   (Butler.app/Contents/Helpers; Chrome starts one per connection; relays frames unchanged)
+butler-bridge-host   (Butler.app/Contents/Helpers; one per connection; relays frames, emits host_status)
    ▼
 ~/Library/Application Support/Butler/bridge.sock   (AF_UNIX, mode 0600, same-UID peers only)
    ▼
 BridgeServerActor    (inside Butler.app; validates, applies, replies, and pushes)
 ```
 
-No TCP, HTTP or WebSocket port is ever opened. The Native Messaging manifest pins `allowed_origins` to the extension's ID.
-
-## Envelope
-
-| Field | Rule |
-|---|---|
-| `protocolVersion` | Always `1`. Anything else is dropped. |
-| `msgId` | Unique per message. |
-| `sourceClient` | `chrome`, `vscode` or `macos`. Chrome drops any inbound frame not from `macos`. |
-| `generation` | The Mac's controller generation. Chrome adopts it from `hello_ack`. |
-| `sentAtMs` | Sender's clock, milliseconds. |
-| `type` | One of the catalogue's types. |
-| `butlerInitiated` | Set on anything Butler itself caused, so it is never learned from. |
-| `payload` | An object. Typed messages must match their payload schema exactly. |
+No TCP, HTTP or WebSocket port is ever opened. Butler for Mac writes the Native Messaging manifest for every installed Chromium browser at launch, pinned to the extension ID in `identity.json`.
 
 ## Messages
 
-| Type | From | Payload | Reply |
+| Type | From | Purpose | Reply |
 |---|---|---|---|
-| `hello` | Chrome | none | `hello_ack` |
-| `hello_ack` | Mac | `consent` | none |
-| `consent_update` | either | `consent` (partial) | none |
-| `activity_sync` | Chrome | `activity-sync` | none |
-| `workflow_saved` | Chrome | `workflow-saved` | `workflow_ack` |
-| `workflow_ack` | Mac | `workflow-ack` | none |
-| `context_event`, `candidate_offer`, `candidate_clear`, `preview_decision`, `execute_action`, `action_result` | see `messages.json` | untyped (legacy) | see `messages.json` |
+| `hello` | Chrome | Open a session; carries the client kind | `hello_ack` (or an unsupported-version ack) |
+| `hello_ack` | Mac | Consent the Mac owns, supported versions | none |
+| `consent_update` | either | Partial consent change; the Mac also pushes it unprompted | none |
+| `context_event` | Chrome | Structural place on a granted site (learning on only) | `candidate_offer` or `candidate_clear` |
+| `candidate_offer`, `candidate_clear` | Mac | One suggestion at a time, generation-gated | none |
+| `preview_decision`, `execute_action` | Chrome | Open or dismiss the offered suggestion | `action_result` |
+| `action_result` | Mac | Outcome, stamped `butlerInitiated` | none |
+| `host_status` | bridge host | The Mac app isn't reachable | none |
+| `workflow_draft` | Chrome | A recording the user saved | `workflow_draft_ack` |
+| `workflow_draft_ack` | Mac | `accepted`, or `rejected` with `invalid_payload`, `paused` or `storage_failed` | none |
+| `activity_sync` | Chrome | Revisioned snapshot of runs and mode | none |
 
 ## Rules both sides follow
 
-1. **The Mac owns consent.** `enabled`, `learningEnabled` and `consentGeneration` are decided on the Mac. Chrome mirrors them from `hello_ack` and from any pushed `consent_update`; a change Chrome makes is sent as `consent_update`, and the Mac's next push wins. A new `consentGeneration`, or learning turning off, means Chrome discards everything it learned.
-2. **The Mac can push.** It keeps a registry of connected clients and broadcasts `consent_update` whenever the user changes consent on the Mac. All writes to a connection go through the actor, so a reply and a push never interleave.
-3. **Activity is a snapshot, latest wins.** `activity_sync` carries a `revision` that increases within one Chrome session. The Mac ignores anything not newer than what it has, resets on `hello`, and keeps activity in memory only. Chrome debounces it (400 ms) and sends no runs while paused.
-4. **Saved workflows are an outbox.** Chrome keeps each draft with `syncedAtMs: null` until a `workflow_ack` with `status: "saved"` arrives, and resends unsynced drafts on every connect. The Mac stores each as `wf_chrome_<draftId>`, so a resend is an idempotent upsert.
-5. **Names, never addresses.** Payloads carry site display names ("GitHub"), readable places ("GitHub pull request") and workflow names. Never URLs, paths with identifiers, page text, or keystrokes. Closed schemas make a smuggled field a hard rejection on both sides, not a silent drop (see `fixtures/invalid/activity-sync-url-smuggled.json`).
-6. **Reject, don't repair.** A malformed payload is refused whole and logged without its contents. A consent change is never applied in part.
-
-## Untyped legacy messages
-
-`context_event`, `candidate_offer`, `candidate_clear`, `preview_decision`, `execute_action` and `action_result` predate this folder and still carry free-form payloads. Typing them is tracked in [`docs/engineering-intelligence/operations/bridge-status.md`](../../docs/engineering-intelligence/operations/bridge-status.md).
+1. **The Mac owns consent.** `enabled`, `learningEnabled` and `consentGeneration` are decided on the Mac. Chrome mirrors them from `hello_ack` and from any pushed `consent_update`, and ignores a stale generation. A new generation, or learning turning off on either side, means both discard what they learned.
+2. **The Mac can push.** It keeps a registry of connections and broadcasts `consent_update` (and candidate changes) without being asked.
+3. **Activity is a snapshot, latest wins.** `activity_sync.revision` increases within one Chrome session. The Mac ignores anything not newer, resets on `hello`, and keeps activity in memory only. Chrome debounces it (400 ms) and sends no runs while paused.
+4. **Saved recordings are an outbox.** Chrome keeps each recording until `workflow_draft_ack` says `accepted`, and resends on every connect. `paused` and `storage_failed` keep it queued; `invalid_payload` stops resending.
+5. **Names and structure, never content.** Runs carry site names and workflow names. Steps carry structural paths (`/:owner/:repo/pull/:id`) and the kind of control clicked. Never full URLs, query strings, page text or keystrokes. Closed schemas make a smuggled field a hard rejection on both sides (see `fixtures/invalid-payload/activity_sync_extra_field.json`).
+6. **Reject, don't repair.** A malformed payload is refused whole and logged without its contents.
 
 ## Changing the protocol
 
-1. Add or change the payload schema in `payloads/` and the entry in `messages.json`. A new type also goes in the `type` enum of `envelope.schema.json` and in `.agents/skills/butler-contracts/resources/canonical-schemas.json`.
-2. Add at least one valid and one invalid fixture.
-3. Mirror it in Zod (`src/contracts/bridge.ts`, `PAYLOAD_SCHEMAS`) and in Swift (`BridgePayloads.swift`, conforming to `StrictBridgePayload`, plus `BridgeEnvelope.MessageType`).
-4. Run both conformance suites and the contract checker:
+1. Add or change `payloads/<Type>.schema.json` and the `type` enum in `envelope.schema.json`; update `.agents/skills/butler-contracts/resources/canonical-schemas.json` to match.
+2. Add `fixtures/valid/<type>.json` and the three `fixtures/invalid-payload/<type>_*.json` files.
+3. Mirror it in Zod (`BRIDGE_MESSAGE_TYPES`, the payload schema, `BRIDGE_PAYLOAD_SCHEMAS`, the envelope union, `BridgePayloadByType`) and in Swift (`BridgeEnvelope.MessageType`, the payload struct with `rejectUnknownKeys`, the `BridgePayload` cases).
+4. Run the suites; the fixture counts are derived from the type list, so a missing fixture fails:
 
 ```sh
-cd core/chrome/workflow-mirror && bunx vitest run src/contracts/bridge.conformance.test.ts
-cd core/macos && swift test --filter BridgeConformance
+cd core/chrome/workflow-mirror && bun run test:unit
+cd core/macos && swift test --filter BridgeContract
 python3 .agents/skills/butler-contracts/scripts/check_contracts.py
+uv run --with jsonschema python3 shared/schemas/validate_fixtures.py
 ```
 
-A breaking change (removing a field, narrowing a type, changing meaning) needs `protocolVersion: 2` and an ADR in `docs/engineering-intelligence/adr/`.
+A breaking change (removing a field, narrowing a type, changing meaning) needs a new `protocolVersion` and an ADR in `docs/engineering-intelligence/adr/`.

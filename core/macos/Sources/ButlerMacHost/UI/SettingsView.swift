@@ -9,14 +9,17 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: ButlerTheme.Space.md) {
-                group("Connect Chrome") {
-                    Text("Paste the Butler extension’s ID from chrome://extensions.")
+                group("Chrome connection") {
+                    // Butler sets this up at launch for every Chromium browser; Repair re-runs it.
+                    Text(viewModel.nativeMessagingStatus)
                         .font(PanelFont.caption).foregroundStyle(ButlerTheme.muted)
-                    HStack {
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Repair Chrome connection") { Task { await viewModel.syncNativeMessagingHosts() } }
+                        .buttonStyle(QuietButtonStyle())
+                    DisclosureGroup("Another extension build") {
                         TextField("Extension ID", text: $viewModel.chromeExtensionID).textFieldStyle(.roundedBorder)
-                        Button("Connect") { Task { await viewModel.installNativeMessagingManifest() } }
-                            .buttonStyle(PrimaryButtonStyle())
                     }
+                    .font(PanelFont.caption)
                 }
                 group("AI drafting") {
                     Text(viewModel.hasGeminiCredential

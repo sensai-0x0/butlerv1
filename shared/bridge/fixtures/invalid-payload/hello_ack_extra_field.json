@@ -1,0 +1,14 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_hello_ack",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "hello_ack",
+  "payload": {
+    "enabled": true,
+    "learningEnabled": false,
+    "consentGeneration": 2,
+    "extraField": true
+  }
+}

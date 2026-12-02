@@ -2,7 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { motion } from 'motion/react';
 import { SITE_PRESETS } from '@/core/sites';
 import type { Settings, SettingsPatch } from '@/core/settings';
-import { SPRING } from '@/ui/tokens';
+import { TRANSITION } from '@/ui/tokens';
 import { Switch } from './Switch';
 import { releaseSites, requestSites } from './permissions';
 
@@ -43,7 +43,7 @@ export function ActionsSheet({ settings, onPatch, onSitesChanged, onClose }: Pro
       aria-label="Actions"
       initial={{ y: 8, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={SPRING.ui}
+      transition={TRANSITION.base}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();

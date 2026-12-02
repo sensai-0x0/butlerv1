@@ -1,0 +1,24 @@
+{"workspace_id":"ws_personal_001","workspace_type":"personal","name":"Developer 01 Personal","owner_user_id":"usr_001","organisation_id":null}
+{"workspace_id":"ws_personal_002","workspace_type":"personal","name":"Developer 02 Personal","owner_user_id":"usr_002","organisation_id":null}
+{"workspace_id":"ws_personal_003","workspace_type":"personal","name":"Developer 03 Personal","owner_user_id":"usr_003","organisation_id":null}
+{"workspace_id":"ws_personal_004","workspace_type":"personal","name":"Developer 04 Personal","owner_user_id":"usr_004","organisation_id":null}
+{"workspace_id":"ws_personal_005","workspace_type":"personal","name":"Developer 05 Personal","owner_user_id":"usr_005","organisation_id":null}
+{"workspace_id":"ws_personal_006","workspace_type":"personal","name":"Developer 06 Personal","owner_user_id":"usr_006","organisation_id":null}
+{"workspace_id":"ws_personal_007","workspace_type":"personal","name":"Developer 07 Personal","owner_user_id":"usr_007","organisation_id":null}
+{"workspace_id":"ws_personal_008","workspace_type":"personal","name":"Developer 08 Personal","owner_user_id":"usr_008","organisation_id":null}
+{"workspace_id":"ws_personal_009","workspace_type":"personal","name":"Developer 09 Personal","owner_user_id":"usr_009","organisation_id":null}
+{"workspace_id":"ws_personal_010","workspace_type":"personal","name":"Developer 10 Personal","owner_user_id":"usr_010","organisation_id":null}
+{"workspace_id":"ws_personal_011","workspace_type":"personal","name":"Developer 11 Personal","owner_user_id":"usr_011","organisation_id":null}
+{"workspace_id":"ws_personal_012","workspace_type":"personal","name":"Developer 12 Personal","owner_user_id":"usr_012","organisation_id":null}
+{"workspace_id":"ws_personal_013","workspace_type":"personal","name":"Developer 13 Personal","owner_user_id":"usr_013","organisation_id":null}
+{"workspace_id":"ws_personal_014","workspace_type":"personal","name":"Developer 14 Personal","owner_user_id":"usr_014","organisation_id":null}
+{"workspace_id":"ws_personal_015","workspace_type":"personal","name":"Developer 15 Personal","owner_user_id":"usr_015","organisation_id":null}
+{"workspace_id":"ws_personal_016","workspace_type":"personal","name":"Developer 16 Personal","owner_user_id":"usr_016","organisation_id":null}
+{"workspace_id":"ws_personal_017","workspace_type":"personal","name":"Developer 17 Personal","owner_user_id":"usr_017","organisation_id":null}
+{"workspace_id":"ws_personal_018","workspace_type":"personal","name":"Developer 18 Personal","owner_user_id":"usr_018","organisation_id":null}
+{"workspace_id":"ws_personal_019","workspace_type":"personal","name":"Developer 19 Personal","owner_user_id":"usr_019","organisation_id":null}
+{"workspace_id":"ws_personal_020","workspace_type":"personal","name":"Developer 20 Personal","owner_user_id":"usr_020","organisation_id":null}
+{"workspace_id":"ws_org_01","workspace_type":"organisation","name":"Northstar Labs","owner_user_id":"usr_001","organisation_id":"org_01"}
+{"workspace_id":"ws_org_02","workspace_type":"organisation","name":"Cinder Systems","owner_user_id":"usr_006","organisation_id":"org_02"}
+{"workspace_id":"ws_org_03","workspace_type":"organisation","name":"Harbour Digital","owner_user_id":"usr_011","organisation_id":"org_03"}
+{"workspace_id":"ws_org_04","workspace_type":"organisation","name":"Juniper Works","owner_user_id":"usr_016","organisation_id":"org_04"}

@@ -1,0 +1,287 @@
+{
+  "draftId": "d3",
+  "name": "Long",
+  "createdAtMs": 1,
+  "steps": [
+    {
+      "stepId": "s0",
+      "at": 0,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s1",
+      "at": 1,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s2",
+      "at": 2,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s3",
+      "at": 3,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s4",
+      "at": 4,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s5",
+      "at": 5,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s6",
+      "at": 6,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s7",
+      "at": 7,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s8",
+      "at": 8,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s9",
+      "at": 9,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s10",
+      "at": 10,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s11",
+      "at": 11,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s12",
+      "at": 12,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s13",
+      "at": 13,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s14",
+      "at": 14,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s15",
+      "at": 15,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s16",
+      "at": 16,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s17",
+      "at": 17,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s18",
+      "at": 18,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s19",
+      "at": 19,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s20",
+      "at": 20,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s21",
+      "at": 21,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s22",
+      "at": 22,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s23",
+      "at": 23,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s24",
+      "at": 24,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s25",
+      "at": 25,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s26",
+      "at": 26,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s27",
+      "at": 27,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s28",
+      "at": 28,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s29",
+      "at": 29,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s30",
+      "at": 30,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s31",
+      "at": 31,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s32",
+      "at": 32,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s33",
+      "at": 33,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s34",
+      "at": 34,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s35",
+      "at": 35,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s36",
+      "at": 36,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s37",
+      "at": 37,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s38",
+      "at": 38,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    },
+    {
+      "stepId": "s39",
+      "at": 39,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/:owner"
+    }
+  ]
+}

@@ -2,9 +2,12 @@ import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'rea
 import { AnimatePresence, motion } from 'motion/react';
 import type { PresenceView } from '@/contracts/messages';
 import type { SettingsPatch } from '@/core/settings';
+import { COPY } from '@/ui/copy.generated';
+import { TRANSITION } from '@/ui/tokens';
 import { ActionsSheet } from './ActionsSheet';
 import { BrandMark } from './BrandMark';
 import { BuildingPanel } from './BuildingPanel';
+import { CandidateCard } from './CandidateCard';
 import { Footer } from './Footer';
 import { Home } from './Home';
 import { ModeDial } from './ModeDial';
@@ -77,8 +80,8 @@ function Shell({ view }: { view: PresenceView }) {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.14 }}
-              className="px-1.5 py-2"
+              transition={TRANSITION.fast}
+              className="space-y-2 px-1.5 py-2"
             >
               {paused ? (
                 <Paused onResume={() => patch({ enabled: true })} />
@@ -90,7 +93,16 @@ function Shell({ view }: { view: PresenceView }) {
                   onDiscard={() => send({ type: 'discard-recording' })}
                 />
               ) : (
-                <Home view={view} onChooseSites={() => setScreen('actions')} />
+                <>
+                  {view.candidate && (
+                    <CandidateCard
+                      candidate={view.candidate}
+                      onOpen={() => send({ type: 'candidate-decision', choice: 'open' })}
+                      onDismiss={() => send({ type: 'candidate-decision', choice: 'dismiss' })}
+                    />
+                  )}
+                  <Home view={view} onChooseSites={() => setScreen('actions')} />
+                </>
               )}
             </motion.div>
           </AnimatePresence>
@@ -99,6 +111,8 @@ function Shell({ view }: { view: PresenceView }) {
 
       <Footer
         bridge={view.bridge}
+        offline={view.bridgeOffline}
+        paused={paused}
         unsyncedDrafts={view.drafts.unsynced}
         actionsOpen={screen === 'actions'}
         onToggleActions={toggleActions}
@@ -110,13 +124,13 @@ function Shell({ view }: { view: PresenceView }) {
 function Paused({ onResume }: { onResume: () => void }) {
   return (
     <div className="space-y-2 px-2 py-3">
-      <p className="text-[12.5px]">Butler is paused. Nothing is being watched or recorded.</p>
+      <p className="text-[12.5px]">{COPY.pausedMessage}</p>
       <button
         type="button"
         onClick={onResume}
         className="h-7 rounded-[var(--radius-sm)] bg-ink px-3 text-[12.5px] font-medium text-surface"
       >
-        Resume Butler
+        {COPY.pausedResume}
       </button>
     </div>
   );

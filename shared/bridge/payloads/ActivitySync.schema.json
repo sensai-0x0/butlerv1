@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/ActivitySync.schema.json",
+  "title": "ActivitySyncPayload",
+  "description": "Chrome -> Mac. A revisioned snapshot of what Butler sees in Chrome. The Mac keeps the highest revision per Chrome session (reset by hello) and holds it in memory only. Site and workflow names only, never URLs; runs are empty while enabled is false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["revision", "enabled", "mode", "recordingSteps", "runs"],
+  "properties": {
+    "revision": { "type": "integer", "minimum": 0 },
+    "enabled": { "type": "boolean" },
+    "mode": { "type": "string", "enum": ["listening", "building"] },
+    "recordingSteps": { "type": "integer", "minimum": 0 },
+    "runs": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["startedAt", "endedAt", "live", "stepCount", "sites", "workflow"],
+        "properties": {
+          "startedAt": { "type": "integer", "minimum": 0 },
+          "endedAt": { "type": "integer", "minimum": 0 },
+          "live": { "type": "boolean" },
+          "stepCount": { "type": "integer", "minimum": 1 },
+          "sites": { "type": "array", "maxItems": 8, "items": { "type": "string" } },
+          "workflow": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "name", "confidence"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "name": { "type": "string" },
+                  "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

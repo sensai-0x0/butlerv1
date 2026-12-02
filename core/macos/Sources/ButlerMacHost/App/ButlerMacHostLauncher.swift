@@ -37,7 +37,7 @@ public enum ButlerMacHostLauncher {
             controller: controller,
             consentStore: keychain,
             actionRunner: actionRunner,
-            library: store
+            draftSink: store
         )
         let viewModel = ButlerConsoleViewModel(
             controller: controller,

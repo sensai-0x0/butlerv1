@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { SPRING } from '@/ui/tokens';
+import { TRANSITION } from '@/ui/tokens';
 
 type Props = Readonly<{
   label: string;
@@ -32,7 +32,7 @@ export function Switch({ label, description, checked, disabled, onChange }: Prop
           justifyContent: checked ? 'flex-end' : 'flex-start',
         }}
       >
-        <motion.span layout transition={SPRING.ui} className="block size-[14px] rounded-full bg-surface" />
+        <motion.span layout transition={TRANSITION.base} className="block size-[14px] rounded-full bg-surface" />
       </span>
     </button>
   );

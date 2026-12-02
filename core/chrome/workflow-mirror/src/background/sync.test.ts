@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('wxt/browser', () => ({ browser: {} }));
+vi.mock('@/lib/log', () => ({ log: { warn: vi.fn(), error: vi.fn() } }));
 
-import { ActivitySyncPayloadSchema, WorkflowSavedPayloadSchema } from '@/contracts/bridge';
+import { ActivitySyncPayloadSchema, WorkflowDraftPayloadSchema } from '@/contracts/bridge';
 import type { RunView } from '@/core/runs';
-import { toActivityPayload, toSavedPayload } from './sync';
-import type { Draft } from './store';
+import { MacSync, toActivityPayload, toDraftPayload } from './sync';
+import type { Draft, Store } from './store';
+import type { BridgeClient } from './bridge';
 
 const run: RunView = {
   id: 'r1',
@@ -17,8 +19,21 @@ const run: RunView = {
   workflow: { id: 'wf_005', name: 'Bug triage', confidence: 0.97 },
 };
 
+const draft: Draft = {
+  id: 'd1',
+  name: 'Triage',
+  createdAt: 10,
+  recognizedWorkflowId: 'wf_005',
+  syncedAtMs: null,
+  rejected: false,
+  steps: [
+    { id: 's1', at: 1, kind: 'visit', site: 'GitHub', path: '/:owner/:repo/pull/:id' },
+    { id: 's2', at: 2, kind: 'click', site: 'GitHub', path: '/:owner/:repo/pull/:id', target: 'button' },
+  ],
+};
+
 describe('toActivityPayload', () => {
-  it('produces a payload the bridge contract accepts', () => {
+  it('produces a payload the bridge contract accepts, without run ids', () => {
     const payload = toActivityPayload({ enabled: true, mode: 'listening', recordingSteps: 0, runs: [run] }, 4);
     expect(ActivitySyncPayloadSchema.parse(payload).runs[0]?.workflow?.name).toBe('Bug triage');
     expect(payload.runs[0]).not.toHaveProperty('id');
@@ -30,18 +45,59 @@ describe('toActivityPayload', () => {
   });
 });
 
-describe('toSavedPayload', () => {
-  it('describes steps as readable places, never raw paths', () => {
-    const draft: Draft = {
-      id: 'd1',
-      name: 'Triage',
-      createdAt: 10,
-      recognizedWorkflowId: 'wf_005',
-      syncedAtMs: null,
-      steps: [{ id: 's', at: 1, kind: 'visit', site: 'GitHub', path: '/:owner/:repo/pull/:id' }],
-    };
-    const payload = WorkflowSavedPayloadSchema.parse(toSavedPayload(draft));
-    expect(payload.steps[0]).toEqual({ kind: 'visit', site: 'GitHub', place: 'GitHub pull request' });
-    expect(JSON.stringify(payload)).not.toContain('/:owner');
+describe('toDraftPayload', () => {
+  it('produces a workflow_draft the contract accepts, carrying structural paths only', () => {
+    const payload = WorkflowDraftPayloadSchema.parse(toDraftPayload(draft));
+    expect(payload.steps.map((s) => s.stepId)).toEqual(['s1', 's2']);
+    expect(payload.steps[1]?.target).toBe('button');
+    expect(payload).not.toHaveProperty('recognizedWorkflowId');
+  });
+});
+
+describe('MacSync outbox', () => {
+  function harness() {
+    const sent: string[] = [];
+    const store = {
+      markDraftSynced: vi.fn(),
+      markDraftRejected: vi.fn(),
+      unsyncedDrafts: () => [draft],
+    } as unknown as Store;
+    const bridge = {
+      status: 'connected',
+      send: (type: string) => {
+        sent.push(type);
+        return true;
+      },
+    } as unknown as BridgeClient;
+    const sync = new MacSync(bridge, store, () => ({ enabled: true, mode: 'listening', recordingSteps: 0, runs: [] }));
+    return { sync, store, sent };
+  }
+
+  it('resends queued drafts and a fresh activity snapshot on connect', () => {
+    const { sync, sent } = harness();
+    sync.onConnected();
+    expect(sent).toEqual(['workflow_draft', 'activity_sync']);
+  });
+
+  it('clears a draft only when the Mac accepts it', () => {
+    const { sync, store } = harness();
+    sync.handleAck({ draftId: 'd1', status: 'accepted' });
+    expect(store.markDraftSynced).toHaveBeenCalledWith('d1', expect.any(Number));
+  });
+
+  it('keeps a draft queued when the Mac is paused, and drops it when invalid', () => {
+    const { sync, store } = harness();
+    sync.handleAck({ draftId: 'd1', status: 'rejected', reason: 'paused' });
+    expect(store.markDraftSynced).not.toHaveBeenCalled();
+    expect(store.markDraftRejected).not.toHaveBeenCalled();
+    sync.handleAck({ draftId: 'd1', status: 'rejected', reason: 'invalid_payload' });
+    expect(store.markDraftRejected).toHaveBeenCalledWith('d1');
+  });
+
+  it('ignores a malformed acknowledgement', () => {
+    const { sync, store } = harness();
+    sync.handleAck({ draftId: 'd1', status: 'rejected' });
+    expect(store.markDraftSynced).not.toHaveBeenCalled();
+    expect(store.markDraftRejected).not.toHaveBeenCalled();
   });
 });

@@ -21,7 +21,7 @@ public actor EncryptedStore: StorePort {
     private static let envelopeVersion: UInt8 = 1
     private static let headerLength = 4 + 1 + 8 // magic(4) + version(1) + keyID(8)
 
-    private let dbPool: DatabasePool
+    let dbPool: DatabasePool
     private let dbURL: URL
     private let encryptionKey: SymmetricKey
     private let keyID: Data
@@ -235,6 +235,30 @@ public actor EncryptedStore: StorePort {
             _ = keyID
         }
 
+        migrator.registerMigration("v3_routines_history") { db in
+            // Saved routines (task-uiux 6.3) and applied-change history (Phase 3 retention).
+            // Payloads are sealed like every other table; history never stores the text itself.
+            try db.create(table: "routines", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("updated_at", .text).notNull()
+                t.column("payload", .blob).notNull()
+            }
+            try db.create(table: "history_entries", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+        }
+
+        migrator.registerMigration("v4_workflow_drafts") { db in
+            // Building-mode recordings received from Chrome over butler-bridge (workflow_draft).
+            try db.create(table: "workflow_drafts", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("created_at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+        }
+
         try migrator.migrate(dbPool)
     }
 
@@ -285,7 +309,7 @@ public actor EncryptedStore: StorePort {
         return mac.map { String(format: "%02x", $0) }.joined()
     }
 
-    private func seal<T: Encodable>(_ value: T) throws -> Data {
+    func seal<T: Encodable>(_ value: T) throws -> Data {
         let raw = try JSONEncoder().encode(value)
         let sealed = try AES.GCM.seal(raw, using: encryptionKey)
         guard let combined = sealed.combined else {
@@ -323,7 +347,7 @@ public actor EncryptedStore: StorePort {
     }
 
     /// Per-row decode isolation: skips corrupt/unreadable rows instead of wiping entire list views.
-    private func decodeRows<T: Decodable>(_ blobs: [Data], as type: T.Type, table: String) -> [T] {
+    func decodeRows<T: Decodable>(_ blobs: [Data], as type: T.Type, table: String) -> [T] {
         var results: [T] = []
         results.reserveCapacity(blobs.count)
         for blob in blobs {

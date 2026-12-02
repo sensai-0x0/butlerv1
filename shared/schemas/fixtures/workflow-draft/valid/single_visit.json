@@ -1,0 +1,14 @@
+{
+  "draftId": "d2",
+  "name": "Check inbox",
+  "createdAtMs": 0,
+  "steps": [
+    {
+      "stepId": "s1",
+      "at": 0,
+      "kind": "visit",
+      "site": "Linear",
+      "path": "/inbox"
+    }
+  ]
+}

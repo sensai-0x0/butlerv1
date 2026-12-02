@@ -5,22 +5,21 @@
 
 ## Context
 
-The envelope schema lived among domain entities in `shared/schemas/`, and `payload` was an open object. Each side read fields ad hoc. When payload types were added, three definitions existed (JSON Schema, Zod, Swift `Codable`) with no test that they agreed. Writing a conformance test immediately found two disagreements: Zod silently *stripped* an unknown field from runs and consent instead of rejecting it, and Swift's `Codable` silently ignored unknown keys. A payload carrying a URL would have been accepted.
+The bridge envelope lived among domain entities in `shared/schemas/`, with `payload` as an open object, and each side read fields ad hoc. `develop` (SUN-15) then typed every payload in JSON Schema, Zod and Swift, with shared fixtures both apps load. A parallel effort on this branch found the same risk from the other direction: a payload carrying an unexpected field (for example a URL) was silently stripped by non-strict Zod and ignored by plain Swift `Codable` instead of being refused.
 
 ## Decision
 
-- The protocol lives in `shared/bridge/`: `envelope.schema.json`, `messages.json` (the catalogue), `payloads/*.schema.json`, and `fixtures/{valid,invalid}/`.
-- Every payload schema is closed. Zod uses `.strict()`; Swift types conform to `StrictBridgePayload`, which rejects unknown keys at every object path before decoding.
-- Both apps run the same fixtures: `bridge.conformance.test.ts` (Ajv for JSON Schema, plus Zod) and `BridgeConformanceTests.swift`. Both check that their message-type enum equals the catalogue.
-- `check_contracts.py` scans `shared/bridge/` and verifies every catalogued payload file exists.
+- The protocol lives in `shared/bridge/`: `envelope.schema.json`, `payloads/<Type>.schema.json`, `fixtures/{valid,invalid,invalid-payload}/`, and `identity.json`. Domain entities stay in `shared/schemas/`.
+- Every payload schema is closed. Zod uses `.strict()`; every Swift payload rejects unknown keys in `init(from:)` (`rejectUnknownKeys`).
+- Both apps run the same fixtures (`bridge.test.ts`, `BridgeContractTests.swift`). Fixture counts are derived from the message-type list, so a new type without fixtures fails the build.
+- `check_contracts.py` checks the envelope's `type` enum against the canonical contract and that every payload schema is closed; `validate_fixtures.py` checks fixtures against the JSON Schemas.
 
 ## Alternatives considered
 
-- **Generate Zod and Swift from JSON Schema.** Removes duplication, but generated Swift `Codable` is awkward, and validation rules such as trimming need hand code anyway. Shared fixtures catch drift without a code generator.
+- **Generate Zod and Swift from JSON Schema.** Removes duplication, but generated Swift `Codable` is awkward and refinements need hand code anyway. Shared fixtures catch drift without a generator.
 - **Protocol Buffers.** Strong typing and versioning, but a toolchain on both sides for a dozen local messages, and harder to read in a log.
 
 ## Consequences
 
-- Adding a message means a schema, fixtures, a Zod schema and a Swift type; the README lists the steps. The conformance tests fail until all four agree.
-- Privacy rules become testable data: `activity-sync-url-smuggled.json` and `workflow-saved-keystroke-step.json` must be rejected by every implementation.
-- Six legacy messages are still untyped and are listed as such in the catalogue.
+- Adding a message means a schema, four fixtures, a Zod schema and a Swift type; `shared/bridge/README.md` lists the steps, and the suites fail until all agree.
+- Privacy rules become testable data: `activity_sync_extra_field.json` carries a smuggled URL that every implementation must reject.

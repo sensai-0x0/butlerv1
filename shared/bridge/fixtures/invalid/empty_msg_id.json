@@ -1,0 +1,9 @@
+{
+  "protocolVersion": 1,
+  "msgId": "",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "hello",
+  "payload": {}
+}

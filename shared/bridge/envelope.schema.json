@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://butler.metacogna.local/schemas/bridge/envelope.schema.json",
+  "$id": "https://butler.metacogna.local/schemas/BridgeEnvelope.schema.json",
   "title": "BridgeEnvelope",
   "description": "Typed IPC frame exchanged over butler-bridge (Native Messaging stdio <-> 0600 UID-verified bridge.sock).",
   "type": "object",
@@ -51,16 +51,62 @@
         "execute_action",
         "action_result",
         "consent_update",
-        "activity_sync",
-        "workflow_saved",
-        "workflow_ack"
+        "host_status",
+        "workflow_draft",
+        "workflow_draft_ack",
+        "activity_sync"
       ]
     },
     "butlerInitiated": {
       "type": "boolean"
     },
+    "inReplyTo": {
+      "type": "string",
+      "minLength": 1
+    },
     "payload": {
-      "type": "object"
+      "type": "object",
+      "description": "Message-specific body. Per-type payload schemas live under shared/bridge/payloads/ and workflow_draft/workflow_draft_ack are also validated via allOf."
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "workflow_draft"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "WorkflowDraft.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "workflow_draft_ack"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "WorkflowDraftAck.schema.json"
+          }
+        }
+      }
+    }
+  ]
 }

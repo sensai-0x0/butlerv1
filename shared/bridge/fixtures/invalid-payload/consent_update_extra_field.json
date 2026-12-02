@@ -1,0 +1,13 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_consent_update",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "consent_update",
+  "payload": {
+    "enabled": true,
+    "learningEnabled": false,
+    "extraField": true
+  }
+}

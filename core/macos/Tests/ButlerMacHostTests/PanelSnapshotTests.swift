@@ -23,8 +23,8 @@ struct PanelSnapshotTests {
         )
     }
 
-    private func sampleActivity(nowMs: Int64) -> ChromeActivity {
-        ChromeActivity(
+    private func sampleActivity(nowMs: Int64) -> ActivitySyncPayload {
+        ActivitySyncPayload(
             revision: 1,
             enabled: true,
             mode: .listening,
@@ -44,7 +44,7 @@ struct PanelSnapshotTests {
 
     /// Renders through a real NSHostingView so AppKit controls and scroll views draw as they do in the app.
     private func render(_ viewModel: ButlerConsoleViewModel, name: String, dark: Bool, into dir: URL) throws {
-        let host = NSHostingView(rootView: ButlerPanelView(viewModel: viewModel))
+        let host = NSHostingView(rootView: WorkflowMirrorView(viewModel: viewModel))
         host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         host.frame = NSRect(x: 0, y: 0, width: ButlerTheme.Panel.macWidth, height: ButlerTheme.Panel.macHeight)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -67,10 +67,14 @@ struct PanelSnapshotTests {
             home.bridgeListening = true
             home.applyChromeActivity(sampleActivity(nowMs: nowMs))
             home.savedWorkflows = [
-                ChromeSavedWorkflow(draftId: "d1", name: "Morning triage", recognizedWorkflowId: "wf_005", createdAtMs: 1,
-                                    steps: [ChromeSavedStep(kind: .visit, site: "Linear", place: "Linear issue"),
-                                            ChromeSavedStep(kind: .switchTab, site: "Claude", place: "Claude chat"),
-                                            ChromeSavedStep(kind: .visit, site: "Linear", place: "Linear issue")]).asWorkflow()
+                Workflow(
+                    workflowID: "wf_meeting_note_to_project",
+                    name: "Meeting note to project update",
+                    trigger: "Explicit capture of meeting note",
+                    steps: WorkflowPlanner.makeMeetingNoteToProjectUpdatePlan(sourceRef: "fixture://note.md"),
+                    confidence: 1,
+                    createdFrom: .userSaved
+                )
             ]
             try render(home, name: "home", dark: dark, into: dir)
 

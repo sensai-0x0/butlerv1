@@ -4,3 +4,7 @@ plans/
 __pycache__/
 *.pyc
 data/synthetic/*.jsonl
+worktrees/*
+.butler-intelligence/
+.coverage
+.venv/

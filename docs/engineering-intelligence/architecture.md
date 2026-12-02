@@ -17,7 +17,8 @@ Butler is two local apps and an offline training pipeline. Butler for Mac is the
 │        │                 ToolRegistry (6-step gate) ── ActionRunner     │
 │        ▼                 WorkflowPlanner (DAG)       SafeValidator      │
 │ ButlerConsoleViewModel ── EncryptedStore (GRDB, AES-GCM) ── Keychain    │
-│ ButlerPanelView (SwiftUI) Connectors: notes folder, Projects DB, LLM   │
+│ WorkflowMirrorView,       Connectors: notes folder, Projects DB, LLM   │
+│ ButlerPanelView (assist), Routines, Accessibility reader               │
 └────────────────────────────────────────────────────────────────────────┘
           ▲ models (JSON)
 ┌─────────┴── mlOps (offline) ──────────────────────────────────────────┐
@@ -44,7 +45,7 @@ Butler is two local apps and an offline training pipeline. Butler for Mac is the
 2. **The store reduces it.** `reducePresence` appends to the trail (max 60), to the recording while building, and to habit counts only while learning is on. Steps Butler caused are ignored.
 3. **Runs are derived, not stored.** On every view, `describeRuns` splits the trail at pauses over 10 minutes and asks the recognizer to name each run. It names one only when at least two distinct sites are present and confidence ≥ 0.85; otherwise "Not a workflow yet".
 4. **The popup and the Mac see the same picture.** The popup gets a Zod-validated `PresenceView` over a port. `MacSync` sends the Mac a debounced `activity_sync`.
-5. **Saving a recording** creates a draft, sends `workflow_saved`, and keeps the draft in the outbox until `workflow_ack`. The Mac stores it in the workflow library.
+5. **Saving a recording** creates a draft, sends `workflow_draft`, and keeps it in the outbox until `workflow_draft_ack` says `accepted`. The Mac stores it with the Chrome drafts in the routine library.
 6. **A meeting note becomes a project update** only through the review flow: plan → read steps through the gate → extraction with source lines → `describe_schema` → field diff → user approval → idempotent write with a rollback snapshot.
 
 ## Invariants that span components

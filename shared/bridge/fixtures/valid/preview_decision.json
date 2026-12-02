@@ -1,0 +1,11 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_preview_decision",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "preview_decision",
+  "payload": {
+    "choice": "dismiss"
+  }
+}

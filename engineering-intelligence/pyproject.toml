@@ -1,0 +1,48 @@
+[project]
+name = "butler-intelligence"
+version = "0.1.0"
+description = "Local-first engineering intelligence for Butler agents: capture, reflect, govern, retrieve, evaluate."
+readme = "README.md"
+requires-python = ">=3.12"
+# Runtime is stdlib-only on purpose: Claude Code hooks import this package
+# directly from src/ without a virtualenv, so it must never need an install.
+dependencies = []
+
+[project.scripts]
+butler-intel = "butler_intelligence.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/butler_intelligence"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers"
+
+[tool.coverage.run]
+source = ["butler_intelligence"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

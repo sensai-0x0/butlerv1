@@ -1,8 +1,21 @@
 @import 'tailwindcss';
-@import '../../ui/theme.generated.css';
+@import '../../ui/tokens.generated.css';
 
-/* Colours, radii and type sizes come from shared/design/tokens.json (see theme.generated.css),
-   the same file that drives the Mac app, so both surfaces stay identical. */
+/* Popup aliases over the generated tokens (shared/design/tokens.json → build_tokens.py), the
+   same file that drives Butler for Mac. Enso green = listening (accent), seal red = recording. */
+:root {
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --listen: var(--accent);
+  /* Behind the logo: nothing in light mode, a paper disc in dark mode. */
+  --plate: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --plate: var(--text-primary);
+  }
+}
 
 @theme inline {
   --color-surface: var(--surface);
@@ -14,7 +27,7 @@
   --color-record: var(--record);
   --color-on-accent: var(--on-accent);
   /* The system face (SF Pro on macOS) matches Butler for Mac and the rest of the desktop. */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
 }
 
 html,

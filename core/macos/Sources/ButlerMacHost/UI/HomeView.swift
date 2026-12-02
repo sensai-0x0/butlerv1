@@ -80,9 +80,7 @@ struct HomeView: View {
         ForEach(viewModel.savedWorkflows) { workflow in
             PanelRow(
                 title: workflow.name,
-                subtitle: workflow.workflowID.hasPrefix("wf_chrome_")
-                    ? "\(workflow.steps.count) steps, recorded in Chrome"
-                    : "\(workflow.steps.count) steps",
+                subtitle: "\(workflow.steps.count) steps",
                 leading: { BeadThread(count: workflow.steps.count, live: false) }
             )
             .contextMenu {

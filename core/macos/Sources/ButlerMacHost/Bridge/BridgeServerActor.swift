@@ -11,12 +11,9 @@ public enum BridgeUIEvent: Sendable {
     case candidateCleared(generation: Int)
     case consentChanged(enabled: Bool, learningEnabled: Bool)
     case actionExecuted(OpenResult)
-    /// Latest live activity from Chrome. In memory only.
-    case chromeActivity(ChromeActivity)
-    /// A workflow recorded in Chrome was stored in the library.
-    case workflowSavedFromChrome(Workflow)
-    /// Number of connected bridge clients changed (Chrome opened or closed).
-    case clientsChanged(Int)
+    case workflowDraftReceived(name: String)
+    /// Latest live activity from Chrome. In memory only; never persisted.
+    case chromeActivity(ActivitySyncPayload)
 }
 
 /// Native Messaging frame codec (4-byte little-endian uint32 length prefix + UTF-8 JSON).
@@ -37,6 +34,13 @@ public enum NativeMessagingFraming {
     }
 
     public static func readFrame(from fd: Int32) throws -> BridgeEnvelope? {
+        guard let body = try readFrameBody(from: fd) else { return nil }
+        return try JSONDecoder().decode(BridgeEnvelope.self, from: body)
+    }
+
+    /// Reads one length-prefixed frame body without decoding it. Nil on clean EOF;
+    /// throws `FramingError` for a bad length or truncation.
+    public static func readFrameBody(from fd: Int32) throws -> Data? {
         var lengthBytes = [UInt8](repeating: 0, count: 4)
         let headerRead = Self.readExact(fd: fd, buffer: &lengthBytes, count: 4)
         if headerRead == 0 {
@@ -58,7 +62,7 @@ public enum NativeMessagingFraming {
         guard bodyRead == Int(length) else {
             throw FramingError.truncatedPayload
         }
-        return try JSONDecoder().decode(BridgeEnvelope.self, from: Data(payload))
+        return Data(payload)
     }
 
     public static func writeFrame(_ envelope: BridgeEnvelope, to fd: Int32) throws {
@@ -103,24 +107,26 @@ public actor BridgeServerActor {
     private let controller: Controller
     private let consentStore: ConsentStorePort
     private let actionRunner: ActionRunnerPort?
+    private let draftSink: WorkflowDraftSink?
     private let clock: ClockPort
-    private let library: StorePort?
-    /// Connected bridge clients, so the Mac can push changes without being asked.
-    private var clients: Set<Int32> = []
+    private var uiEventHandler: (@Sendable (BridgeUIEvent) async -> Void)?
     /// Highest `activity_sync` revision seen in this Chrome session; older ones are stale.
     private var lastActivityRevision = -1
-    private var uiEventHandler: (@Sendable (BridgeUIEvent) async -> Void)?
     private var listenFD: Int32 = -1
     private let acceptQueue = DispatchQueue(label: "com.metacogna.butler.bridge.accept", qos: .userInitiated)
-    private let clientQueue = DispatchQueue(label: "com.metacogna.butler.bridge.client", qos: .userInitiated, attributes: .concurrent)
+    private var connections: [UUID: BridgeConnection] = [:]
+    private let expirySleeper: @Sendable (Int64) async -> Void
 
     public init(
         socketURL: URL? = nil,
         controller: Controller,
         consentStore: ConsentStorePort,
         actionRunner: ActionRunnerPort? = nil,
-        library: StorePort? = nil,
-        clock: ClockPort = SystemClock()
+        draftSink: WorkflowDraftSink? = nil,
+        clock: ClockPort = SystemClock(),
+        expirySleeper: @escaping @Sendable (Int64) async -> Void = { ms in
+            try? await Task.sleep(nanoseconds: UInt64(max(ms, 0)) * 1_000_000)
+        }
     ) {
         if let socketURL {
             self.socketURL = socketURL
@@ -131,8 +137,9 @@ public actor BridgeServerActor {
         self.controller = controller
         self.consentStore = consentStore
         self.actionRunner = actionRunner
-        self.library = library
+        self.draftSink = draftSink
         self.clock = clock
+        self.expirySleeper = expirySleeper
     }
 
     public func setUIEventHandler(_ handler: @escaping @Sendable (BridgeUIEvent) async -> Void) {
@@ -145,6 +152,11 @@ public actor BridgeServerActor {
 
     public var socketPath: String {
         socketURL.path
+    }
+
+    /// Clients currently connected (each Chrome profile's helper is one connection).
+    public var connectionCount: Int {
+        connections.count
     }
 
     public func start() throws {
@@ -198,9 +210,8 @@ public actor BridgeServerActor {
         bridgeLogger.info("Butler bridge listening on AF_UNIX socket")
 
         let server = self
-        let cQueue = clientQueue
         acceptQueue.async {
-            Self.runAcceptLoop(serverFD: fd, clientQueue: cQueue, server: server)
+            Self.runAcceptLoop(serverFD: fd, server: server)
         }
     }
 
@@ -210,14 +221,11 @@ public actor BridgeServerActor {
             Darwin.close(listenFD)
             listenFD = -1
         }
+        connections.values.forEach { $0.close() }
         unlink(socketURL.path)
     }
 
-    private nonisolated static func runAcceptLoop(
-        serverFD: Int32,
-        clientQueue: DispatchQueue,
-        server: BridgeServerActor
-    ) {
+    private nonisolated static func runAcceptLoop(serverFD: Int32, server: BridgeServerActor) {
         while true {
             let clientFD = Darwin.accept(serverFD, nil, nil)
             if clientFD < 0 {
@@ -234,126 +242,169 @@ public actor BridgeServerActor {
                 continue
             }
 
-            clientQueue.async {
-                Self.runClientLoop(fd: clientFD, server: server)
+            let connection = BridgeConnection(fd: clientFD)
+            Task { await server.serve(connection) }
+        }
+    }
+
+    /// Owns one connection for its lifetime: registers it, answers each frame in order,
+    /// and forgets it when the client goes away.
+    private func serve(_ connection: BridgeConnection) async {
+        connections[connection.id] = connection
+        for await item in connection.frames() {
+            switch item {
+            case let .envelope(envelope):
+                await receive(envelope, from: connection)
+            case let .unsupportedVersion(msgId):
+                let ack = await unsupportedVersionEnvelope(inReplyTo: msgId)
+                connection.send(ack)
             }
         }
+        connections[connection.id] = nil
+        connection.finish()
     }
 
-    private nonisolated static func runClientLoop(fd: Int32, server: BridgeServerActor) {
-        Self.blocking { await server.register(fd) }
-        defer {
-            Self.blocking { await server.unregister(fd) }
-            Darwin.close(fd)
+    private func receive(_ envelope: BridgeEnvelope, from connection: BridgeConnection) async {
+        if envelope.type == .hello {
+            connection.sourceClient = envelope.sourceClient
         }
-        while let incoming = try? NativeMessagingFraming.readFrame(from: fd) {
-            Self.blocking {
-                if let reply = await server.handleEnvelope(incoming) {
-                    await server.write(reply, to: fd)
-                }
-            }
+        let reply = await handleEnvelope(envelope)
+        if let reply {
+            connection.send(reply)
         }
+        await relayToOthers(after: envelope, reply: reply, from: connection)
     }
 
-    /// Runs async work from the blocking client thread and waits for it.
-    private nonisolated static func blocking(_ work: @escaping @Sendable () async -> Void) {
-        let sem = DispatchSemaphore(value: 0)
-        Task {
-            await work()
-            sem.signal()
-        }
-        sem.wait()
-    }
-
-    private func register(_ fd: Int32) async {
-        clients.insert(fd)
-        await uiEventHandler?(.clientsChanged(clients.count))
-    }
-
-    private func unregister(_ fd: Int32) async {
-        clients.remove(fd)
-        await uiEventHandler?(.clientsChanged(clients.count))
-    }
-
-    /// All writes go through the actor so a reply and a broadcast never interleave on one fd.
-    private func write(_ envelope: BridgeEnvelope, to fd: Int32) {
-        do {
-            try NativeMessagingFraming.writeFrame(envelope, to: fd)
-        } catch {
-            bridgeLogger.error("Bridge write failed; dropping client")
-            clients.remove(fd)
+    /// Keeps every other client in step with a change one client caused.
+    private func relayToOthers(after envelope: BridgeEnvelope, reply: BridgeEnvelope?, from connection: BridgeConnection) async {
+        switch envelope.typedPayload {
+        case .consentUpdate:
+            broadcast(await consentEnvelope(), excluding: connection.id)
+        case let .previewDecision(decision) where decision.choice == .dismiss:
+            broadcast(await candidateClearEnvelope(reason: "dismissed"), excluding: connection.id)
+        case .contextEvent where reply?.type == .candidateClear:
+            broadcast(await candidateClearEnvelope(reason: "no_matching_candidate"), excluding: connection.id)
+        default:
+            break
         }
     }
 
-    public var connectedClientCount: Int { clients.count }
+    /// Sends a frame to every connected client, optionally only one client type.
+    /// Clients that haven't said hello yet only receive unfiltered broadcasts.
+    public func broadcast(
+        _ envelope: BridgeEnvelope,
+        to client: BridgeEnvelope.SourceClient? = nil,
+        excluding excludedID: UUID? = nil
+    ) {
+        for connection in connections.values where connection.id != excludedID {
+            if let client, connection.sourceClient != client { continue }
+            connection.send(envelope)
+        }
+    }
 
-    /// Pushes Mac-owned consent to every connected client. Called when the user changes it here.
+    /// Pushes the Mac's current consent to every client. Call after any pause, resume,
+    /// learning change, or history purge so no client keeps learning on stale consent.
     public func broadcastConsent() async {
-        let envelope = BridgeEnvelope(
+        broadcast(await consentEnvelope())
+    }
+
+    /// Clears the active candidate everywhere once its TTL has passed.
+    public func sweepExpiredCandidate() async {
+        guard await controller.expireIfNeeded() else { return }
+        let clear = await candidateClearEnvelope(reason: "expired")
+        broadcast(clear)
+        await uiEventHandler?(.candidateCleared(generation: clear.generation))
+    }
+
+    private func scheduleExpirySweep(for candidate: Candidate) {
+        let delay = candidate.expiresAtMs - clock.nowMs()
+        let sleeper = expirySleeper
+        Task { [weak self] in
+            await sleeper(delay)
+            await self?.sweepExpiredCandidate()
+        }
+    }
+
+    private func unsupportedVersionEnvelope(inReplyTo: String?) async -> BridgeEnvelope {
+        BridgeEnvelope(
             msgId: UUID().uuidString,
             sourceClient: .macos,
             generation: await controller.generation,
             sentAtMs: clock.nowMs(),
-            type: .consentUpdate,
-            payload: await consentPayload()
+            inReplyTo: inReplyTo,
+            typedPayload: .helloAck(HelloAckPayload(supportedVersions: [1]))
         )
-        for fd in clients {
-            write(envelope, to: fd)
-        }
     }
 
-    private func consentPayload() async -> [String: JSONValue] {
-        [
-            "enabled": .bool(await controller.enabled),
-            "learningEnabled": .bool(await consentStore.isLearningEnabled()),
-            "consentGeneration": .int(await consentStore.currentConsentGeneration())
-        ]
+    private func consentEnvelope() async -> BridgeEnvelope {
+        BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            typedPayload: .consentUpdate(
+                ConsentUpdatePayload(
+                    enabled: await controller.enabled,
+                    learningEnabled: await consentStore.isLearningEnabled(),
+                    consentGeneration: await consentStore.currentConsentGeneration()
+                )
+            )
+        )
+    }
+
+    private func candidateClearEnvelope(reason: String, inReplyTo: String? = nil) async -> BridgeEnvelope {
+        BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            inReplyTo: inReplyTo,
+            typedPayload: .candidateClear(CandidateClearPayload(reason: reason))
+        )
     }
 
     public func handleEnvelope(_ envelope: BridgeEnvelope) async -> BridgeEnvelope? {
-        guard envelope.protocolVersion == 1 else { return nil }
+        guard envelope.protocolVersion == 1 else {
+            return await unsupportedVersionEnvelope(inReplyTo: envelope.msgId)
+        }
         let gen = await controller.generation
         let enabled = await controller.enabled
         let learning = await consentStore.isLearningEnabled()
         let consentGen = await consentStore.currentConsentGeneration()
 
-        switch envelope.type {
+        switch envelope.typedPayload {
         case .hello:
+            // A new Chrome session restarts its activity revisions from zero.
             lastActivityRevision = -1
             return BridgeEnvelope(
                 msgId: UUID().uuidString,
                 sourceClient: .macos,
                 generation: gen,
                 sentAtMs: clock.nowMs(),
-                type: .helloAck,
-                payload: [
-                    "enabled": .bool(enabled),
-                    "learningEnabled": .bool(learning),
-                    "consentGeneration": .int(consentGen)
-                ]
+                inReplyTo: envelope.msgId,
+                typedPayload: .helloAck(
+                    HelloAckPayload(
+                        enabled: enabled,
+                        learningEnabled: learning,
+                        consentGeneration: consentGen
+                    )
+                )
             )
 
-        case .contextEvent:
-            let rootKey = envelope.payload["rootKey"]?.stringValue ?? "chrome"
-            let contextKey = envelope.payload["contextKey"]?.stringValue ?? "tab"
-            let origin = envelope.payload["origin"]?.stringValue
-            let normalizedPath = envelope.payload["normalizedPath"]?.stringValue
-            let domVersion = envelope.payload["domVersion"]?.intValue ?? 1
-            let capturedText = envelope.payload["selectionText"]?.stringValue
-                ?? envelope.payload["noteText"]?.stringValue
-                ?? ""
-            let sourceRef = envelope.payload["url"]?.stringValue
-                ?? (origin.flatMap { orig in normalizedPath.map { "\(orig)\($0)" } })
-                ?? "chrome://\(contextKey)"
+        case let .contextEvent(ctx):
+            let capturedText = ctx.selectionText ?? ctx.noteText ?? ""
+            let sourceRef = ctx.url
+                ?? (ctx.origin.flatMap { orig in ctx.normalizedPath.map { "\(orig)\($0)" } })
+                ?? "chrome://\(ctx.contextKey)"
 
             let snapshot = SourceSnapshot(
-                rootKey: rootKey,
-                contextKey: contextKey,
-                origin: origin,
-                normalizedPath: normalizedPath,
-                domVersion: domVersion,
-                isFocused: envelope.payload["isFocused"]?.boolValue ?? true,
-                version: domVersion,
+                rootKey: ctx.rootKey,
+                contextKey: ctx.contextKey,
+                origin: ctx.origin,
+                normalizedPath: ctx.normalizedPath,
+                domVersion: ctx.domVersion,
+                isFocused: ctx.isFocused,
+                version: ctx.domVersion,
                 generation: envelope.generation,
                 capturedAtMs: clock.nowMs()
             )
@@ -363,15 +414,15 @@ public actor BridgeServerActor {
                 butlerInitiated: envelope.butlerInitiated ?? false
             ) { snap, expiresAtMs in
                 let trimmed = capturedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                let isSupportedHost = (origin?.contains("notion.so") == true)
-                    || (origin?.contains("linear.app") == true)
-                    || (origin?.contains("docs.google.com") == true)
+                let isSupportedHost = (ctx.origin?.contains("notion.so") == true)
+                    || (ctx.origin?.contains("linear.app") == true)
+                    || (ctx.origin?.contains("docs.google.com") == true)
                 guard !trimmed.isEmpty || isSupportedHost else {
                     return nil
                 }
                 let reason = !trimmed.isEmpty
                     ? "Explicit Chrome selection ready for 'Meeting note to project update'"
-                    : "Supported connector page detected (\(origin ?? "web"))"
+                    : "Supported connector page detected (\(ctx.origin ?? "web"))"
                 return Candidate(
                     id: "cand_\(UUID().uuidString.prefix(8))",
                     source: snap,
@@ -392,15 +443,16 @@ public actor BridgeServerActor {
                     sourceClient: .macos,
                     generation: updatedGen,
                     sentAtMs: clock.nowMs(),
-                    type: .candidateClear,
-                    payload: ["reason": .string("no_matching_candidate")]
+                    inReplyTo: envelope.msgId,
+                    typedPayload: .candidateClear(CandidateClearPayload(reason: "no_matching_candidate"))
                 )
             }
 
+            scheduleExpirySweep(for: candidate)
             await uiEventHandler?(.contextCaptured(
                 noteText: capturedText,
                 sourceRef: sourceRef,
-                originURL: origin,
+                originURL: ctx.origin,
                 candidate: candidate
             ))
 
@@ -409,28 +461,29 @@ public actor BridgeServerActor {
                 sourceClient: .macos,
                 generation: await controller.generation,
                 sentAtMs: clock.nowMs(),
-                type: .candidateOffer,
-                payload: [
-                    "candidateId": .string(candidate.id),
-                    "targetSummary": .string(candidate.targetSummary),
-                    "targetKind": .string(candidate.targetKind.rawValue),
-                    "targetRef": .string(candidate.targetRef),
-                    "reason": .string(candidate.evidence.reason),
-                    "expiresAtMs": .int(Int(candidate.expiresAtMs)),
-                    "allowedAction": .string(candidate.action.rawValue)
-                ]
+                inReplyTo: envelope.msgId,
+                typedPayload: .candidateOffer(
+                    CandidateOfferPayload(
+                        candidateId: candidate.id,
+                        targetSummary: candidate.targetSummary,
+                        targetKind: candidate.targetKind,
+                        targetRef: candidate.targetRef,
+                        reason: candidate.evidence.reason,
+                        expiresAtMs: candidate.expiresAtMs,
+                        allowedAction: candidate.action
+                    )
+                )
             )
 
         case .previewDecision, .executeAction:
             let choice: PreviewChoice
-            if envelope.type == .executeAction {
+            switch envelope.typedPayload {
+            case .executeAction:
                 choice = .open
-            } else {
-                guard let rawChoice = envelope.payload["choice"]?.stringValue,
-                      let parsed = PreviewChoice(rawValue: rawChoice) else {
-                    return nil
-                }
-                choice = parsed
+            case let .previewDecision(decision):
+                choice = decision.choice
+            default:
+                return nil
             }
 
             let result = await controller.handlePreviewChoice(choice, actionRunner: actionRunner)
@@ -447,112 +500,64 @@ public actor BridgeServerActor {
                 sourceClient: .macos,
                 generation: result.generation,
                 sentAtMs: clock.nowMs(),
-                type: .actionResult,
                 butlerInitiated: true,
-                payload: [
-                    "candidateId": .string(result.candidateId),
-                    "status": .string(result.status.rawValue),
-                    "butlerInitiated": .bool(result.butlerInitiated ?? true)
-                ]
+                inReplyTo: envelope.msgId,
+                typedPayload: .actionResult(
+                    ActionResultPayload(
+                        candidateId: result.candidateId,
+                        status: result.status,
+                        butlerInitiated: result.butlerInitiated ?? true
+                    )
+                )
             )
 
-        case .consentUpdate:
-            // A malformed consent change is refused outright, never applied in part.
-            guard let consent = try? BridgePayloadCodec.decode(ConsentPayload.self, from: envelope.payload).validated() else {
-                bridgeLogger.error("Rejected malformed consent_update")
-                return nil
-            }
+        case let .consentUpdate(consent):
+            let newEnabled = consent.enabled ?? enabled
+            let newLearning = consent.learningEnabled ?? learning
             if let enabledFlag = consent.enabled {
                 await controller.setEnabled(enabledFlag)
             }
             if let learnFlag = consent.learningEnabled {
                 _ = try? await consentStore.setLearningEnabled(learnFlag)
             }
-            await uiEventHandler?(.consentChanged(
-                enabled: consent.enabled ?? enabled,
-                learningEnabled: consent.learningEnabled ?? learning
-            ))
+            await uiEventHandler?(.consentChanged(enabled: newEnabled, learningEnabled: newLearning))
             return nil
 
-        case .activitySync:
-            guard let activity = try? BridgePayloadCodec.decode(ChromeActivity.self, from: envelope.payload).validated() else {
-                bridgeLogger.error("Rejected malformed activity_sync")
-                return nil
-            }
-            guard activity.revision > lastActivityRevision else { return nil }
+        case let .workflowDraft(draft):
+            guard envelope.sourceClient == .chrome else { return nil }
+            let ack = await acceptWorkflowDraft(draft, enabled: enabled)
+            return BridgeEnvelope(
+                msgId: UUID().uuidString,
+                sourceClient: .macos,
+                generation: gen,
+                sentAtMs: clock.nowMs(),
+                inReplyTo: envelope.msgId,
+                typedPayload: .workflowDraftAck(ack)
+            )
+
+        case let .activitySync(activity):
+            guard envelope.sourceClient == .chrome, activity.revision > lastActivityRevision else { return nil }
             lastActivityRevision = activity.revision
             await uiEventHandler?(.chromeActivity(activity))
             return nil
-
-        case .workflowSaved:
-            return await handleWorkflowSaved(envelope.payload, generation: gen)
 
         default:
             return nil
         }
     }
 
-    private func handleWorkflowSaved(_ payload: [String: JSONValue], generation: Int) async -> BridgeEnvelope? {
-        let draftId = payload["draftId"]?.stringValue ?? ""
-        let status: WorkflowAckPayload.Status
+    /// Validates and stores a `workflow_draft`. Every draft gets an ack so Chrome can clear its
+    /// outbox or stop retrying; paused Butler rejects with a retryable reason.
+    private func acceptWorkflowDraft(_ draft: WorkflowDraft, enabled: Bool) async -> WorkflowDraftAck {
+        guard enabled else { return .rejected(draft.draftId, .paused) }
+        guard let draftSink else { return .rejected(draft.draftId, .storageFailed) }
         do {
-            let saved = try BridgePayloadCodec.decode(ChromeSavedWorkflow.self, from: payload).validated()
-            guard let library else { throw BridgePayloadError.malformed }
-            let workflow = saved.asWorkflow()
-            try await library.saveWorkflow(workflow)
-            await uiEventHandler?(.workflowSavedFromChrome(workflow))
-            status = .saved
+            try await draftSink.saveWorkflowDraft(draft)
         } catch {
-            bridgeLogger.error("Refused a workflow saved in Chrome")
-            status = .rejected
+            bridgeLogger.error("Saving workflow_draft failed.")
+            return .rejected(draft.draftId, .storageFailed)
         }
-        guard !draftId.isEmpty else { return nil }
-        return BridgeEnvelope(
-            msgId: UUID().uuidString,
-            sourceClient: .macos,
-            generation: generation,
-            sentAtMs: clock.nowMs(),
-            type: .workflowAck,
-            payload: WorkflowAckPayload(draftId: draftId, status: status).jsonPayload
-        )
-    }
-
-    /// Resolves the bundled `butler-bridge-host` binary inside `Butler.app/Contents/Helpers/`
-    /// or adjacent build directories during local development.
-    public static func resolveBundledHelperPath() -> String? {
-        let fm = FileManager.default
-        let candidates = [
-            Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/butler-bridge-host").path,
-            Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("butler-bridge-host").path,
-            Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("../Helpers/butler-bridge-host").standardized.path
-        ].compactMap { $0 }
-
-        for path in candidates where fm.isExecutableFile(atPath: path) {
-            return path
-        }
-        return nil
-    }
-
-    /// Writes the Chrome Native Messaging manifest pinned to explicit extension `allowed_origins`.
-    public static func installNativeMessagingManifest(
-        helperPath: String,
-        allowedOrigins: [String]
-    ) throws -> URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let hostsDir = appSupport
-            .appendingPathComponent("Google/Chrome/NativeMessagingHosts", isDirectory: true)
-        try FileManager.default.createDirectory(at: hostsDir, withIntermediateDirectories: true)
-
-        let manifestURL = hostsDir.appendingPathComponent("com.metacogna.butler.bridge.json")
-        let manifest: [String: Any] = [
-            "name": "com.metacogna.butler.bridge",
-            "description": "Butler local workflow companion bridge",
-            "path": helperPath,
-            "type": "stdio",
-            "allowed_origins": allowedOrigins
-        ]
-        let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
-        try data.write(to: manifestURL, options: .atomic)
-        return manifestURL
+        await uiEventHandler?(.workflowDraftReceived(name: draft.name))
+        return .accepted(draft.draftId)
     }
 }

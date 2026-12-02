@@ -23,8 +23,10 @@ export const DraftSchema = z.object({
   createdAt: z.number(),
   steps: z.array(StepSchema),
   recognizedWorkflowId: z.string().nullable().default(null),
-  /** When Butler for Mac acknowledged it. Null means it is still in the outbox. */
+  /** When Butler for Mac accepted it. Null means it is still in the outbox. */
   syncedAtMs: z.number().nullable().default(null),
+  /** The Mac refused it as invalid; it stays saved here but is never resent. */
+  rejected: z.boolean().default(false),
 });
 export type Draft = z.infer<typeof DraftSchema>;
 
@@ -106,6 +108,7 @@ export class Store {
       steps: [...steps],
       recognizedWorkflowId,
       syncedAtMs: null,
+      rejected: false,
     };
     this.api.setState({ drafts: [draft, ...this.current.drafts].slice(0, MAX_DRAFTS) });
     return draft;
@@ -116,8 +119,14 @@ export class Store {
     this.api.setState({ drafts });
   }
 
+  markDraftRejected(draftId: string): void {
+    const drafts = this.current.drafts.map((d) => (d.id === draftId ? { ...d, rejected: true } : d));
+    this.api.setState({ drafts });
+  }
+
+  /** The outbox: saved, not yet accepted, and not refused as invalid. */
   unsyncedDrafts(): readonly Draft[] {
-    return this.current.drafts.filter((d) => d.syncedAtMs === null);
+    return this.current.drafts.filter((d) => d.syncedAtMs === null && !d.rejected);
   }
 
   private persist(next: StoreSnapshot, prev: StoreSnapshot): void {

@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_execute_action",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "execute_action",
+  "payload": {
+    "candidateId": "cand_1a2b3c4d",
+    "extraField": true
+  }
+}

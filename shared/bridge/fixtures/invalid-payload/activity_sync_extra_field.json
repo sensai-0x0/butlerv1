@@ -1,0 +1,25 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_activity_sync",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "activity_sync",
+  "payload": {
+    "revision": 1,
+    "enabled": true,
+    "mode": "listening",
+    "recordingSteps": 0,
+    "runs": [
+      {
+        "startedAt": 1,
+        "endedAt": 2,
+        "live": true,
+        "stepCount": 2,
+        "sites": ["GitHub", "Linear"],
+        "workflow": null,
+        "url": "https://github.com/acme/secret-repo/pull/42"
+      }
+    ]
+  }
+}

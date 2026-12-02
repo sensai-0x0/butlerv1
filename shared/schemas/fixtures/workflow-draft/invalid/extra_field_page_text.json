@@ -1,0 +1,15 @@
+{
+  "draftId": "bad",
+  "name": "Bad",
+  "createdAtMs": 1,
+  "steps": [
+    {
+      "stepId": "s1",
+      "at": 1,
+      "kind": "visit",
+      "site": "GitHub",
+      "path": "/x"
+    }
+  ],
+  "pageText": "secret body text"
+}

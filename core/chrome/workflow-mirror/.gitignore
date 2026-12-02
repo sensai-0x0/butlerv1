@@ -26,3 +26,10 @@ dist-ssr
 # WXT
 .output
 .wxt
+
+# Extension signing keys (public key lives in shared/bridge/identity.json)
+.keys
+*.pem
+
+# Test coverage output
+coverage

@@ -6,7 +6,7 @@ How we know Butler works, and how much each kind of evidence is worth. A green t
 
 | Level | What it shows | Where |
 |---|---|---|
-| 1. Contract conformance | Chrome and the Mac agree on every message | Shared fixtures in `shared/bridge/fixtures/`, run by Ajv + Zod and by Swift |
+| 1. Contract conformance | Chrome and the Mac agree on every message | Shared fixtures in `shared/bridge/fixtures/`, run by Zod, Swift and `validate_fixtures.py` (JSON Schema) |
 | 2. Unit and property tests | Pure logic is correct, bounded and deterministic | Vitest, Swift Testing, pytest |
 | 3. Parity | The shipped model runtime equals the trainer | `workflow-recognizer.fixture.json` |
 | 4. Offline model metrics | Accuracy on held-out synthetic data | `mlOps/reports/REPORT.md` |
@@ -20,9 +20,10 @@ Levels 1–5 run on every change. Nothing below level 7 is evidence that Butler 
 
 | Suite | Count | Covers | Run |
 |---|---|---|---|
-| Chrome unit | 70 | Anonymisation, presence reducer, runs, recognizer parity, settings and consent rules, sync payloads, bridge conformance, labels | `bun run test` |
-| Chrome e2e | 6 | Onboarding, listening, building by keyboard, ⌘K actions, pause; light and dark | `bun run test:e2e` |
-| Swift | 21 tests in 6 suites | Controller escape/dismiss, tool gate, store and rollback, bridge hello/offer/action, sync (revisions, idempotent saves, rejection), conformance fixtures, consent purge | `swift test` |
+| Chrome unit | 226 in 19 files | Contracts for every shared schema, bridge client (offline reasons, generation gating, version negotiation), candidate offers, anonymisation, presence reducer, runs, recognizer parity, settings and consent, sync and outbox, interaction state, labels | `bun run test:unit` |
+| Chrome e2e | 7 | Pinned extension ID, onboarding, listening, building by keyboard, ⌘K actions, pause; light and dark | `bun run test:e2e` |
+| Chrome a11y, smoke | 0 | Projects exist (axe-core, smoke) but have no tests yet | `bun run test:a11y`, `test:smoke` |
+| Swift | 133 in 27 suites | Controller, tool gate, store and rollback, bridge contract fixtures, push, activity sync, consent purge, native messaging installer, interaction and assist, panel, routines | `swift test` |
 | Python | 9 | Featurisation parity with TypeScript, split determinism and leakage, Markov backoff, export reproduces sklearn, loader validation, ground-truth audit | `uv run pytest -q` |
 | Guards | 3 | MV3 permissions and keystroke rules, macOS forbidden APIs, canonical contracts | `operations/verify.md` |
 

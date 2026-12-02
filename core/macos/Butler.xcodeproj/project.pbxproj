@@ -11,6 +11,10 @@
 		B10000020000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000020000000000000001 /* main.swift */; };
 		B10000030000000000000001 /* ButlerCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000030000000000000001 /* ButlerCoreTests.swift */; };
 		B10000040000000000000001 /* ButlerMacHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000040000000000000001 /* ButlerMacHostTests.swift */; };
+		B10000050000000000000001 /* BridgeContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000080000000000000001 /* BridgeContractTests.swift */; };
+		B10000060000000000000001 /* NativeMessagingInstallerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000090000000000000001 /* NativeMessagingInstallerTests.swift */; };
+		B10000080000000000000001 /* BridgePushTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F100000B0000000000000001 /* BridgePushTests.swift */; };
+		B10000070000000000000001 /* BridgeTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F100000A0000000000000001 /* BridgeTestSupport.swift */; };
 		B20000010000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000010000000000000001 /* ButlerCore */; };
 		B20000020000000000000001 /* ButlerMacHostKit in Frameworks */ = {isa = PBXBuildFile; productRef = P20000020000000000000001 /* ButlerMacHostKit */; };
 		B20000030000000000000001 /* ButlerCore in Frameworks */ = {isa = PBXBuildFile; productRef = P20000030000000000000001 /* ButlerCore */; };
@@ -55,6 +59,10 @@
 		F10000010000000000000001 /* AppEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEntry.swift; sourceTree = "<group>"; };
 		F10000020000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		F10000030000000000000001 /* ButlerCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButlerCoreTests.swift; sourceTree = "<group>"; };
+		F10000090000000000000001 /* NativeMessagingInstallerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMessagingInstallerTests.swift; sourceTree = "<group>"; };
+		F100000B0000000000000001 /* BridgePushTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgePushTests.swift; sourceTree = "<group>"; };
+		F100000A0000000000000001 /* BridgeTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeTestSupport.swift; sourceTree = "<group>"; };
+		F10000080000000000000001 /* BridgeContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeContractTests.swift; sourceTree = "<group>"; };
 		F10000040000000000000001 /* ButlerMacHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButlerMacHostTests.swift; sourceTree = "<group>"; };
 		F10000050000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F10000060000000000000001 /* Butler.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Butler.entitlements; sourceTree = "<group>"; };
@@ -160,6 +168,10 @@
 			isa = PBXGroup;
 			children = (
 				F10000040000000000000001 /* ButlerMacHostTests.swift */,
+				F10000080000000000000001 /* BridgeContractTests.swift */,
+				F10000090000000000000001 /* NativeMessagingInstallerTests.swift */,
+				F100000B0000000000000001 /* BridgePushTests.swift */,
+				F100000A0000000000000001 /* BridgeTestSupport.swift */,
 			);
 			path = ButlerMacHostTests;
 			sourceTree = "<group>";
@@ -307,6 +319,10 @@
 			files = (
 				B10000030000000000000001 /* ButlerCoreTests.swift in Sources */,
 				B10000040000000000000001 /* ButlerMacHostTests.swift in Sources */,
+				B10000050000000000000001 /* BridgeContractTests.swift in Sources */,
+				B10000060000000000000001 /* NativeMessagingInstallerTests.swift in Sources */,
+				B10000080000000000000001 /* BridgePushTests.swift in Sources */,
+				B10000070000000000000001 /* BridgeTestSupport.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

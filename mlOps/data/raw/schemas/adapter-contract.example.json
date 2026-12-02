@@ -1,0 +1,27 @@
+{
+  "adapter_contract_version": "1.0.0",
+  "integration": "<provider>",
+  "capabilities": [
+    "events.read",
+    "artifacts.read"
+  ],
+  "identity_resolution": {
+    "native_subject_field": "provider-specific",
+    "verification_required": true
+  },
+  "normalisation": {
+    "canonical_event_type": "required",
+    "preserve_native_event_id": true,
+    "preserve_native_payload_reference": true
+  },
+  "privacy": {
+    "enforce_user_exclusions": true,
+    "redact_before_cloud_sync": true,
+    "attach_permission_basis": true
+  },
+  "reliability": {
+    "idempotency_required": true,
+    "supports_cursor_checkpoint": true,
+    "supports_deletion_events": true
+  }
+}

@@ -35,4 +35,8 @@ export default tseslint.config(
     files: ['tests/e2e/**/*.ts'],
     rules: { 'react-hooks/rules-of-hooks': 'off' },
   },
+  {
+    files: ['*.config.ts', 'scripts/**/*.ts', 'tests/{smoke,e2e,a11y,e2e-suite}/**/*.ts'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
 )

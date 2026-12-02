@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/PreviewDecision.schema.json",
+  "title": "PreviewDecisionPayload",
+  "description": "Explicit user decision on a revealed candidate sent from the client to Butler for Mac.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["choice"],
+  "properties": {
+    "choice": {
+      "type": "string",
+      "enum": ["open", "dismiss", "cancel"]
+    },
+    "candidateId": { "type": "string", "minLength": 1 }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/ExecuteAction.schema.json",
+  "title": "ExecuteActionPayload",
+  "description": "Explicit execution trigger for an approved candidate action.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["candidateId"],
+  "properties": {
+    "candidateId": { "type": "string", "minLength": 1 }
+  }
+}

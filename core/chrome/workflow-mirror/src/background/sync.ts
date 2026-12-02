@@ -1,9 +1,8 @@
 import { log } from '@/lib/log';
-import { placeLabel } from '@/core/labels';
 import {
-  WorkflowAckPayloadSchema,
+  WorkflowDraftAckPayloadSchema,
   type ActivitySyncPayload,
-  type WorkflowSavedPayload,
+  type WorkflowDraftPayload,
 } from '@/contracts/bridge';
 import type { RunView } from '@/core/runs';
 import type { BridgeClient } from './bridge';
@@ -18,13 +17,20 @@ export type ActivityInput = Readonly<{
   runs: readonly RunView[];
 }>;
 
-export function toSavedPayload(draft: Draft): WorkflowSavedPayload {
+/** A saved recording as a `workflow_draft` (shared/bridge/payloads/WorkflowDraft.schema.json). */
+export function toDraftPayload(draft: Draft): WorkflowDraftPayload {
   return {
     draftId: draft.id,
     name: draft.name,
-    recognizedWorkflowId: draft.recognizedWorkflowId,
     createdAtMs: draft.createdAt,
-    steps: draft.steps.map((s) => ({ kind: s.kind, site: s.site, place: placeLabel(s.site, s.path) })),
+    steps: draft.steps.map((s) => ({
+      stepId: s.id,
+      at: s.at,
+      kind: s.kind,
+      site: s.site,
+      path: s.path,
+      ...(s.target ? { target: s.target } : {}),
+    })),
   };
 }
 
@@ -50,8 +56,10 @@ export function toActivityPayload(input: ActivityInput, revision: number): Activ
 
 /**
  * Keeps Butler for Mac in step with Chrome over butler-bridge:
- * - activity: a debounced, revisioned snapshot of runs and mode (latest wins on the Mac);
- * - saved workflows: an outbox of drafts, resent on every reconnect until acknowledged.
+ * - activity: a debounced, revisioned `activity_sync` snapshot (latest wins on the Mac);
+ * - saved recordings: an outbox of `workflow_draft`s, resent on every reconnect until the Mac
+ *   accepts them. A retryable rejection (paused, storage) keeps the draft queued; an
+ *   `invalid_payload` rejection takes it out so it is not resent forever.
  */
 export class MacSync {
   private revision = 0;
@@ -78,17 +86,24 @@ export class MacSync {
   }
 
   sendDraft(draft: Draft): void {
-    this.bridge.send('workflow_saved', toSavedPayload(draft));
+    this.bridge.send('workflow_draft', toDraftPayload(draft));
   }
 
   handleAck(payload: unknown): void {
-    const ack = WorkflowAckPayloadSchema.safeParse(payload);
+    const ack = WorkflowDraftAckPayloadSchema.safeParse(payload);
     if (!ack.success) {
-      log.warn('bridge workflow_ack rejected');
+      log.warn('bridge workflow_draft_ack rejected');
       return;
     }
-    if (ack.data.status === 'saved') this.store.markDraftSynced(ack.data.draftId, Date.now());
-    else log.warn('Mac refused a saved workflow');
+    const { draftId, status, reason } = ack.data;
+    if (status === 'accepted') {
+      this.store.markDraftSynced(draftId, Date.now());
+    } else if (reason === 'invalid_payload') {
+      log.error('Mac refused a saved workflow as invalid; it will not be resent');
+      this.store.markDraftRejected(draftId);
+    } else {
+      log.warn(`Mac deferred a saved workflow (${reason ?? 'unknown'}); it stays queued`);
+    }
   }
 
   private flushOutbox(): void {

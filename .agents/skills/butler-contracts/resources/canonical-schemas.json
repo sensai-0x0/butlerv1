@@ -189,9 +189,10 @@
           "execute_action",
           "action_result",
           "consent_update",
-          "activity_sync",
-          "workflow_saved",
-          "workflow_ack"
+          "host_status",
+          "workflow_draft",
+          "workflow_draft_ack",
+          "activity_sync"
         ]
       }
     },

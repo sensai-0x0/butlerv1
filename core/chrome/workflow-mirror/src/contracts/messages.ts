@@ -2,9 +2,20 @@ import { z } from 'zod';
 import { SettingsPatchSchema, SettingsSchema } from '@/core/settings';
 import { StepSchema } from '@/core/presence';
 import { RunViewSchema } from '@/core/runs';
+import { CandidateOfferSchema } from '@/background/candidate';
 
 export const BridgeStatusSchema = z.enum(['connected', 'connecting', 'offline']);
 export type BridgeStatus = z.infer<typeof BridgeStatusSchema>;
+
+/** Why the bridge is offline, so the popup can say what to do about it. */
+export const BridgeOfflineReasonSchema = z.enum([
+  'not_installed',
+  'not_allowed',
+  'mac_not_running',
+  'update_required',
+  'unknown',
+]);
+export type BridgeOfflineReason = z.infer<typeof BridgeOfflineReasonSchema>;
 
 /** Where the user is right now, across every window. Counts only, no titles. */
 export const WindowContextSchema = z.object({
@@ -27,13 +38,18 @@ export const PresenceViewSchema = z.object({
   settings: SettingsSchema,
   mode: z.enum(['listening', 'building']),
   bridge: BridgeStatusSchema,
+  /** Set only while `bridge` is 'offline'. */
+  bridgeOffline: BridgeOfflineReasonSchema.nullable(),
   context: WindowContextSchema,
   latest: StepSchema.nullable(),
   runs: z.array(RunViewSchema),
   recording: z.array(StepSchema),
   suggestedName: z.string().nullable(),
   patterns: z.array(PatternSchema),
+  /** Saved recordings; `unsynced` are still in the outbox for Butler for Mac. */
   drafts: z.object({ total: z.number().int().min(0), unsynced: z.number().int().min(0) }),
+  /** Active suggestion from Butler for Mac, if any (task-uiux 10.2). */
+  candidate: CandidateOfferSchema.nullable(),
 });
 export type PresenceView = z.infer<typeof PresenceViewSchema>;
 
@@ -43,6 +59,7 @@ export const PopupRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('save-recording'), name: z.string().trim().min(1).max(60) }),
   z.object({ type: z.literal('discard-recording') }),
   z.object({ type: z.literal('sites-changed') }),
+  z.object({ type: z.literal('candidate-decision'), choice: z.enum(['open', 'dismiss']) }),
 ]);
 
 export type PopupRequest = z.infer<typeof PopupRequestSchema>;

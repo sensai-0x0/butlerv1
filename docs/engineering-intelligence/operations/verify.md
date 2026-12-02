@@ -9,7 +9,7 @@ cd core/chrome/workflow-mirror
 bun install --frozen-lockfile
 bun run lint        # eslint + design-token staleness
 bun run typecheck
-bun run test        # unit, parity, bridge conformance
+bun run test:unit   # unit, parity, bridge contract against shared/bridge/fixtures
 bun run test:e2e    # builds, then drives the real popup in Chromium (light and dark)
 ```
 
@@ -18,7 +18,7 @@ bun run test:e2e    # builds, then drives the real popup in Chromium (light and 
 ```sh
 cd core/macos
 swift build
-swift test          # includes BridgeConformanceTests, BridgeSyncTests, ConsentPurgeTests
+swift test          # includes BridgeContractTests, BridgePushTests, BridgeSyncTests, ConsentPurgeTests
 ```
 
 ## Models

@@ -71,21 +71,24 @@ def check_shared_schemas(repo_root: Path, canonical: dict) -> tuple[bool, list[s
     if "BridgeEnvelope" not in seen:
         errors.append("BridgeEnvelope schema not found (expected shared/bridge/envelope.schema.json)")
 
-    errors.extend(check_bridge_catalogue(repo_root))
+    errors.extend(check_bridge_payloads(repo_root))
     return len(errors) == 0, errors
 
 
-def check_bridge_catalogue(repo_root: Path) -> list[str]:
-    """Every catalogued message names a payload schema that exists, or null."""
-    bridge = repo_root / "shared" / "bridge"
-    catalogue_path = bridge / "messages.json"
-    if not catalogue_path.exists():
-        return [f"{catalogue_path}: bridge message catalogue missing"]
+def check_bridge_payloads(repo_root: Path) -> list[str]:
+    """Every bridge payload schema parses and is closed (unknown fields are rejected)."""
+    payloads = repo_root / "shared" / "bridge" / "payloads"
+    if not payloads.exists():
+        return [f"{payloads}: bridge payload schemas missing"]
     errors: list[str] = []
-    for message in json.loads(catalogue_path.read_text(encoding="utf-8")).get("messages", []):
-        payload = message.get("payload")
-        if payload and not (bridge / "payloads" / payload).exists():
-            errors.append(f"{catalogue_path}: {message.get('type')} references missing payloads/{payload}")
+    for schema_file in sorted(payloads.glob("*.schema.json")):
+        try:
+            data = json.loads(schema_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{schema_file}: invalid JSON ({exc})")
+            continue
+        if data.get("additionalProperties") is not False:
+            errors.append(f"{schema_file}: payload schemas must set additionalProperties: false")
     return errors
 
 

@@ -1,0 +1,32 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_activity_sync",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "activity_sync",
+  "payload": {
+    "revision": 7,
+    "enabled": true,
+    "mode": "listening",
+    "recordingSteps": 0,
+    "runs": [
+      {
+        "startedAt": 1764633300000,
+        "endedAt": 1764633590000,
+        "live": true,
+        "stepCount": 5,
+        "sites": ["Linear", "GitHub", "Claude", "GitHub", "Linear"],
+        "workflow": { "id": "wf_002", "name": "Issue to pull request", "confidence": 0.98 }
+      },
+      {
+        "startedAt": 1764620000000,
+        "endedAt": 1764620600000,
+        "live": false,
+        "stepCount": 2,
+        "sites": ["Notion", "Another site"],
+        "workflow": null
+      }
+    ]
+  }
+}

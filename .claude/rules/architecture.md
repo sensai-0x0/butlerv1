@@ -1,0 +1,10 @@
+# Architecture
+
+- **Two surfaces, one brain.** `Butler.app` (`core/macos/`) owns planning, memory, consent, credentials, and tool execution. The Chrome MV3 extension (`core/chrome/workflow-mirror/`) is a thin capture-and-review surface. They talk only through `butler-bridge` (Native Messaging stdio → `0600` UID-verified `bridge.sock`). See `.agents/rules/{macos,chrome,bridge}.md`.
+- **Contracts first.** `shared/schemas/*.schema.json` is canonical. Change the schema, then the Swift `Codable` and TS/Zod mirrors, in one change; run `butler-contracts`.
+- **Recommender proposes; action runner disposes.** Rules and LLM adapters emit proposals. Every effect goes through `ToolRegistry` → `SafeValidator` → `ActionRunner` with typed args, approval for writes, idempotency keys, and rollback snapshots.
+- **Core is platform-free.** `ButlerCore` and `src/core/` take an injected clock and filesystem, and they never import AppKit, SQLite, or `chrome.*`.
+- **Generations invalidate stale async work.** Context changes bump a generation. Stale results may finish, but they can't render or act.
+- **Scope guardrail.** Respect the active milestone. Don't add interfaces for Gen 3 capabilities (shell or task execution, PR or issue actions, cloud inference, sync) until asked.
+- **Engineering intelligence is dev-time only.** `engineering-intelligence/` serves coding agents. It must never share storage or code paths with the product's learning store.
+- Record architecturally significant choices as ADRs via the `butler-adr-lifecycle` skill.

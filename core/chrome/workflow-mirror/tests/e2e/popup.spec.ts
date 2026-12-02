@@ -1,3 +1,4 @@
+import { BUTLER_EXTENSION_ID } from '../../src/contracts/identity';
 import { expect, test } from './fixtures';
 
 const SHOTS = process.env.BUTLER_SCREENSHOTS;
@@ -16,6 +17,10 @@ async function openPopup(context: import('@playwright/test').BrowserContext, ext
   return page;
 }
 
+test('loads under the pinned extension ID that Butler for Mac allows', ({ extensionId }) => {
+  expect(extensionId).toBe(BUTLER_EXTENSION_ID);
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`popup (${scheme})`, () => {
     test.use({ colorScheme: scheme });
@@ -30,7 +35,9 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await page.getByRole('button', { name: 'Not now' }).click();
       await expect(page.getByRole('radio', { name: /Listening/ })).toHaveAttribute('aria-checked', 'true');
-      await expect(page.getByRole('status')).toContainText('Mac offline');
+      // Playwright's browser has no Butler host installed, so the popup says how to fix that.
+      await expect(page.getByRole('status')).toContainText('Open Butler for Mac to connect');
+      await expect(page.getByRole('status')).toContainText('Open Butler for Mac once to connect it to this browser.');
       await expect(page.getByRole('button', { name: 'Choose sites' })).toBeVisible();
       await shoot(page, `listening-${scheme}`);
     });
