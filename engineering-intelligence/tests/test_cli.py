@@ -13,6 +13,7 @@ from butler_intelligence.config import load_config
 def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Path:
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
     monkeypatch.setenv("BUTLER_INTEL_HOME", str(tmp_path / "intel"))
+    monkeypatch.setattr(cli.getpass, "getuser", lambda: "alex")
     if request.node.get_closest_marker("no_database") is None:
         monkeypatch.setenv("BUTLER_INTEL_DATABASE_URL", request.getfixturevalue("pg_url"))
     else:
@@ -51,9 +52,7 @@ def test_full_review_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) ->
     cid = proposed["candidate"]
     _, pending = run_json(capsys, "candidates", "--verbose")
     assert pending[0]["id"] == cid and "body" in pending[0]
-    code, _ = run_json(capsys, "approve", cid, "--reviewer", "agent:bot", "--rationale", "self")
-    assert code == cli.EXIT_ERROR
-    _, approved = run_json(capsys, "approve", cid, "--reviewer", "alex", "--rationale", "matches spec")
+    _, approved = run_json(capsys, "approve", cid, "--rationale", "matches spec")
     assert approved["version"] == 1
     _, hits = run_json(capsys, "retrieve", "bridge socket tcp", "--path", "core/macos/x.swift")
     assert hits[0]["key"] == "rule/bridge-socket"
@@ -70,10 +69,10 @@ def test_full_review_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) ->
         "--evidence",
         "human:review",
     )
-    run_json(capsys, "approve", sup["candidate"], "--reviewer", "alex", "--rationale", "refined")
+    run_json(capsys, "approve", sup["candidate"], "--rationale", "refined")
     _, hist = run_json(capsys, "knowledge", "--key", "rule/bridge-socket")
     assert [(h["v"], h["status"]) for h in hist] == [(1, "superseded"), (2, "active")]
-    _, retired = run_json(capsys, "retire", "rule/bridge-socket", "--reviewer", "alex", "--rationale", "moved")
+    _, retired = run_json(capsys, "retire", "rule/bridge-socket", "--rationale", "moved")
     assert retired["version"] == 2
     _, active = run_json(capsys, "knowledge", "--verbose")
     assert active == []
@@ -81,7 +80,7 @@ def test_full_review_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) ->
 
 def test_reject_reflect_health_prune_eval(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     _, proposed = run_json(capsys, *PROPOSE)
-    _, rejected = run_json(capsys, "reject", proposed["candidate"], "--reviewer", "alex", "--rationale", "duplicate")
+    _, rejected = run_json(capsys, "reject", proposed["candidate"], "--rationale", "duplicate")
     assert rejected["verdict"] == "reject"
     _, all_c = run_json(capsys, "candidates", "--status", "all")
     assert all_c[0]["status"] == "rejected"
@@ -136,7 +135,7 @@ def test_memory_flush_snapshot_and_import(capsys: pytest.CaptureFixture[str], tm
     from butler_intelligence.storage.snapshot import load_snapshot
 
     _, proposed = run_json(capsys, *PROPOSE)
-    run_json(capsys, "approve", proposed["candidate"], "--reviewer", "alex", "--rationale", "matches spec")
+    run_json(capsys, "approve", proposed["candidate"], "--rationale", "matches spec")
     snapshot = load_snapshot(tmp_path / "intel" / "knowledge-snapshot.json")
     assert [i.key for i in snapshot.items] == ["rule/bridge-socket"]  # refreshed after approve
     _, memory = run_json(capsys, "memory")
@@ -158,7 +157,27 @@ def test_database_refusals_are_reported_without_row_detail(capsys: pytest.Captur
     with psycopg.connect(cfg().database_url, autocommit=True) as conn:
         conn.execute("UPDATE butler_intel.candidates SET status = 'rejected' WHERE id = %s", (proposed["candidate"],))
     # The application sees a non-pending candidate and refuses before the database has to.
-    code = cli.main(["approve", proposed["candidate"], "--reviewer", "alex", "--rationale", "too late"])
+    code = cli.main(["approve", proposed["candidate"], "--rationale", "too late"])
     assert code == cli.EXIT_ERROR and "already rejected" in capsys.readouterr().err
     err = cli._database_error(psycopg.errors.CheckViolation("boom"))
     assert err.startswith("database")
+
+
+def test_reviewer_is_always_the_os_account(capsys: pytest.CaptureFixture[str]) -> None:
+    _, proposed = run_json(capsys, *PROPOSE)
+    run_json(capsys, "approve", proposed["candidate"], "--rationale", "matches spec")
+    _, items = run_json(capsys, "knowledge", "--verbose")
+    assert items[0]["approved_by"] == "alex"
+
+
+def test_reviewer_cannot_be_named_on_the_command_line(capsys: pytest.CaptureFixture[str]) -> None:
+    _, proposed = run_json(capsys, *PROPOSE)
+    with pytest.raises(SystemExit):
+        cli.main(["approve", proposed["candidate"], "--reviewer", "alex", "--rationale", "spoofed"])
+
+
+def test_an_agent_os_account_is_refused(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli.getpass, "getuser", lambda: "claude")
+    _, proposed = run_json(capsys, *PROPOSE)
+    code, _ = run_json(capsys, "approve", proposed["candidate"], "--rationale", "self approval")
+    assert code == cli.EXIT_ERROR

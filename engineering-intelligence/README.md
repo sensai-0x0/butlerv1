@@ -56,8 +56,8 @@ uv run butler-intel import-sqlite   # once, if you have a pre-Postgres store
 | `propose --key --kind --title --body --evidence kind:ref [--scope P] [--supersedes]` | agents and humans | File a candidate |
 | `supersede <key> --title --body --evidence` | agents and humans | Propose a new version of active knowledge |
 | `candidates [--status pending\|approved\|rejected\|all] [--verbose]` | humans | Review queue |
-| `approve/reject <candidate-id> --reviewer <name> --rationale "..."` | **humans only** | Decide |
-| `retire <key> --reviewer <name> --rationale "..."` | **humans only** | Remove from retrieval; history is kept |
+| `approve/reject <candidate-id> --rationale "..."` | **humans only** (the guard asks for each; reviewer = OS account) | Decide |
+| `retire <key> --rationale "..."` | **humans only** (the guard asks; reviewer = OS account) | Remove from retrieval; history is kept |
 | `knowledge [--key K] [--verbose]` | anyone | Active items, or one key's lineage |
 | `reflect <session-id> [--no-propose]` | anyone | Session summary plus candidates |
 | `eval <dataset.jsonl> [--k 5] [--no-persist]` | CI and humans | Retrieval gate; exits 2 on failure or regression |
