@@ -267,6 +267,22 @@ struct BridgeRobustReadTests {
         await bridge.stop()
     }
 
+    /// butler-bridge-host half-closes (SHUT_WR) when Chrome's stdin ends; replies must still arrive.
+    @Test("A client that half-closes after sending still gets its reply")
+    func halfCloseStillGetsReply() async throws {
+        let bridge = try await LiveBridge.start()
+        let fd = connectUnixSocket(path: bridge.socket.path)
+        try #require(fd >= 0)
+        defer { Darwin.close(fd) }
+        setReadTimeout(fd, ms: 1_000)
+
+        try NativeMessagingFraming.writeFrame(makeEnvelope(.hello), to: fd)
+        Darwin.shutdown(fd, SHUT_WR)
+        #expect(try NativeMessagingFraming.readFrame(from: fd)?.type == .helloAck)
+        #expect(await eventually { await bridge.server.connectionCount == 0 })
+        await bridge.stop()
+    }
+
     @Test("A broken length prefix still closes the connection")
     func framingErrorCloses() async throws {
         let bridge = try await LiveBridge.start()
