@@ -9,26 +9,23 @@ struct WhatButlerSeesView: View {
     @ObservedObject var settings: PanelSettingsModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.s2) {
-            Text(ButlerCopy.seeTitle).font(ButlerStyle.title)
-            row(ButlerCopy.seeApp, tracker.name.isEmpty ? "—" : tracker.name)
-            if let bundleID = tracker.bundleID {
-                Toggle(ButlerCopy.seeEnabled, isOn: Binding(
-                    get: { policy.isEnabled(bundleID: bundleID) },
-                    set: { policy.setEnabled($0, bundleID: bundleID) }
-                ))
-                .toggleStyle(.switch)
-                .font(ButlerStyle.body)
-                .disabled(SensitivityClassifier().isDeniedApp(bundleID))
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
+                row(ButlerCopy.seeScope, scope)
+                row(ButlerCopy.seeDestination, "\(assist.privacy.title). \(assist.privacy.detail)")
+                row(ButlerCopy.seeRetention, ButlerCopy.privacySessionOnlyDetail)
+                HStack(spacing: DesignTokens.Spacing.s2) {
+                    Button(settings.paused ? ButlerCopy.menuResume : ButlerCopy.menuPause) { settings.onTogglePause() }
+                        .butlerButton(.secondary)
+                    Button(ButlerCopy.seeForget) { assist.forgetSession() }
+                        .butlerButton(.ghost)
+                        .disabled(assist.history.isEmpty && assist.currentContext == nil)
+                }
             }
-            row(ButlerCopy.seeScope, scope)
-            row(ButlerCopy.seeDestination, "\(assist.privacy.title). \(assist.privacy.detail)")
-            row(ButlerCopy.seeRetention, ButlerCopy.privacySessionOnlyDetail)
-            HStack(spacing: DesignTokens.Spacing.s2) {
-                Button(settings.paused ? ButlerCopy.menuResume : ButlerCopy.menuPause) { settings.onTogglePause() }
-                Button(ButlerCopy.seeForget) { assist.forgetSession() }
-                    .disabled(assist.history.isEmpty && assist.currentContext == nil)
-            }
+            .padding(.top, DesignTokens.Spacing.s3)
+        } label: {
+            Label("What Butler can see", systemImage: "eye")
+                .font(ButlerStyle.label)
         }
     }
 
@@ -42,7 +39,7 @@ struct WhatButlerSeesView: View {
     }
 
     private func row(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
             Text(label).font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
             Text(value).font(ButlerStyle.body).foregroundStyle(ButlerStyle.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)

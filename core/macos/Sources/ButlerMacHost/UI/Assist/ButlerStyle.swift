@@ -16,8 +16,11 @@ enum ButlerStyle {
     static let danger = Color(nsColor: DesignTokens.Palette.danger)
     static let onAccent = Color(nsColor: DesignTokens.Palette.onAccent)
 
+    static let display = Font.system(size: DesignTokens.TypeSize.display, weight: .semibold)
+    static let heading = Font.system(size: DesignTokens.TypeSize.heading, weight: .semibold)
     static let title = Font.system(size: DesignTokens.TypeSize.title, weight: .semibold)
     static let body = Font.system(size: DesignTokens.TypeSize.body)
+    static let label = Font.system(size: DesignTokens.TypeSize.label, weight: .medium)
     static let caption = Font.system(size: DesignTokens.TypeSize.caption)
     static let mono = Font.system(size: DesignTokens.TypeSize.mono, design: .monospaced)
 

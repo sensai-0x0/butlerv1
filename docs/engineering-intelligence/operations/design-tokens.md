@@ -14,7 +14,7 @@ Then take screenshots of both surfaces ([verify.md](verify.md#visual-check-ui-ch
 
 ## Rules
 
-- Never edit `tokens.generated.css`, `tokens.generated.ts` or `UI/Generated/DesignTokens.swift` by hand. `style.css` and `ButlerTheme.swift` may only alias names.
+- Never edit `tokens.generated.css`, `tokens.generated.ts` or `UI/Generated/DesignTokens.swift` by hand. `style.css` may only alias names; Swift controls read `DesignTokens` through `ButlerStyle` and `ButlerPrimitives`.
 - Add a colour with both `light` and `dark` values, a `role` and a `meaning`, and add a `contrastPairs` entry if it carries text.
 - Colours are `#RRGGBB` or `transparent`; the generator rejects anything else.
 - Keep text colours at WCAG AA contrast against `surface` and `raised` in both schemes (`muted` is about 5:1 in light, 7:1 in dark).

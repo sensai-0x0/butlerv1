@@ -5,25 +5,16 @@ import SwiftUI
 
 @MainActor
 public final class ButlerConsoleViewModel: ObservableObject {
-    /// One panel, a few screens. Home is the default; everything else is one step away.
-    public enum Screen: Equatable {
-        case home
-        case review
-        case settings
-        case activity
+    public enum ConsoleTab: String, CaseIterable, Identifiable {
+        case capture = "Capture Bar"
+        case proposal = "Workflow Proposal"
+        case review = "Review Console"
+        case library = "Projects & Library"
+        case audit = "Audit & Permissions"
+        public var id: String { rawValue }
     }
 
-    /// Where the meeting-note review stands. Each phase has exactly one primary action.
-    public enum ReviewPhase: Equatable {
-        case note
-        case changes
-        case done
-    }
-
-    @Published public var screen: Screen = .home
-    @Published public var actionsOpen: Bool = false
-    @Published public var reviewPhase: ReviewPhase = .note
-    @Published public var isWorking: Bool = false
+    @Published public var selectedTab: ConsoleTab = .capture
     /// Live activity mirrored from Chrome over `activity_sync`. Never persisted.
     @Published public var chromeActivity: ActivitySyncPayload?
     @Published public var chromeConnected: Bool = false
@@ -272,6 +263,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
             summary: "Prepared \(planSteps.count)-step DAG plan for \(task.intent)"
         ))
         await refreshPersistedViews()
+        selectedTab = .proposal
     }
 
     public func runReadStepsAndBuildDiff() async {
@@ -370,7 +362,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
                 summary: "Generated grounded extraction & Projects diff for \(extracted.projectName)"
             ))
             await refreshPersistedViews()
-            reviewPhase = .changes
+            selectedTab = .review
         } catch {
             statusBanner = "Blocked: \(error.localizedDescription)"
         }
@@ -495,8 +487,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
                 try? await store.saveTask(task)
             }
 
-            statusBanner = "Project updated. You can roll it back from Activity."
-            reviewPhase = .done
+            statusBanner = "Approved & committed idempotently (\(idempotencyKey))"
             try? await store.appendAuditEvent(AuditEvent(
                 eventID: UUID().uuidString,
                 timestamp: clock.iso8601Now(),
@@ -511,9 +502,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
     }
 
     public func rejectWrite() async {
-        statusBanner = "Nothing was written"
-        reviewPhase = .note
-        fieldDiffs = []
+        statusBanner = "Rejected — 0 writes committed"
         if var task = activeTask {
             task.status = .cancelled
             activeTask = task

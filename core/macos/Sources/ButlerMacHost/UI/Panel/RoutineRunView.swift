@@ -61,13 +61,13 @@ struct RoutineRunView: View {
                     ScrollView { Text(output).font(ButlerStyle.body).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                         .frame(maxHeight: 200)
                 }
-                Button(ButlerCopy.actionDismiss, action: runner.cancel)
+                Button(ButlerCopy.actionDismiss, action: runner.cancel).butlerButton(.secondary)
             case let .failed(routine, reason):
                 Text(routine.name).font(ButlerStyle.title)
                 Text(reason).font(ButlerStyle.body).foregroundStyle(ButlerStyle.danger).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Button(ButlerCopy.actionRetry) { runner.start(routine) }
-                    Button(ButlerCopy.actionDismiss, action: runner.cancel)
+                    Button(ButlerCopy.actionRetry) { runner.start(routine) }.butlerButton(.primary)
+                    Button(ButlerCopy.actionDismiss, action: runner.cancel).butlerButton(.ghost)
                 }
             }
         }
@@ -76,8 +76,12 @@ struct RoutineRunView: View {
     private func buttons(primary: String, action: @escaping () -> Void) -> some View {
         HStack {
             Spacer()
-            Button(ButlerCopy.actionCancel, action: runner.cancel).keyboardShortcut(.cancelAction)
-            Button(primary, action: action).keyboardShortcut(.defaultAction)
+            Button(ButlerCopy.actionCancel, action: runner.cancel)
+                .butlerButton(.ghost)
+                .keyboardShortcut(.cancelAction)
+            Button(primary, action: action)
+                .butlerButton(.primary)
+                .keyboardShortcut(.defaultAction)
         }
     }
 }

@@ -1,0 +1,227 @@
+/* Semantic primitives shared by popup surfaces. Values come from tokens.generated.css. */
+.butler-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  min-width: var(--size-min-target);
+  min-height: var(--size-control-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    transform var(--motion-fast) var(--motion-easing),
+    background-color var(--motion-fast) var(--motion-easing),
+    border-color var(--motion-fast) var(--motion-easing),
+    opacity var(--motion-fast) var(--motion-easing);
+}
+
+.butler-button:active:not(:disabled) {
+  transform: scale(var(--motion-card-scale));
+}
+
+.butler-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.butler-button--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.butler-button--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--text-primary));
+}
+
+.butler-button--secondary {
+  border-color: var(--line);
+  background: var(--raised);
+  color: var(--text-primary);
+}
+
+.butler-button--secondary:hover:not(:disabled),
+.butler-button--ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.butler-button--ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.butler-button--ghost:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.butler-button--danger {
+  background: transparent;
+  color: var(--danger);
+}
+
+.butler-button--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.butler-button--record {
+  background: var(--record);
+  color: var(--on-accent);
+}
+
+.butler-button--record:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--record) 86%, var(--text-primary));
+}
+
+.butler-icon-button {
+  box-sizing: border-box;
+  display: inline-grid;
+  width: var(--size-min-target);
+  height: var(--size-min-target);
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-easing),
+    color var(--motion-fast) var(--motion-easing),
+    transform var(--motion-fast) var(--motion-easing);
+}
+
+.butler-icon-button:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--text-primary);
+}
+
+.butler-icon-button:active {
+  transform: scale(var(--motion-card-scale));
+}
+
+.butler-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--text-primary);
+}
+
+.butler-status {
+  display: inline-flex;
+  min-height: calc(var(--size-min-target) - var(--space-1));
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.butler-status--neutral {
+  color: var(--text-secondary);
+}
+
+.butler-status--active {
+  color: var(--accent);
+}
+
+.butler-status--success {
+  color: var(--success);
+}
+
+.butler-status--warning {
+  color: var(--warning);
+}
+
+.butler-status--danger {
+  color: var(--danger);
+}
+
+.butler-key-hint {
+  padding: calc(var(--space-1) / 2) var(--space-1);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text-secondary) 8%, transparent);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: 400;
+}
+
+.butler-tooltip {
+  position: relative;
+  display: inline-flex;
+}
+
+.butler-tooltip__content {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + var(--space-1));
+  left: 50%;
+  width: max-content;
+  max-width: var(--size-chip-max-width);
+  padding: var(--space-1) var(--space-2);
+  transform: translate(-50%, calc(-1 * var(--motion-chip-rise) / 2));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--text-primary);
+  color: var(--surface);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-fast) var(--motion-easing),
+    transform var(--motion-fast) var(--motion-easing);
+}
+
+.butler-tooltip__content[data-visible='true'] {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.butler-tooltip__content[data-align='end'] {
+  right: 0;
+  left: auto;
+  transform: translate(0, calc(-1 * var(--motion-chip-rise) / 2));
+}
+
+.butler-tooltip__content[data-align='end'][data-visible='true'] {
+  transform: translate(0, 0);
+}
+
+.butler-spinner {
+  width: var(--space-3);
+  height: var(--space-3);
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: butler-spin 700ms linear infinite;
+}
+
+@keyframes butler-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .butler-tooltip__content {
+    transform: translate(-50%, 0);
+  }
+
+  .butler-tooltip__content[data-align='end'] {
+    transform: translate(0, 0);
+  }
+}

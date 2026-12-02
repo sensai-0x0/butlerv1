@@ -17,7 +17,7 @@ Butler is two local apps and an offline training pipeline. Butler for Mac is the
 │        │                 ToolRegistry (6-step gate) ── ActionRunner     │
 │        ▼                 WorkflowPlanner (DAG)       SafeValidator      │
 │ ButlerConsoleViewModel ── EncryptedStore (GRDB, AES-GCM) ── Keychain    │
-│ WorkflowMirrorView,       Connectors: notes folder, Projects DB, LLM   │
+│ ButlerConsoleView studio, Connectors: notes folder, Projects DB, LLM   │
 │ ButlerPanelView (assist), Routines, Accessibility reader               │
 └────────────────────────────────────────────────────────────────────────┘
           ▲ models (JSON)

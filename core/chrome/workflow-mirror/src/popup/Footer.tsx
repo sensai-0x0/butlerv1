@@ -1,6 +1,7 @@
 import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
 import { syncNoteText } from '@/core/labels';
 import { COPY } from '@/ui/copy.generated';
+import { Button, KeyHint } from '@/ui/primitives';
 
 type Props = Readonly<{
   bridge: BridgeStatus;
@@ -37,14 +38,6 @@ function syncCopy(
   return { short, long: `${privacy}. ${syncNoteText(bridge, offline)}${bridge === 'connected' ? '' : waiting}` };
 }
 
-export function Kbd({ children }: { children: string }) {
-  return (
-    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-surface px-1 font-sans text-[10.5px] text-muted ring-1 ring-line">
-      {children}
-    </kbd>
-  );
-}
-
 /** Raycast-style action bar: connection on the left, the one shortcut on the right. */
 export function Footer({ bridge, offline, paused, unsyncedDrafts, actionsOpen, onToggleActions }: Props) {
   const copy = syncCopy(bridge, offline, paused, unsyncedDrafts);
@@ -59,18 +52,11 @@ export function Footer({ bridge, offline, paused, unsyncedDrafts, actionsOpen, o
         <span className="truncate">{copy.short}</span>
         <span className="sr-only">. {copy.long}</span>
       </p>
-      <button
-        type="button"
-        onClick={onToggleActions}
-        aria-expanded={actionsOpen}
-        className="flex h-6 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 text-[11.5px] text-ink hover:bg-surface"
-      >
+      <Button type="button" variant="ghost" onClick={onToggleActions} aria-expanded={actionsOpen} className="shrink-0">
         {actionsOpen ? 'Done' : 'Actions'}
-        <span className="flex gap-0.5">
-          <Kbd>⌘</Kbd>
-          <Kbd>K</Kbd>
-        </span>
-      </button>
+        <KeyHint>⌘</KeyHint>
+        <KeyHint>K</KeyHint>
+      </Button>
     </footer>
   );
 }

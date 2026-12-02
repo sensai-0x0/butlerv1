@@ -5,6 +5,8 @@ import type { SettingsPatch } from '@/core/settings';
 import { Switch } from './Switch';
 import { requestSites } from './permissions';
 import { BrandMark } from './BrandMark';
+import { Button } from '@/ui/primitives';
+import { TRANSITION } from '@/ui/tokens';
 
 type Props = Readonly<{
   onPatch: (patch: SettingsPatch) => void;
@@ -34,6 +36,7 @@ export function Onboarding({ onPatch, onSitesChanged }: Props) {
       aria-labelledby="onboarding-title"
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
+      transition={TRANSITION.base}
       className="space-y-3 p-3"
     >
       <div>
@@ -87,20 +90,12 @@ export function Onboarding({ onPatch, onSitesChanged }: Props) {
       </div>
 
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => void start()}
-          className="h-8 flex-1 rounded-lg bg-ink text-[12.5px] font-medium text-surface"
-        >
+        <Button type="button" onClick={() => void start()} variant="primary" className="flex-1">
           Start listening
-        </button>
-        <button
-          type="button"
-          onClick={() => onPatch({ onboarded: true })}
-          className="h-8 rounded-lg px-3 text-[12.5px] text-muted ring-1 ring-line hover:bg-raised"
-        >
+        </Button>
+        <Button type="button" onClick={() => onPatch({ onboarded: true })} variant="secondary">
           Not now
-        </button>
+        </Button>
       </div>
     </motion.section>
   );

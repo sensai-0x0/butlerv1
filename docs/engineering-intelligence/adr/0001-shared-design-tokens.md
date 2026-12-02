@@ -11,7 +11,7 @@ The Chrome popup and the Mac app had drifted: the popup used a green palette fro
 
 `shared/design/tokens.json` holds colours (light and dark, each with a role and meaning), spacing, radii, type sizes, motion, component sizes, and WCAG contrast pairs. `shared/design/build_tokens.py` writes `tokens.generated.css` and `tokens.generated.ts` for Chrome and `UI/Generated/DesignTokens.swift` for the Mac, and fails if any contrast pair falls below its minimum. `bun run lint` runs `tokens:check` and fails if a generated file is stale.
 
-Each surface adds a thin alias layer, never values: `style.css` maps `--ink`, `--muted`, `--listen`, `--plate` onto the generated variables, and `ButlerTheme.swift` gives the Workflow Mirror views SwiftUI names over `DesignTokens`. Both surfaces share one layout: header (mark and status), one list, and a footer with the connection state and **⌘K Actions**.
+Each surface adds a thin alias layer, never values: `style.css` maps `--ink`, `--muted`, `--listen`, `--plate` onto the generated variables, and on the Mac `ButlerStyle` and `UI/Components/ButlerPrimitives.swift` build every control from `DesignTokens`. Both surfaces share one layout: header (mark and status), one list, and a footer with the connection state and **⌘K Actions**.
 
 ## Alternatives considered
 

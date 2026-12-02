@@ -5,6 +5,7 @@ import type { SettingsPatch } from '@/core/settings';
 import { COPY } from '@/ui/copy.generated';
 import { TRANSITION } from '@/ui/tokens';
 import { ActionsSheet } from './ActionsSheet';
+import { Button } from '@/ui/primitives';
 import { BrandMark } from './BrandMark';
 import { BuildingPanel } from './BuildingPanel';
 import { CandidateCard } from './CandidateCard';
@@ -125,13 +126,9 @@ function Paused({ onResume }: { onResume: () => void }) {
   return (
     <div className="space-y-2 px-2 py-3">
       <p className="text-[12.5px]">{COPY.pausedMessage}</p>
-      <button
-        type="button"
-        onClick={onResume}
-        className="h-7 rounded-[var(--radius-sm)] bg-ink px-3 text-[12.5px] font-medium text-surface"
-      >
+      <Button type="button" onClick={onResume} variant="primary">
         {COPY.pausedResume}
-      </button>
+      </Button>
     </div>
   );
 }

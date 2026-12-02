@@ -7,7 +7,7 @@ scope: core/chrome/workflow-mirror
 
 How to test, build, load, and run the Butler MV3 extension (`core/chrome/workflow-mirror/`), and how to link it to Butler for Mac.
 
-> **Status.** Matches `develop` as of December 2026: automatic bridge setup (pinned ID, manifest install on launch, offline reasons) and the redesigned popup and Workflow Mirror panel.
+> **Status.** Matches `develop` as of December 2026: automatic bridge setup (pinned ID, manifest install on launch, offline reasons), the redesigned popup, and the studio console.
 
 ## What you get
 
@@ -112,7 +112,7 @@ Without the Mac app the extension works on its own. To link the two:
 3. The extension retries on its own after 1 s, 5 s, 15 s, 60 s, and then every 5 min. To connect right away, reload it on `chrome://extensions`.
 4. The sync line reads **Settings synced with Butler for Mac**.
 
-Workflow Mirror (**⌘⇧B**, then **⌘K** → **Settings**) shows the setup result under *Chrome connection*, for example "Chrome connection ready for Google Chrome." **Repair Chrome connection** runs the setup again. *Another extension build* allows one more extension ID; it is only needed for a build signed with a different key.
+The Butler console (**⌘⇧B**, then **Settings** in the sidebar) shows the setup result under *Chrome connection*, for example "Chrome connection ready for Google Chrome." **Repair connection** runs the setup again. *Additional Chrome extension ID* allows one more extension ID; it is only needed for a build signed with a different key.
 
 ### What the sync line means
 
@@ -120,7 +120,7 @@ Workflow Mirror (**⌘⇧B**, then **⌘K** → **Settings**) shows the setup re
 |---|---|---|
 | Settings synced with Butler for Mac | Connected. | Nothing. |
 | Open Butler for Mac once to connect it to this browser. | No bridge manifest for this browser. | Launch Butler for Mac (it sets the browser up on launch), then reload the extension. |
-| Butler for Mac doesn’t recognise this copy of the extension… | The manifest doesn't allow this extension's ID. | In Butler for Mac press **⌘K**, choose **Settings**, then **Repair Chrome connection**. For a differently signed build, add its ID under *Another extension build*. |
+| Butler for Mac doesn’t recognise this copy of the extension… | The manifest doesn't allow this extension's ID. | In the Butler console open **Settings** and choose **Repair connection**. For a differently signed build, add its ID under *Additional Chrome extension ID*. |
 | Butler for Mac isn’t running. Showing your last synced settings. | The manifest is fine but the app isn't running. | Start Butler for Mac. |
 | Can’t reach Butler for Mac. Showing your last synced settings. | Anything else. | Check the service-worker console (`chrome://extensions` → Butler → *service worker*) for the `bridge disconnected` message. |
 

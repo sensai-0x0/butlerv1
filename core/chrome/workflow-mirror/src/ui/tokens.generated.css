@@ -16,17 +16,36 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
+  --space-6: 32px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+  --radius-xl: 20px;
+  --text-display: 24px;
+  --text-heading: 17px;
   --text-title: 15px;
   --text-body: 13px;
+  --text-label: 12px;
   --text-caption: 11px;
   --text-mono: 12px;
-  --text-key: 10.5px;
+  --size-chip-height: 30px;
+  --size-chip-max-width: 220px;
+  --size-card-min-width: 280px;
+  --size-card-max-width: 360px;
+  --size-panel-width: 360px;
+  --size-panel-max-width: 480px;
+  --size-min-target: 28px;
+  --size-control-height: 32px;
+  --size-sidebar-width: 216px;
+  --size-content-max-width: 920px;
+  --size-console-min-width: 980px;
+  --size-console-min-height: 680px;
   --motion-fast: 120ms;
   --motion-base: 160ms;
   --motion-panel: 200ms;
+  --motion-chip-rise: 4px;
+  --motion-card-scale: 0.98;
+  --motion-easing: ease-out;
   color-scheme: light;
 }
 

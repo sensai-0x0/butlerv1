@@ -1,6 +1,11 @@
 # Butler — macOS Application State (`core/macos/`)
 
-- **Last Updated:** `2026-12-02T18:30:00+10:30`
-- **Active Phase:** `Phase 2 (M2/M3)` plus UI/UX phases 1–3 (selection assist, Butler panel, routines).
-- **Implemented & Verified:** two windows. The assist **Butler panel** (`UI/Panel/ButlerPanelView`: what Butler sees, instruction palette, routines, settings) and **Workflow Mirror** (`UI/WorkflowMirrorView`, 380×460 Raycast-style, replacing the old 5-tab console): status pill mirrored from Chrome, Home with named Chrome runs (`activity_sync`) and saved workflows, three-phase meeting-note review with one primary action each, Settings (Chrome connection repair, AI key, notes, forget), Activity and undo, ⌘K actions, Escape peels back one layer. Themes come from `DesignTokens` (shared/design/tokens.json) through `ButlerTheme.swift`. The bridge is typed end to end (`BridgePayload`), negotiates versions, pushes consent and candidates, stores `workflow_draft`s, and holds revisioned `activity_sync` in memory. Turning learning off in Chrome now purges learned data on the Mac. `swift test`: 133 tests in 27 suites pass; `macos-guard.py --scan core/macos` passes.
+- **Last Updated:** `2026-12-02T19:00:00+10:30`
+- **Active Phase:** `Phase 2 (M2/M3)` plus UI/UX phases 1–3 (selection assist, Butler panel, routines) and the unified design system.
+- **Implemented & Verified:**
+  - **Xcode App & Scheme:** `core/macos/Butler.xcodeproj` (`Butler` app target embedding `Contents/Helpers/butler-bridge-host`, `butler-bridge-host` CLI target, `ButlerTests`, shared `Butler.xcscheme`).
+  - **Studio console** (`ButlerConsoleView`): native sidebar with guided Source → Plan → Review, editable citations and diffs, Library, Activity (now also showing what Chrome reports over `activity_sync`) and Settings, built from `UI/Components/ButlerPrimitives.swift` on the generated `DesignTokens`.
+  - **Assist panel, routines, accessibility reader** (`UI/Panel`, `Routines`, `Accessibility`).
+  - **Bridge:** typed end to end (`BridgePayload`), version negotiation, `inReplyTo`, push of consent and candidates, `workflow_draft` storage, revisioned in-memory `activity_sync`. Turning learning off in Chrome purges learned data on the Mac (`ConsentPurgeTests`).
+  - `swift test`: 132 tests in 26 suites pass; `macos-guard.py --scan core/macos` passes.
 - **Remaining for M2/M6:** persist observed transitions and authorised notes folders; Apple Notes / App Intents and live Notion connectors; live Chrome pairing test; workflow clustering and correction loop; Developer ID notarization and pilot.

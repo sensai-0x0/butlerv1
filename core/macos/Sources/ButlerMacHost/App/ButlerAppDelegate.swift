@@ -40,6 +40,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeyManager: CarbonHotkeyManager?
     private var onboardingPanel: ContextCardPanel?
     private var privacyWatch: AnyCancellable?
+    private var enabledWatch: AnyCancellable?
 
     private let permission = AccessibilityPermission()
     private let appPolicy = AppPolicy()
@@ -104,6 +105,14 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         }
         privacyWatch = assist.$privacy.removeDuplicates().sink { [weak self] _ in
             Task { @MainActor in self?.refreshStatusBadge() }
+        }
+        // Keep the menu bar, compact panel, browser, and console on one consent state regardless
+        // of which surface initiated the pause or resume.
+        enabledWatch = viewModel.$butlerEnabled.removeDuplicates().sink { [weak self] enabled in
+            guard let self else { return }
+            self.assist.setPaused(!enabled)
+            self.panelSettings.setPaused(!enabled)
+            self.refreshStatusBadge()
         }
 
         Task {
@@ -194,34 +203,19 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupPanel() {
-        let rect = NSRect(x: 0, y: 0, width: ButlerTheme.Panel.macWidth, height: ButlerTheme.Panel.macHeight)
+        let rect = NSRect(x: 0, y: 0, width: 1120, height: 760)
         let panel = NonStealingCapturePanel(contentRect: rect)
-        // Raycast-style: no title bar chrome, rounded window, drag anywhere to move.
-        panel.styleMask = [.titled, .closable, .fullSizeContentView, .nonactivatingPanel]
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.isMovableByWindowBackground = true
-        [.closeButton, .miniaturizeButton, .zoomButton].forEach { panel.standardWindowButton($0)?.isHidden = true }
-        panel.contentView = NSHostingView(rootView: WorkflowMirrorView(viewModel: viewModel))
-        positionPanel(panel)
+        panel.title = "Butler"
+        panel.minSize = NSSize(
+            width: DesignTokens.Size.consoleMinWidth,
+            height: DesignTokens.Size.consoleMinHeight
+        )
+        panel.center()
+        panel.contentView = NSHostingView(rootView: ButlerConsoleView(viewModel: viewModel))
         panel.onEscapePressed = { [weak self] in
-            guard let self else { return }
-            // Escape peels back actions and sub-screens first; at Home it closes the panel.
-            if !self.viewModel.handleEscape() {
-                self.closeWithEscape()
-            }
+            self?.closeWithEscape()
         }
         self.panel = panel
-    }
-
-    /// Upper third of the active screen, like a command palette.
-    private func positionPanel(_ panel: NSPanel) {
-        guard let screen = NSScreen.main?.visibleFrame else {
-            panel.center()
-            return
-        }
-        let size = panel.frame.size
-        panel.setFrameOrigin(NSPoint(x: screen.midX - size.width / 2, y: screen.maxY - size.height - screen.height * 0.18))
     }
 
     @objc private func statusItemClicked(_ sender: Any?) {
@@ -308,10 +302,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             closeWithEscape()
         } else {
             previousApp = NSWorkspace.shared.frontmostApplication
-            positionPanel(panel)
             Task {
                 _ = await viewModel.controller.openPreview()
-                await viewModel.refreshBridgeStatus()
             }
             panel.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)

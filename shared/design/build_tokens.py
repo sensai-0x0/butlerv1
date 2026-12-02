@@ -106,8 +106,10 @@ def build_css(tokens: dict) -> str:
     scale = [f"  --space-{k}: {v}px;" for k, v in tokens["spacing"].items()]
     scale += [f"  --radius-{k}: {v}px;" for k, v in tokens["radius"].items()]
     scale += [f"  --text-{k}: {s['size']}px;" for k, s in tokens["type"].items()]
+    scale += [f"  --size-{kebab(k)}: {v}px;" for k, v in tokens["size"].items()]
     m = tokens["motion"]
     scale += [f"  --motion-{k}: {m[k]}ms;" for k in ("fast", "base", "panel")]
+    scale += [f"  --motion-chip-rise: {m['chipRise']}px;", f"  --motion-card-scale: {m['cardScaleFrom']};", "  --motion-easing: ease-out;"]
     return "\n".join(
         [
             f"/* {HEADER} */",

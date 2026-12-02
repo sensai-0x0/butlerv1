@@ -1,6 +1,7 @@
 import type { PresenceView } from '@/contracts/messages';
 import type { RunView } from '@/core/runs';
 import { placeLabel, stepLabel } from '@/core/labels';
+import { Button } from '@/ui/primitives';
 import { BeadThread } from './BeadThread';
 import { relativeTime } from './time';
 
@@ -89,13 +90,9 @@ function Empty({ text, action }: { text: string; action?: { label: string; onCli
     <div className="space-y-2 px-2 py-3">
       <p className="text-[12.5px] text-muted">{text}</p>
       {action && (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className="h-7 rounded-[var(--radius-sm)] bg-ink px-3 text-[12.5px] font-medium text-surface"
-        >
+        <Button type="button" variant="primary" onClick={action.onClick}>
           {action.label}
-        </button>
+        </Button>
       )}
     </div>
   );

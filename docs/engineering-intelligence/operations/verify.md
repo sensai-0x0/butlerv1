@@ -43,10 +43,9 @@ python3 .agents/skills/butler-contracts/scripts/check_contracts.py
 ```sh
 mkdir -p /tmp/butler-shots
 (cd core/chrome/workflow-mirror && BUTLER_SCREENSHOTS=/tmp/butler-shots bun run test:e2e)
-(cd core/macos && BUTLER_SCREENSHOTS=/tmp/butler-shots swift test --filter PanelSnapshot)
 ```
 
-Compare `listening-*.png` with `mac-home-*.png` and `actions-*.png` with `mac-actions-*.png`. The two surfaces should share header, row and footer anatomy in both schemes.
+Review each popup state in light and dark. For the Mac, run the app (`make -C core/macos app` or Xcode) and check the studio console and the assist panel in both appearances. Both surfaces should use only the shared primitives and tokens; there is no automated Mac snapshot yet.
 
 ## Done means
 

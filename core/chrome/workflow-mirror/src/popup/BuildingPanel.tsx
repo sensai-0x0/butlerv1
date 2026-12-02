@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Step } from '@/core/presence';
 import { stepLabel } from '@/core/labels';
-import { Kbd } from './Footer';
+import { Button, KeyHint } from '@/ui/primitives';
+import { TRANSITION } from '@/ui/tokens';
 
 const VISIBLE_STEPS = 5;
 
@@ -47,6 +48,7 @@ export function BuildingPanel({ recording, suggestedName, onSave, onDiscard }: P
                 layout
                 initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
+                transition={TRANSITION.fast}
                 className="relative truncate text-[12.5px]"
               >
                 <Stitch />
@@ -71,18 +73,14 @@ export function BuildingPanel({ recording, suggestedName, onSave, onDiscard }: P
         {suggestedName && !name && (
           <p className="text-[11.5px] text-muted">Looks like {suggestedName.toLowerCase()}. Press Return to use that name.</p>
         )}
-        <div className="flex items-center gap-2">
-          <button
-            type="submit"
-            disabled={!canSave}
-            className="flex h-8 flex-1 items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-record text-[12.5px] font-medium text-on-accent disabled:opacity-40"
-          >
+        <div className="flex gap-2">
+          <Button type="submit" disabled={!canSave} variant="record" className="flex-1">
             Save workflow
-            <Kbd>↵</Kbd>
-          </button>
-          <button type="button" onClick={onDiscard} className="h-8 px-2 text-[12.5px] text-muted hover:text-ink">
+            <KeyHint>↵</KeyHint>
+          </Button>
+          <Button type="button" onClick={onDiscard} variant="ghost">
             Discard
-          </button>
+          </Button>
         </div>
       </form>
     </div>

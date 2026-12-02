@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import type { CandidateOffer } from '@/background/candidate';
 import { COPY } from '@/ui/copy.generated';
 import { TRANSITION } from '@/ui/tokens';
+import { Button } from '@/ui/primitives';
 
 type Props = Readonly<{
   candidate: CandidateOffer;
@@ -33,21 +34,12 @@ export function CandidateCard({ candidate, onOpen, onDismiss }: Props) {
       </h2>
       <p className="text-[12px] text-muted">{candidate.reason}</p>
       <div className="flex gap-2 pt-1">
-        <button
-          ref={openRef}
-          type="button"
-          onClick={onOpen}
-          className="h-8 flex-1 rounded-lg bg-listen text-[12.5px] font-medium text-on-accent"
-        >
+        <Button ref={openRef} type="button" onClick={onOpen} variant="primary" className="flex-1">
           {COPY.candidateOpen}
-        </button>
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="h-8 rounded-lg px-3 text-[12.5px] text-muted ring-1 ring-line hover:bg-surface"
-        >
+        </Button>
+        <Button type="button" onClick={onDismiss} variant="secondary">
           {COPY.candidateDismiss}
-        </button>
+        </Button>
       </div>
       <p className="sr-only">{COPY.candidateEscapeHint}</p>
     </motion.section>

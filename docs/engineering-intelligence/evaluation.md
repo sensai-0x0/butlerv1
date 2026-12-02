@@ -23,7 +23,7 @@ Levels 1–5 run on every change. Nothing below level 7 is evidence that Butler 
 | Chrome unit | 226 in 19 files | Contracts for every shared schema, bridge client (offline reasons, generation gating, version negotiation), candidate offers, anonymisation, presence reducer, runs, recognizer parity, settings and consent, sync and outbox, interaction state, labels | `bun run test:unit` |
 | Chrome e2e | 7 | Pinned extension ID, onboarding, listening, building by keyboard, ⌘K actions, pause; light and dark | `bun run test:e2e` |
 | Chrome a11y, smoke | 0 | Projects exist (axe-core, smoke) but have no tests yet | `bun run test:a11y`, `test:smoke` |
-| Swift | 133 in 27 suites | Controller, tool gate, store and rollback, bridge contract fixtures, push, activity sync, consent purge, native messaging installer, interaction and assist, panel, routines | `swift test` |
+| Swift | 132 in 26 suites | Controller, tool gate, store and rollback, bridge contract fixtures, push, activity sync, consent purge, native messaging installer, interaction and assist, panel, routines | `swift test` |
 | Python | 9 | Featurisation parity with TypeScript, split determinism and leakage, Markov backoff, export reproduces sklearn, loader validation, ground-truth audit | `uv run pytest -q` |
 | Guards | 3 | MV3 permissions and keystroke rules, macOS forbidden APIs, canonical contracts | `operations/verify.md` |
 
