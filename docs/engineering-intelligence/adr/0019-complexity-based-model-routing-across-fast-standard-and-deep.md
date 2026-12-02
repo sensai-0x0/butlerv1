@@ -1,4 +1,4 @@
-# ADR-0006: Complexity-based model routing across fast, standard and deep tiers
+# ADR-0019: Complexity-based model routing across fast, standard and deep tiers
 
 - **Status:** Proposed
 - **Date:** 2026-12-02
@@ -14,7 +14,7 @@ Call sites name task profiles, never models. The runtime maps each request to a 
 
 ## Consequences
 
-Adds a Gemini adapter alongside Anthropic (ADR-0002's 'prove one first' is relaxed by explicit request). Routing quality must be evaluated (P7.2) and thresholds tuned. Model ids live in one table and a profiles file can override them.
+Adds a Gemini adapter alongside Anthropic (ADR-0015's 'prove one first' is relaxed by explicit request). Routing quality must be evaluated (P7.2) and thresholds tuned. Model ids live in one table and a profiles file can override them.
 
 ## Alternatives considered
 

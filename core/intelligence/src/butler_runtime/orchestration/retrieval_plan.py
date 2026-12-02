@@ -1,4 +1,4 @@
-"""Retrieval plan (ADR-0008): which product memory tiers to search, in which order, without a model call.
+"""Retrieval plan (ADR-0021): which product memory tiers to search, in which order, without a model call.
 
 Same style as complexity.py: a fixed table by task family, adjusted by plain wording cues. Butler's behaviour
 bundle may override the table (S6); until then these defaults apply.

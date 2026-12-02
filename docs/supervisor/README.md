@@ -13,4 +13,4 @@ The Supervisor is Butler's governed metacognition for its in-app AI. It observes
 | [TASKS.md](TASKS.md) | The full task decomposition (P0–P8), opening with a Butler mapping | — |
 | [DOSSIER.md](DOSSIER.md) | Strategic rationale, opening with a Butler mapping | — |
 
-Decisions: ADR-0007 (sovereign service and store), ADR-0008 (per-turn supervision, card, product memory tiers, lessons), ADR-0009 (behaviour bundles, approval, promotion, rollback), ADR-0010 (supervisor memory hierarchy). Build plan and status: `docs/llm-steps.md` → P8. Rules: `.agents/rules/supervisor.md`.
+Decisions: ADR-0020 (sovereign service and store), ADR-0021 (per-turn supervision, card, product memory tiers, lessons), ADR-0022 (behaviour bundles, approval, promotion, rollback), ADR-0023 (supervisor memory hierarchy). Build plan and status: `docs/llm-steps.md` → P8. Rules: `.agents/rules/supervisor.md`.

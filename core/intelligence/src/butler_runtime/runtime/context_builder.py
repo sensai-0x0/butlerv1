@@ -1,4 +1,4 @@
-"""Context assembly (P5.1, ADR-0008): a small, deterministic, tier-aware context package from Butler's memory.
+"""Context assembly (P5.1, ADR-0021): a small, deterministic, tier-aware context package from Butler's memory.
 
 The runtime never reads storage. It asks Butler for Mac (host.memory.search, read-only and consent-scoped) for
 items from the product memory tiers the retrieval plan names, drops items marked sensitive unless the person

@@ -1,5 +1,5 @@
 <!-- Imported from plans/supervisor-agent-tasks.md (v1.0, 2026-12-02). The text below the mapping is the
-original, unchanged; Butler-specific decisions live in the mapping and in CHARTER.md / ADR-0007..0010. -->
+original, unchanged; Butler-specific decisions live in the mapping and in CHARTER.md / ADR-0020..0023. -->
 
 # Butler mapping (read this first)
 
@@ -9,7 +9,7 @@ The first build is the vertical slice from §9; everything else is a later wave.
 | Task IDs here | Build phase | Butler realisation |
 |---|---|---|
 | P0.1–P0.5 | S0 | `CHARTER.md`, `AUTHORITY.md`, `THREAT-MODEL.md`, `DATA-CLASSIFICATION.md`, `OWNERSHIP.md`, `policy.json` |
-| P0.6 | S0 | ADR-0007 (sovereign service and store), ADR-0008 (per-turn supervision, card, lessons), ADR-0009 (behaviour bundles, approval, promotion, rollback), ADR-0010 (supervisor memory hierarchy) |
+| P0.6 | S0 | ADR-0020 (sovereign service and store), ADR-0021 (per-turn supervision, card, lessons), ADR-0022 (behaviour bundles, approval, promotion, rollback), ADR-0023 (supervisor memory hierarchy) |
 | P1.1–P1.6 | S2 | `core/intelligence/supervisor/` (`butler_supervisor`): SQLite + FTS5, SQLAlchemy 2, Alembic, AES-GCM-sealed evidence, append-only hash-chained audit, backup/restore/doctor |
 | P1.7 | S7 | Approvals are Ed25519 signatures made only by Swift after Touch ID / Mac password; the Supervisor holds only the public key |
 | P1.3, P2.2, P5.2 | S1 | `shared/schemas/supervisor/*.schema.json` exported from Pydantic, with parity tests and Swift mirrors |
@@ -25,7 +25,7 @@ The first build is the vertical slice from §9; everything else is a later wave.
 | P8.3, P8.4, P8.6 | later wave | Dashboard, SLOs and budgets, observe-only pilot |
 
 **Butler-specific constraints that refine this document:**
-- "Agents", "skills", "prompts" and "workflows" mean Butler's **in-app** AI: worker profiles (`butler_runtime`), tools and routines, versioned prompts, routing and retrieval. The Claude Code development agents are out of scope (they belong to `engineering-intelligence`, which the Supervisor never touches; ADR-0003).
+- "Agents", "skills", "prompts" and "workflows" mean Butler's **in-app** AI: worker profiles (`butler_runtime`), tools and routines, versioned prompts, routing and retrieval. The Claude Code development agents are out of scope (they belong to `engineering-intelligence`, which the Supervisor never touches; ADR-0016).
 - "Production promotion" means activating an approved **behaviour bundle** in Butler.app. New prompt text, agents and skills ship through the repo, not in-app.
 - "Authenticated human identity" means the person at the Mac, via LocalAuthentication.
 - The Supervisor never reads the person's product memory; it receives shape-only events.

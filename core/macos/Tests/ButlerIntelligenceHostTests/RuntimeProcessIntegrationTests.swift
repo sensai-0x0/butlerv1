@@ -39,7 +39,7 @@ struct RuntimeProcessIntegrationTests {
     }
 
     /// End to end from Swift: the runtime routes each task to a tier (fake models are named per tier).
-    /// ADR-0008 end to end: the real runtime streams the answer, then one done carrying a reasoning card and a
+    /// ADR-0021 end to end: the real runtime streams the answer, then one done carrying a reasoning card and a
     /// shape-only reflection that Swift decodes strictly; without `card` there is a reflection but no card.
     @Test func askTurnsCarryAReasoningCardAndReflection() async throws {
         let supervisor = supervisor()

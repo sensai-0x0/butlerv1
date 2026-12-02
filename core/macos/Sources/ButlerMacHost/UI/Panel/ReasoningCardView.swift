@@ -2,7 +2,7 @@ import ButlerCore
 import ButlerIntelligenceHost
 import SwiftUI
 
-/// The reasoning card under an answer (ADR-0008): a quiet one-line cue, collapsed by default. Expanding it
+/// The reasoning card under an answer (ADR-0021): a quiet one-line cue, collapsed by default. Expanding it
 /// shows what the answer rests on (grouped by memory tier), its assumptions, open questions and one next step.
 /// It never takes focus, and "Ask this" fills the box without sending.
 struct ReasoningCardView: View {

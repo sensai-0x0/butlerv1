@@ -1,7 +1,7 @@
 import ButlerCore
 import Foundation
 
-/// Butler-owned conversation state (P4.1, ADR-0002): the runtime is stateless, so every request
+/// Butler-owned conversation state (P4.1, ADR-0015): the runtime is stateless, so every request
 /// carries this history. Pure value type — the view model renders it, tests drive it directly.
 public struct ConversationTranscript: Sendable, Equatable {
     public struct Turn: Sendable, Equatable, Identifiable {
@@ -15,7 +15,7 @@ public struct ConversationTranscript: Sendable, Equatable {
         public var model: String?
         public var tier: String?
         public var sources: [RuntimeSourceRef] = []
-        /// The reasoning card (ADR-0008), shown collapsed; nil when the card was skipped or failed.
+        /// The reasoning card (ADR-0021), shown collapsed; nil when the card was skipped or failed.
         public var card: RuntimeReasoningCard?
         public var reflection: RuntimeTurnReflection?
 

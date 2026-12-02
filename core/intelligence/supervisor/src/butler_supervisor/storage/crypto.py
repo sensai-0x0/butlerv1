@@ -1,4 +1,4 @@
-"""AES-256-GCM sealing for content-bearing record bodies and backups (ADR-0007).
+"""AES-256-GCM sealing for content-bearing record bodies and backups (ADR-0020).
 
 Butler.app creates the key, keeps it in the Keychain and passes it in `supervisor.hello`; the Supervisor never
 persists it. Each blob binds its purpose (table and id) as associated data, so a blob moved to another row or

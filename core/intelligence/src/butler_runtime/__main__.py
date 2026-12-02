@@ -45,7 +45,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="which provider serves the fast tier first (Haiku or Gemini Flash)")
     parser.add_argument("--profiles", type=Path, help="JSON file of named model profiles")
     parser.add_argument("--fake-delay-ms", type=int, default=0, help="fake provider: delay between chunks")
-    tracing = parser.add_argument_group("LangSmith tracing (developer builds only, off by default; ADR-0005)")
+    tracing = parser.add_argument_group("LangSmith tracing (developer builds only, off by default; ADR-0018)")
     tracing.add_argument("--langsmith-project", help="enable tracing into this LangSmith project")
     tracing.add_argument("--langsmith-endpoint", help="LangSmith API URL (https)")
     tracing.add_argument("--langsmith-workspace-id", help="LangSmith workspace UUID")

@@ -3,7 +3,7 @@ import ButlerIntelligenceHost
 import Foundation
 import GRDB
 
-/// A lesson the person approved (ADR-0008): sealed, deduplicated by normalised text, retrievable as semantic
+/// A lesson the person approved (ADR-0021): sealed, deduplicated by normalised text, retrievable as semantic
 /// memory. Only approval creates one; a model proposal alone never reaches this table.
 public struct LessonRecord: Sendable, Codable, Equatable, Identifiable {
     public enum Origin: String, Sendable, Codable { case proposed, edited }

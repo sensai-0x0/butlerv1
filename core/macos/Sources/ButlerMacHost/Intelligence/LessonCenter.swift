@@ -2,7 +2,7 @@ import ButlerCore
 import ButlerIntelligenceHost
 import Foundation
 
-/// Lessons (ADR-0008): model-proposed lessons wait here, in memory only, for the person's decision.
+/// Lessons (ADR-0021): model-proposed lessons wait here, in memory only, for the person's decision.
 /// Approving (optionally after editing) stores a sealed `LessonRecord`; declining leaves no trace but an audit
 /// line. Audit lines and telemetry carry kind and length only, never the lesson text.
 @MainActor

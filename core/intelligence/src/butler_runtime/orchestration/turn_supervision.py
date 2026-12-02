@@ -1,4 +1,4 @@
-"""Per-turn supervision (ADR-0008). Not Butler's Supervisor (butler_supervisor): this is the runtime-side stage
+"""Per-turn supervision (ADR-0021). Not Butler's Supervisor (butler_supervisor): this is the runtime-side stage
 that reflects on one turn and, for the Ask tab, adds a reasoning card and may propose one lesson.
 
 Levels (RequestMetadata.supervision): none (unchanged), reflect (default; deterministic, no extra call),

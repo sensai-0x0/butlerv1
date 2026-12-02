@@ -234,7 +234,7 @@ extension EncryptedStore {
         }
 
         migrator.registerMigration("v10_lessons") { db in
-            // ADR-0008: lessons the person approved (sealed). Proposals wait in memory; a row exists only after
+            // ADR-0021: lessons the person approved (sealed). Proposals wait in memory; a row exists only after
             // approval, so nothing a model suggests is stored without the person's decision.
             try db.create(table: "lessons", ifNotExists: true) { t in
                 t.column("id", .text).primaryKey()

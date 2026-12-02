@@ -1,4 +1,4 @@
-# ADR-0010: Supervisor memory hierarchy with epistemic labels, separate from product memory
+# ADR-0023: Supervisor memory hierarchy with epistemic labels, separate from product memory
 
 - **Status:** Proposed
 - **Date:** 2026-12-02
@@ -18,4 +18,4 @@ Two memory hierarchies with different owners and readers (see CHARTER.md). Old c
 
 ## Alternatives considered
 
-Six separate tables (rejected: same lifecycle, more joins); reusing engineering-intelligence memory (rejected: ADR-0003); vector store (rejected: no measured need).
+Six separate tables (rejected: same lifecycle, more joins); reusing engineering-intelligence memory (rejected: ADR-0016); vector store (rejected: no measured need).

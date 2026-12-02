@@ -1,7 +1,7 @@
 [project]
 name = "butler-runtime"
 version = "0.1.0"
-description = "Butler's product intelligence runtime: a stdio sidecar supervised by Butler for Mac (ADR-0001)."
+description = "Butler's product intelligence runtime: a stdio sidecar supervised by Butler for Mac (ADR-0014)."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

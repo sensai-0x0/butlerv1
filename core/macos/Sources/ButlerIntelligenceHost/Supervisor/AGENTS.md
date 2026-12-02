@@ -1,6 +1,6 @@
 # AGENTS.md — Runtime Supervisor
 
-Instructions for agents working on `RuntimeSupervisor`, the Swift actor that owns the intelligence runtime process. This file takes precedence for this directory. It inherits [core/macos/AGENTS.md](../../../AGENTS.md), [.agents/rules/intelligence.md](../../../../../.agents/rules/intelligence.md) and [ADR-0001](../../../../../docs/adr/0001-product-intelligence-runtime-is-a-python-sidecar-supervised-.md).
+Instructions for agents working on `RuntimeSupervisor`, the Swift actor that owns the intelligence runtime process. This file takes precedence for this directory. It inherits [core/macos/AGENTS.md](../../../AGENTS.md), [.agents/rules/intelligence.md](../../../../../.agents/rules/intelligence.md) and [ADR-0014](../../../../../docs/engineering-intelligence/adr/0014-product-intelligence-runtime-is-a-python-sidecar-supervised-.md).
 
 ## 1. Role: the process layer, not the Supervisor
 
@@ -23,7 +23,7 @@ It sees process events, versions, capabilities, timings and exit codes. It does 
 ## 2. What it must not do
 
 - **Never read, log or judge content.** Log shape only: state changes and exit status. No prompts, completions, context snippets, tool arguments or keys (`.agents/rules/intelligence.md` §3).
-- **Never grant authority.** The default host handler is `DenyAllHostHandler`. What the runtime may ask the host for comes from the brokers the app injects (`CredentialBroker`, `MemorySearchBroker`, `ToolProposalBroker`). Tool authority stays with `ToolRegistry` → `SafeValidator` → `ActionRunner` (ADR-0004).
+- **Never grant authority.** The default host handler is `DenyAllHostHandler`. What the runtime may ask the host for comes from the brokers the app injects (`CredentialBroker`, `MemorySearchBroker`, `ToolProposalBroker`). Tool authority stays with `ToolRegistry` → `SafeValidator` → `ActionRunner` (ADR-0017).
 - **Never decide consent.** Whether the runtime should run at all is decided by `IntelligenceRuntimeController` in `ButlerMacHost` (cloud-inference consent and saved keys). On revocation the controller bumps the generation before stopping. The supervisor only carries out start and stop.
 - **Never judge answer quality.** Result validation is `RuntimeResponseValidator`; call shape goes to the injected `RuntimeCallObserver`; quality is measured by the evaluation suite ([evaluation.md](../../../../../docs/intelligence-runtime/evaluation.md)) and judged by the Supervisor.
 - **Never hold secrets.** The runtime starts from `RuntimeLaunchConfiguration` with a scrubbed environment and a private working directory. Keys reach it per call through `host.credentials.get`, never argv, env or disk.
@@ -58,7 +58,7 @@ It sees process events, versions, capabilities, timings and exit codes. It does 
 
 - Write the failing test first, using the fake launcher and injected `sleep` from `RuntimeTestSupport.swift`.
 - Keep it an `actor`. Guard every async continuation with `launchID` so a stale launch can't change state.
-- A new state or failure is a contract change for the app UI: update `IntelligenceRuntimeController` and [architecture.md](../../../../../docs/intelligence-runtime/architecture.md) in the same change. Changing who holds authority over the runtime needs an ADR that supersedes ADR-0001.
+- A new state or failure is a contract change for the app UI: update `IntelligenceRuntimeController` and [architecture.md](../../../../../docs/intelligence-runtime/architecture.md) in the same change. Changing who holds authority over the runtime needs an ADR that supersedes ADR-0014.
 - Run, from `core/macos/`:
   - `swift test --filter RuntimeSupervisorTests` and `swift test --filter RuntimeLaunchConfigurationTests`
   - `swift test --filter ButlerIntelligenceHostTests`

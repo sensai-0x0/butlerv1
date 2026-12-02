@@ -74,11 +74,11 @@ Key docs, in reading order:
 
 Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, sync) until asked.
 
-**Exception (ADR-0001, ADR-0002 in `docs/adr/`):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
+**Exception (ADR-0014, ADR-0015 in `docs/engineering-intelligence/adr/`):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
 
 **Guided Goals** (approved by the user on 2026-12-02; tasks in `plans/guided-goals-tasks.md`, ADRs 0008–0010 in `docs/engineering-intelligence/adr/`): blueprint-driven multi-stage goals in the Studio's Goals section. It runs in Swift `ButlerCore/Goals`, uses only on-device inference, user input and deterministic templates, and its only effect is an approved document export. Web research, cloud models, Chrome/bridge goal messages, and unattended execution stay out of scope.
 
-**Supervisor (ADR-0007 to ADR-0010 in `docs/adr/`, Proposed):** the metacognitive Supervisor (`core/intelligence/supervisor/`, package `butler_supervisor`) is in scope, off by default, behind cloud consent. It is the one narrow exception to Swift-only storage: it owns `supervisor.sqlite` for supervisory data only. It never reads product memory, never holds provider keys, and never approves or promotes anything; Swift does that after Touch ID. See `docs/supervisor/` and `.agents/rules/supervisor.md`.
+**Supervisor (ADR-0020 to ADR-0023 in `docs/engineering-intelligence/adr/`, Proposed):** the metacognitive Supervisor (`core/intelligence/supervisor/`, package `butler_supervisor`) is in scope, off by default, behind cloud consent. It is the one narrow exception to Swift-only storage: it owns `supervisor.sqlite` for supervisory data only. It never reads product memory, never holds provider keys, and never approves or promotes anything; Swift does that after Touch ID. See `docs/supervisor/` and `.agents/rules/supervisor.md`.
 
 ## MVP architecture (from the architecture guide)
 

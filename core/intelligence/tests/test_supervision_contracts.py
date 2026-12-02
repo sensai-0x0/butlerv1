@@ -1,4 +1,4 @@
-"""Supervision contracts (ADR-0008): shape-only reflection, card bounds, memory tiers, lesson arguments."""
+"""Supervision contracts (ADR-0021): shape-only reflection, card bounds, memory tiers, lesson arguments."""
 
 from __future__ import annotations
 

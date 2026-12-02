@@ -1,6 +1,6 @@
 ---
 title: Supervisor process log and sovereign store
-status: Implemented in S2 (ADR-0007, ADR-0010)
+status: Implemented in S2 (ADR-0020, ADR-0023)
 date: 2026-12-03
 ---
 

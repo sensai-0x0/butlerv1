@@ -17,7 +17,7 @@ Product evals live in `core/intelligence/evals/`. They are separate from `engine
 | Swift | `core/macos/Tests/ButlerIntelligenceHostTests/` | Framing round-trip, oversize rejection, timeout, cancel mid-stream, crash → restart → typed failure, and generation drop |
 | Integration | Swift test that spawns the real Python runtime with the fake provider | Handshake, stream, and cancel end to end (skipped when `uv` is missing) |
 
-## Developer tracing with LangSmith (ADR-0005)
+## Developer tracing with LangSmith (ADR-0018)
 
 `providers/traced.py` wraps each provider and opens one LangSmith `llm` run per `generate` or `stream` call. The run carries:
 
@@ -56,7 +56,7 @@ This is separate from the Claude Code LangSmith plugin, which traces *developmen
 
 ## Trace records (P7.1)
 
-`RuntimeConnection` reports one `RuntimeCallTrace` per `generate` or `stream` call, however it ends: ok, cancelled, timeout, stale, or error with its code. `RuntimeTraceRecorder` stores each trace as a sealed `TelemetryEvent` (category `runtime.call`, `value_ms` = latency, `count` = tokens). The tags are request and session ids, profile, provider, model, tier, prompt version, tool rounds, source count, context-ref count, input and output tokens, estimated cost in micro-dollars (`RuntimeCostTable`; unpriced models are left blank), time to first event, outcome, and error code. No prompt, answer, snippet or argument text is recorded. LangSmith (ADR-0005) remains an optional developer view.
+`RuntimeConnection` reports one `RuntimeCallTrace` per `generate` or `stream` call, however it ends: ok, cancelled, timeout, stale, or error with its code. `RuntimeTraceRecorder` stores each trace as a sealed `TelemetryEvent` (category `runtime.call`, `value_ms` = latency, `count` = tokens). The tags are request and session ids, profile, provider, model, tier, prompt version, tool rounds, source count, context-ref count, input and output tokens, estimated cost in micro-dollars (`RuntimeCostTable`; unpriced models are left blank), time to first event, outcome, and error code. No prompt, answer, snippet or argument text is recorded. LangSmith (ADR-0018) remains an optional developer view.
 
 ## Product evals and regression gate (P7.2, P7.3)
 

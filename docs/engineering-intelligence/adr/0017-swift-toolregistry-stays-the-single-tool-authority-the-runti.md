@@ -1,4 +1,4 @@
-# ADR-0004: Swift ToolRegistry stays the single tool authority; the runtime only proposes
+# ADR-0017: Swift ToolRegistry stays the single tool authority; the runtime only proposes
 
 - **Status:** Proposed
 - **Date:** 2026-12-02

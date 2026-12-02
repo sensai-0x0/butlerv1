@@ -18,7 +18,7 @@ class ModelProvider(Protocol):
 
 ## Rules
 
-- **Butler owns the history.** Every request carries the full, budgeted list of turns. Provider-side conversation storage is never used (ADR-0002).
+- **Butler owns the history.** Every request carries the full, budgeted list of turns. Provider-side conversation storage is never used (ADR-0015).
 - **Don't flatten differences.** Each adapter reports `ModelCapabilities` per model. Callers check the capability before relying on structured output, tools, or vision.
 - **Structured output is validated.** If `responseSchema` is set, the adapter validates the model's JSON with `jsonschema`. On failure it raises `schema_violation`. Unvalidated JSON is never passed through.
 - **Typed errors.** Provider SDK and HTTP errors map onto `RuntimeError` codes: 401/403 → `provider_auth`, 429 → `provider_rate_limited`, 5xx or connection errors → `provider_unavailable`, 400 → `invalid_request`, timeouts → `timeout`.
@@ -31,10 +31,10 @@ class ModelProvider(Protocol):
 |---|---|---|
 | `fake` | Done | Deterministic and scripted. Used by every downstream test and by the Swift integration tests. |
 | `anthropic` | Done (D1) | Messages API through the official `anthropic` SDK. Tests use an `httpx.MockTransport`, with no live network. |
-| `gemini` | Done (ADR-0006) | Official `google-genai` SDK. Serves the fast tier when chosen (Gemini Flash), and standard/deep only when no Anthropic key is saved. Tests use an `httpx2.MockTransport`. |
+| `gemini` | Done (ADR-0019) | Official `google-genai` SDK. Serves the fast tier when chosen (Gemini Flash), and standard/deep only when no Anthropic key is saved. Tests use an `httpx2.MockTransport`. |
 | `openai`, `ollama` | Later | Not built until the pilot shows a need. |
 
-## Model routing (ADR-0006)
+## Model routing (ADR-0019)
 
 Call sites name a task profile. `runtime/model_router.py` maps the profile to a tier, and the tier to the first model whose provider Butler holds a key for:
 

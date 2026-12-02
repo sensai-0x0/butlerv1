@@ -2,7 +2,7 @@
 
 Tracing sends data to a third party (LangSmith), so it is dev-only, off by default, and
 shape-only by default: prompts, completions, tool arguments, and context never leave the
-runtime unless the developer passes --langsmith-include-content (ADR-0005). The tracing key
+runtime unless the developer passes --langsmith-include-content (ADR-0018). The tracing key
 is never on disk in plaintext: the runtime asks Butler for Mac for it over
 host.credentials.get, which reads it from the macOS Keychain.
 """

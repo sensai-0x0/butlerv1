@@ -1,4 +1,4 @@
-# ADR-0005: Developer-only LangSmith tracing of runtime model calls, shape-only by default
+# ADR-0018: Developer-only LangSmith tracing of runtime model calls, shape-only by default
 
 - **Status:** Proposed
 - **Date:** 2026-12-02

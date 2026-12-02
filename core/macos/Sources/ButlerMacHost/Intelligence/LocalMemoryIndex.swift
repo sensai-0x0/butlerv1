@@ -4,7 +4,7 @@ import ButlerIntelligenceHost
 import CryptoKit
 import Foundation
 
-/// Read-only memory over the person's own material (P5.2), organised in product memory tiers (ADR-0008):
+/// Read-only memory over the person's own material (P5.2), organised in product memory tiers (ADR-0021):
 /// episodic (saved conversations, goals, history), semantic (projects, notes, approved lessons) and procedural
 /// (routines, workflows). Lexical, deterministic ranking. Source refs are opaque (`note:<hash>`, `project:<id>`,
 /// …); only this index can turn one back into a location.

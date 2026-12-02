@@ -9,7 +9,7 @@ public struct MemoryHit: Sendable, Equatable {
     public let snippet: String
     public let sourceRef: String
     public let sensitive: Bool
-    /// Product memory tier (ADR-0008), labelled by the host; never `.working`.
+    /// Product memory tier (ADR-0021), labelled by the host; never `.working`.
     public let memoryTier: MemoryTier
 
     public init(id: String, title: String, snippet: String, sourceRef: String, sensitive: Bool,
@@ -24,7 +24,7 @@ public struct MemoryHit: Sendable, Equatable {
 }
 
 /// Read-only search over the person's own material. The production index lives in Butler for Mac
-/// (encrypted store + authorized notes); the runtime never touches storage (ADR-0001).
+/// (encrypted store + authorized notes); the runtime never touches storage (ADR-0014).
 public protocol MemoryIndexPort: Sendable {
     func search(query: String, limit: Int) async throws -> [MemoryHit]
     /// Restricted to `tiers` (nil = all). Indexes that can skip whole sources per tier should implement it.
@@ -86,7 +86,7 @@ public protocol SuggestedGoalProposalSink: Sendable {
     func propose(_ blueprint: SuggestedGoalBlueprint, proposalID: String) async -> SuggestedGoalProposalOutcome
 }
 
-/// Answers `host.tool.propose` (ADR-0004): allow-list → argument schema → the ToolRegistry gate →
+/// Answers `host.tool.propose` (ADR-0017): allow-list → argument schema → the ToolRegistry gate →
 /// executor. Reads run immediately; writes are queued for the person's approval.
 public struct ToolProposalBroker: Sendable {
     private let permissions: PermissionBroker

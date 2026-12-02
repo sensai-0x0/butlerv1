@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://butler.metacogna.local/schemas/runtime/RuntimeMethods.schema.json",
   "title": "RuntimeMethods",
-  "description": "Params and results for each RuntimeEnvelope method. runtime.* methods are called by Butler for Mac on the runtime; host.* methods are called by the runtime on Butler for Mac, which stays the authority (ADR-0001, ADR-0004). A result envelope does not repeat its method, so results are validated by the caller against the method it sent.",
+  "description": "Params and results for each RuntimeEnvelope method. runtime.* methods are called by Butler for Mac on the runtime; host.* methods are called by the runtime on Butler for Mac, which stays the authority (ADR-0014, ADR-0017). A result envelope does not repeat its method, so results are validated by the caller against the method it sent.",
   "$defs": {
     "Empty": {
       "type": "object",
@@ -198,7 +198,7 @@
           "maximum": 20
         },
         "memoryTiers": {
-          "description": "Restrict the search to these product memory tiers (ADR-0008). Omit for all.",
+          "description": "Restrict the search to these product memory tiers (ADR-0021). Omit for all.",
           "type": "array",
           "minItems": 1,
           "maxItems": 3,

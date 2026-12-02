@@ -1,4 +1,4 @@
-# ADR-0003: Product runtime package is butler_runtime, isolated from engineering intelligence; contracts live in shared/schemas/runtime
+# ADR-0016: Product runtime package is butler_runtime, isolated from engineering intelligence; contracts live in shared/schemas/runtime
 
 - **Status:** Proposed
 - **Date:** 2026-12-02

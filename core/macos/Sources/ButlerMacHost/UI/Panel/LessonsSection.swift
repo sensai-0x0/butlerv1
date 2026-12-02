@@ -2,7 +2,7 @@ import ButlerCore
 import ButlerIntelligenceHost
 import SwiftUI
 
-/// Proposed lessons waiting for the person (ADR-0008). The text is shown exactly as it would be stored.
+/// Proposed lessons waiting for the person (ADR-0021). The text is shown exactly as it would be stored.
 /// Remember, Edit (then Save and remember) and Not this one; remembered lessons can be forgotten.
 struct LessonsSection: View {
     @ObservedObject var center: LessonCenter

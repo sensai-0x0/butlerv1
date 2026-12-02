@@ -1,4 +1,4 @@
-# ADR-0009: Behaviour bundles with Touch ID approval, signed promotion and pre-authorised rollback
+# ADR-0022: Behaviour bundles with Touch ID approval, signed promotion and pre-authorised rollback
 
 - **Status:** Proposed
 - **Date:** 2026-12-02

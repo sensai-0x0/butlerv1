@@ -1,4 +1,4 @@
-"""The reasoning card (ADR-0008): one fast-tier call after the answer, mapped by source index, never trusted
+"""The reasoning card (ADR-0021): one fast-tier call after the answer, mapped by source index, never trusted
 for tiers. The question, answer and sources go in clearly marked untrusted blocks.
 """
 

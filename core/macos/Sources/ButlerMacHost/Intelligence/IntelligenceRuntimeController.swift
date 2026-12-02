@@ -76,7 +76,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
         return Self.offered(tools, learning: learning)
     }
 
-    /// `memory.note.propose` is learning: offered only when the person has turned learning on (ADR-0008).
+    /// `memory.note.propose` is learning: offered only when the person has turned learning on (ADR-0021).
     nonisolated static func offered(_ tools: [RuntimeToolDefinition], learning: Bool) -> [RuntimeToolDefinition] {
         tools.filter { $0.name != "memory.note.propose" || learning }
     }

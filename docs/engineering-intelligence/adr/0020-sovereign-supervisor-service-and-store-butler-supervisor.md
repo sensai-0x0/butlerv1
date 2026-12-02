@@ -1,4 +1,4 @@
-# ADR-0007: Sovereign Supervisor service and store (butler_supervisor)
+# ADR-0020: Sovereign Supervisor service and store (butler_supervisor)
 
 - **Status:** Proposed
 - **Date:** 2026-12-02
@@ -6,7 +6,7 @@
 
 ## Context
 
-The product owner asked for a metacognitive Supervisor that observes Butler's in-app AI, reflects, diagnoses, proposes and tests improvements under human governance (docs/supervisor/TASKS.md, DOSSIER.md). It needs its own authoritative record (sovereign data). Today Swift is the only storage authority and the Python runtime never opens a database (ADR-0001, R6).
+The product owner asked for a metacognitive Supervisor that observes Butler's in-app AI, reflects, diagnoses, proposes and tests improvements under human governance (docs/supervisor/TASKS.md, DOSSIER.md). It needs its own authoritative record (sovereign data). Today Swift is the only storage authority and the Python runtime never opens a database (ADR-0014, R6).
 
 ## Decision
 
@@ -18,4 +18,4 @@ Second supervised Python process (memory, startup) started lazily. New dependenc
 
 ## Alternatives considered
 
-Swift-owned second GRDB database with Python only interpreting (rejected by the product owner: the Supervisor should own its record and its domain model in one place); storing supervisory data in EncryptedStore (rejected: violates domain separation); LangSmith as the store (rejected: external, not canonical, ADR-0005).
+Swift-owned second GRDB database with Python only interpreting (rejected by the product owner: the Supervisor should own its record and its domain model in one place); storing supervisory data in EncryptedStore (rejected: violates domain separation); LangSmith as the store (rejected: external, not canonical, ADR-0018).

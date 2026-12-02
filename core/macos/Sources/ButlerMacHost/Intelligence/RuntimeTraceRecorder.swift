@@ -3,7 +3,7 @@ import ButlerIntelligenceHost
 import Foundation
 
 /// Stores one sealed `TelemetryEvent` per runtime model call (P7.1). Butler's own record is the
-/// source of truth; LangSmith (ADR-0005) is only an optional developer view.
+/// source of truth; LangSmith (ADR-0018) is only an optional developer view.
 public struct RuntimeTraceRecorder: Sendable {
     public static let category = "runtime.call"
     private let store: EncryptedStore

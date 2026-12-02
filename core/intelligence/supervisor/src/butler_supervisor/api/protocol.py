@@ -1,4 +1,4 @@
-"""Supervisor stdio protocol (ADR-0007): length-prefixed JSON frames, same framing as the runtime.
+"""Supervisor stdio protocol (ADR-0020): length-prefixed JSON frames, same framing as the runtime.
 
 Butler.app → Supervisor: supervisor.* methods. Supervisor → Butler.app: host.* methods, which Butler.app
 validates and may refuse. There is deliberately no method that approves or promotes anything.

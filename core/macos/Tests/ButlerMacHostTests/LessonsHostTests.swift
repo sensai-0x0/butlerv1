@@ -5,7 +5,7 @@ import CryptoKit
 import Foundation
 import Testing
 
-/// Lessons (ADR-0008), tiered memory and the reasoning card's presentation helpers.
+/// Lessons (ADR-0021), tiered memory and the reasoning card's presentation helpers.
 @MainActor
 @Suite(.serialized) struct LessonsHostTests {
     func makeStore() throws -> (EncryptedStore, URL) {

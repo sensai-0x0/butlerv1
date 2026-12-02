@@ -1,4 +1,4 @@
-# ADR-0002: Butler owns canonical conversation state behind a provider-neutral interface
+# ADR-0015: Butler owns canonical conversation state behind a provider-neutral interface
 
 - **Status:** Proposed
 - **Date:** 2026-12-02

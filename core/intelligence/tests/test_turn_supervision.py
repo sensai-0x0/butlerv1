@@ -1,4 +1,4 @@
-"""Per-turn supervision (ADR-0008): retrieval plan, tier quotas, reflection, reasoning card, lessons."""
+"""Per-turn supervision (ADR-0021): retrieval plan, tier quotas, reflection, reasoning card, lessons."""
 
 from __future__ import annotations
 
