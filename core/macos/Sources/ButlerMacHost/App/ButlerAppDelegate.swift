@@ -53,7 +53,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private lazy var goalCenter: GoalCenter = makeGoalCenter()
     private lazy var intelligenceRuntime = IntelligenceRuntimeController(
         keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store),
-        memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store
+        memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store,
+        callObserver: RuntimeTraceRecorder(store: viewModel.store).observer
     )
     private lazy var conversation: ConversationViewModel = makeConversation()
     private lazy var butlerPanel = ButlerPanelController(

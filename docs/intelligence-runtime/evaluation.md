@@ -54,9 +54,38 @@ BUTLER_RUNTIME_LANGSMITH_PROJECT=butler-runtime-dev \
 
 This is separate from the Claude Code LangSmith plugin, which traces *development sessions* (`~/.claude/langsmith.json`). That plugin shares no config or keys with the runtime.
 
-## Planned (P7)
+## Trace records (P7.1)
 
-- **Trace record** per request: ids, provider and model, prompt version, context ref ids, tool calls, latency, tokens, outcome, and error class. Shape only. Stored on the `TelemetryEvent` path.
-- **Product evals**: intent classification, extraction fidelity, tool-proposal correctness, and refusal to act without approval. CI runs them against the fake provider, and the real provider runs on demand.
-- **Regression thresholds** in `butler-verify-gate`: fail when a score drops below its threshold or regresses by more than 0.05.
-- **Release gates**: p95 latency to first token, cancel latency, crash recovery, and accessibility of the conversation UI.
+`RuntimeConnection` reports one `RuntimeCallTrace` per `generate` or `stream` call, however it ends: ok, cancelled, timeout, stale, or error with its code. `RuntimeTraceRecorder` stores each trace as a sealed `TelemetryEvent` (category `runtime.call`, `value_ms` = latency, `count` = tokens). The tags are request and session ids, profile, provider, model, tier, prompt version, tool rounds, source count, context-ref count, input and output tokens, estimated cost in micro-dollars (`RuntimeCostTable`; unpriced models are left blank), time to first event, outcome, and error code. No prompt, answer, snippet or argument text is recorded. LangSmith (ADR-0005) remains an optional developer view.
+
+## Product evals and regression gate (P7.2, P7.3)
+
+`core/intelligence/evals/` (see its README) has five suites: routing, context and approval run on the fake provider in CI; intent and extraction run on a real provider on demand. Run them with `python -m butler_runtime.evals`. A suite fails when it scores below `thresholds.json` or drops more than 0.05 from its previous run (`evals/results/history.jsonl`). `butler-verify-gate` runs the fake suites on every gate run.
+
+## Resilience matrix (P7.4)
+
+| Scenario | Expected behaviour | Covered by |
+|---|---|---|
+| Provider outage (connection error or 5xx) | Bounded retries, then a typed `provider_unavailable` error | `test_anthropic_provider`, `test_gemini_provider` (error mapping and retry tests) |
+| Rate-limit storm | Each call gets a typed, retryable `provider_rate_limited`; total requests stay within calls × attempts; the server keeps serving | `test_resilience::test_rate_limit_storm_is_bounded_typed_and_recoverable` |
+| Overload inside the runtime | More than 16 in-flight calls are shed with a typed error | `test_resilience::test_in_flight_cap_sheds_load_with_a_typed_error` |
+| Sidecar crash or OOM | In-flight calls fail with `connectionLost`; the supervisor restarts with backoff; a crash loop stops at 3 | `RuntimeSupervisorTests` (crash, crash loop), `RuntimeProcessIntegrationTests::releaseGateBudgets` |
+| Slow stream with a deadline | `timeout`; the runtime cancels its work | `test_server::test_deadline_expiry_is_timeout`, `RuntimeConnectionTests::timeoutFailsTypedAndCancelsRemotely` |
+| Keychain locked or key missing | Typed `provider_auth`; the audit log records `keychain_error` or `missing` | `RuntimeBrokerTests::missingKeyAndKeychainErrorsAreProviderAuth` |
+| Consent revoked mid-stream | Generation bump: the stream fails as stale and the runtime is told to cancel; new credential, memory and tracing requests are refused | `RuntimeBrokerTests::revocationCancelsInFlightRuntimeWork`, `revokingConsentBlocksTheNextRequest`, `IntelligenceRuntimeHostTests::runtimeFollowsConsentAndKeys` |
+| Runtime writes after host exit, or host writes after runtime exit | No SIGPIPE; a typed write failure | `RuntimeHardeningTests` |
+| Malformed, hostile or oversize frames | Dropped or typed `invalid_request`; the loop survives | `test_framing_and_fuzz`, `test_security_review`, `RuntimeUntrustedPeerTests` |
+
+## Release gates (P7.7)
+
+These rows are added to the architecture guide's release-gate table for the intelligence runtime. Fake-provider budgets are enforced in `RuntimeProcessIntegrationTests::releaseGateBudgets`. Real-provider budgets are checked by hand from the `runtime.call` traces before the pilot.
+
+| Gate | Budget | Measured by |
+|---|---|---|
+| Time to first token (fake provider) | under 2 s from request | `releaseGateBudgets` |
+| Time to first token (real provider, fast tier) | p95 under 2.5 s | `first_event_ms` tag on `runtime.call` traces |
+| Cancel latency (Stop → stream ends) | under 500 ms | `releaseGateBudgets` |
+| Crash recovery (runtime dies → ready) | under 15 s; crash-loop breaker after 3 crashes in 120 s | `releaseGateBudgets`, `RuntimeSupervisorTests` |
+| Conversation UI accessibility | VoiceOver announces completion; no focus moves while streaming; Stop is reachable by keyboard (⌘.); every control has a label | Manual check with VoiceOver before the pilot (ux-reviewer) |
+| Product evals | every CI suite at or above threshold, with no regression over 0.05 | `butler-verify-gate` |
+| Privacy | Provider terms re-checked; sensitive memory never sent by default | `security.md` → provider privacy review, `test_context_and_tools` |

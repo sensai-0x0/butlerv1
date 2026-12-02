@@ -35,6 +35,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
     private let memory: MemoryIndexPort?
     private let goals: GoalProposalSink?
     private let toolStore: StorePort?
+    private let callObserver: RuntimeCallObserver?
     private let registry = ToolRegistry()
     private let launcher: RuntimeLauncher
     private let configuration: ConfigurationFactory
@@ -45,7 +46,8 @@ public final class IntelligenceRuntimeController: ObservableObject {
     public init(keychain: KeychainService, audit: RuntimeAuditSink?, launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
                 configuration: @escaping ConfigurationFactory = IntelligenceRuntimeController.developmentConfiguration,
                 defaults: UserDefaults = .standard, memory: MemoryIndexPort? = nil, goals: GoalProposalSink? = nil,
-                toolStore: StorePort? = nil) {
+                toolStore: StorePort? = nil, callObserver: RuntimeCallObserver? = nil) {
+        self.callObserver = callObserver
         self.keychain = keychain
         self.audit = audit
         self.memory = memory
@@ -101,7 +103,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
             } }
         )
         let next = RuntimeSupervisor(configuration: launch, launcher: launcher, hostHandler: router,
-                                     hostFeatures: router.features)
+                                     hostFeatures: router.features, observer: callObserver)
         supervisor = next
         do {
             try await next.start()

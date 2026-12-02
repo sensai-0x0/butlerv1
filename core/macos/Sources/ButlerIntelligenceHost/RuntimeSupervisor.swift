@@ -35,6 +35,7 @@ public actor RuntimeSupervisor {
     private let launcher: RuntimeLauncher
     private let hostHandler: RuntimeHostHandler
     private let hostFeatures: [String]
+    private let observer: RuntimeCallObserver?
     private let sleep: Sleep
     public private(set) var state: RuntimeSupervisorState = .idle
     public private(set) var capabilities: [RuntimeModelCapabilities] = []
@@ -50,8 +51,10 @@ public actor RuntimeSupervisor {
         launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
         hostHandler: RuntimeHostHandler = DenyAllHostHandler(),
         hostFeatures: [String] = [],
+        observer: RuntimeCallObserver? = nil,
         sleep: @escaping Sleep = RuntimeSupervisor.systemSleep
     ) {
+        self.observer = observer
         self.configuration = configuration
         self.launcher = launcher
         self.hostHandler = hostHandler
@@ -134,7 +137,7 @@ public actor RuntimeSupervisor {
             state = .failed(.launchFailed)
             throw RuntimeHostError.notRunning
         }
-        let connection = RuntimeConnection(transport: handle.transport, hostHandler: hostHandler)
+        let connection = RuntimeConnection(transport: handle.transport, hostHandler: hostHandler, observer: observer)
         await connection.start()
         process = handle
         self.connection = connection

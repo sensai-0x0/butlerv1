@@ -59,6 +59,41 @@ struct RuntimeProcessIntegrationTests {
         await supervisor.shutdown()
     }
 
+    /// Release gates (P7.7) measured against the real runtime process with the fake provider.
+    /// Budgets: first event < 2 s, Stop ends the stream < 500 ms, crash → ready again < 15 s.
+    @Test func releaseGateBudgets() async throws {
+        let supervisor = supervisor(delayMs: 50)
+        try await supervisor.start()
+        let connection = try await supervisor.activeConnection()
+        let long = RuntimeModelRequest(modelProfile: "chat.default",
+                                       messages: [.user((0..<60).map { "w\($0)" }.joined(separator: " "))])
+        let started = ContinuousClock.now
+        let stream = await connection.stream(long, timeout: .seconds(30))
+        var iterator = stream.makeAsyncIterator()
+        _ = try await iterator.next()
+        let firstEvent = ContinuousClock.now - started
+        #expect(firstEvent < .seconds(2), "first event took \(firstEvent)")
+
+        let consumer = Task { () -> Duration in
+            var it = iterator
+            let stopAt = ContinuousClock.now
+            do { while try await it.next() != nil {} } catch {}
+            return ContinuousClock.now - stopAt
+        }
+        consumer.cancel()
+        let cancelLatency = await consumer.value
+        #expect(cancelLatency < .milliseconds(500), "cancel took \(cancelLatency)")
+
+        let crashAt = ContinuousClock.now
+        await (try? supervisor.activeConnection())?.close()  // simulate the runtime dying under us
+        let recovered = await eventually(timeout: .seconds(15)) {
+            if case .ready = await supervisor.state, (try? await supervisor.activeConnection()) != nil { return true }
+            return false
+        }
+        #expect(recovered, "no recovery within 15 s (\(ContinuousClock.now - crashAt))")
+        await supervisor.shutdown()
+    }
+
     @Test func cancelMidStreamAndTypedProviderErrors() async throws {
         let supervisor = supervisor(delayMs: 50)
         try await supervisor.start()

@@ -63,6 +63,10 @@ struct CloudModelSettingsCard: View {
                     .font(ButlerStyle.caption)
                     .foregroundStyle(ButlerStyle.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Text(ButlerCopy.cloudPrivacy)
+                    .font(ButlerStyle.caption)
+                    .foregroundStyle(ButlerStyle.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     SecureField(ButlerCopy.cloudKeyPlaceholder, text: $viewModel.anthropicKeyInput)
                         .textFieldStyle(.roundedBorder)

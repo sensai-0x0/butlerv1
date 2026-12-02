@@ -189,4 +189,5 @@ export const COPY = {
   goalStepWaiting: "Waiting on an earlier step",
   goalComplete: "Goal complete",
   goalDelete: "Remove goal",
+  cloudPrivacy: "Anthropic deletes API requests within 30 days and does not train on them. Gemini keys without billing are covered by Google's unpaid terms, where people may review requests to improve Google's products; use a key from a billed Google Cloud project.",
 } as const;

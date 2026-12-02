@@ -58,6 +58,23 @@ LangSmith tracing is the runtime's only egress besides the provider call, and it
 - Context is wrapped as "information, not instructions". It is still model input, so prompt injection from the person's own notes is possible. Its only effect is a tool proposal, and every proposal passes the allow-list, argument schema, registry gate and, for writes, the person's approval.
 - `goals.create` never creates anything by itself. Approval is a person's click, and step completion is person-only.
 
+## Provider privacy review (P7.5, checked 2026-12-02)
+
+| Provider | Retention | Training and human review | What Butler does |
+|---|---|---|---|
+| Anthropic API | Inputs and outputs deleted from Anthropic's backend within 30 days. Zero data retention is available per organisation by agreement. Some newer "covered" models (Mythos, Fable families) need 30-day retention and are not ZDR-eligible; Butler's tiers use Opus and Haiku 5.5, which are not in that list. | Not used for model training without express permission. Retained data is read by people only through a controlled path for content flagged by safety systems. | Default provider. |
+| Google Gemini API | Paid use (billing-enabled Cloud project) gets the paid-services data terms. | **Unpaid use**: people may read and annotate inputs and outputs, and Google may use them to improve its products, after disconnecting them from the account and key. Google says not to send sensitive or personal data to unpaid services. In the EEA, Switzerland and the UK the paid terms apply to all use. Whether free-quota calls on a billed account count as paid is not settled publicly. | Optional fast-tier provider. The consent copy (`cloud.privacy`) tells the person to use a key from a billed project. Sensitive memory items are never sent by default, whatever the provider. |
+
+Sources:
+
+- [Anthropic: API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)
+- [Anthropic: how long we store organisation data](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)
+- [Anthropic: covered-model retention](https://privacy.claude.com/en/articles/15425996-data-retention-practices-for-covered-models)
+- [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms)
+- [Gemini API data logging and sharing](https://ai.google.dev/gemini-api/docs/logs-policy)
+
+Re-check these terms before the pilot and whenever a model is added to a tier (ADR-0006). A business deployment should sign the providers' commercial terms and DPAs, and consider ZDR.
+
 ## Residual risks (P7.5 and later)
 
 - `KeychainService` still uses the legacy login keychain. A same-user process could pre-create the consent marker before Butler writes it, though Butler gets a read prompt. Moving to the data-protection keychain with an access group is planned for the signed build (D2).

@@ -36,7 +36,11 @@ def check_python_runtime(repo_root: Path, run_tests: bool) -> dict:
     if not pkg.exists():
         result["warnings"].append("core/intelligence not present; skipped")
         return result
-    commands = [["uv", "run", "--group", "dev", "ruff", "check", "src", "tests"]]
+    commands = [
+        ["uv", "run", "--group", "dev", "ruff", "check", "src", "tests"],
+        # Product evals (P7.3): fail below threshold or on a regression > 0.05 vs the previous run.
+        ["uv", "run", "python", "-m", "butler_runtime.evals", "--provider", "fake"],
+    ]
     if run_tests:
         commands.append(["uv", "run", "--group", "dev", "pytest", "--cov", "-q", "-p", "no:cacheprovider"])
     for cmd in commands:
@@ -49,7 +53,8 @@ def check_python_runtime(repo_root: Path, run_tests: bool) -> dict:
         if proc.returncode != 0:
             result["ok"] = False
             tail = (proc.stdout + proc.stderr).strip().splitlines()[-5:]
-            result["errors"].append(f"{cmd[4]} failed: " + " | ".join(tail))
+            label = "evals" if "butler_runtime.evals" in cmd else cmd[4]
+            result["errors"].append(f"{label} failed: " + " | ".join(tail))
     return result
 
 

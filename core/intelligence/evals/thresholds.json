@@ -1,0 +1,7 @@
+{
+  "routing": 0.9,
+  "context": 1.0,
+  "approval": 1.0,
+  "intent": 0.8,
+  "extraction": 0.8
+}

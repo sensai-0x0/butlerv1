@@ -55,12 +55,14 @@ public actor RuntimeConnection {
     private var streamEventCounts: [String: Int] = [:]
 
     private let eventLimit: Int
+    private let observer: RuntimeCallObserver?
 
     public init(transport: RuntimeTransport, hostHandler: RuntimeHostHandler = DenyAllHostHandler(),
-                eventLimit: Int = RuntimeConnection.maxEventsPerStream) {
+                eventLimit: Int = RuntimeConnection.maxEventsPerStream, observer: RuntimeCallObserver? = nil) {
         self.transport = transport
         self.hostHandler = hostHandler
         self.eventLimit = eventLimit
+        self.observer = observer
     }
 
     public func start() {
@@ -104,7 +106,55 @@ public actor RuntimeConnection {
         _ = try await request(.shutdown, params: [:], timeout: timeout)
     }
 
+    /// One model call; reports a shape-only `RuntimeCallTrace` to the observer however it ends (P7.1).
     public func generate(_ modelRequest: RuntimeModelRequest, timeout: Duration) async throws -> RuntimeModelResponse {
+        let clock = TraceClock()
+        do {
+            let response = try await rawGenerate(modelRequest, timeout: timeout)
+            await observer?(.make(method: "generate", request: modelRequest, response: response, error: nil,
+                                  clock: clock, firstEventMs: nil))
+            return response
+        } catch {
+            await observer?(.make(method: "generate", request: modelRequest, response: nil, error: error,
+                                  clock: clock, firstEventMs: nil))
+            throw error
+        }
+    }
+
+    /// Streams deltas and ends with `.done(response)`; traced like `generate`. Terminating the consumer
+    /// cancels the request.
+    public func stream(_ modelRequest: RuntimeModelRequest, timeout: Duration) -> AsyncThrowingStream<RuntimeModelEvent, Error> {
+        let inner = rawStream(modelRequest, timeout: timeout)
+        guard let observer else { return inner }
+        let (outer, continuation) = AsyncThrowingStream<RuntimeModelEvent, Error>.makeStream()
+        let forward = Task {
+            let clock = TraceClock()
+            var firstEventMs: Int?
+            var response: RuntimeModelResponse?
+            do {
+                for try await event in inner {
+                    if firstEventMs == nil { firstEventMs = clock.elapsedMs() }
+                    if case .done(let done) = event { response = done }
+                    continuation.yield(event)
+                }
+                let ended: Error? = Task.isCancelled && response == nil ? CancellationError() : nil
+                await observer(.make(method: "stream", request: modelRequest, response: response, error: ended,
+                                     clock: clock, firstEventMs: firstEventMs))
+                continuation.finish()
+            } catch {
+                await observer(.make(method: "stream", request: modelRequest, response: nil,
+                                     error: Task.isCancelled ? CancellationError() : error, clock: clock,
+                                     firstEventMs: firstEventMs))
+                continuation.finish(throwing: error)
+            }
+        }
+        continuation.onTermination = { termination in
+            if case .cancelled = termination { forward.cancel() }
+        }
+        return outer
+    }
+
+    private func rawGenerate(_ modelRequest: RuntimeModelRequest, timeout: Duration) async throws -> RuntimeModelResponse {
         let params: [String: JSONValue] = ["request": try RuntimeEnvelopeCodec.jsonValue(modelRequest)]
         let result = try await request(.generate, params: params, timeout: timeout, generation: generation)
         guard case .object(let response)? = result["response"] else {
@@ -115,8 +165,7 @@ public actor RuntimeConnection {
         return decoded
     }
 
-    /// Streams deltas and ends with `.done(response)`. Terminating the consumer cancels the request.
-    public func stream(_ modelRequest: RuntimeModelRequest, timeout: Duration) -> AsyncThrowingStream<RuntimeModelEvent, Error> {
+    private func rawStream(_ modelRequest: RuntimeModelRequest, timeout: Duration) -> AsyncThrowingStream<RuntimeModelEvent, Error> {
         let id = UUID().uuidString
         let (stream, continuation) = AsyncThrowingStream<RuntimeModelEvent, Error>.makeStream()
         guard isOpen else {

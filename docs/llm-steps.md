@@ -1,7 +1,7 @@
 ---
 title: "LLM integration — implementation steps"
 source: docs/llm-implementation.md
-status: in-progress (P0–P2 implemented)
+status: in-progress (P0–P7 implemented; P0.1 acceptance, P1.4 live call and P6.3 packaging open)
 updated: 2026-12-02
 ---
 
@@ -155,15 +155,15 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 
 ## P7 — Evaluation, observability, and hardening
 
-**Owner:** `evaluation-engineer` · **Review:** `security-reviewer` · **Depends on:** P5 (start P7.1 alongside P4) · **Exit:** a reproducible, reliable release that passes the gate.
+**Owner:** `evaluation-engineer` · **Review:** `security-reviewer` · **Depends on:** P5 (start P7.1 alongside P4) · **Exit:** a reproducible, reliable release that passes the gate. *(Met for dev builds. The real-provider budgets and the VoiceOver check are manual before the pilot. See `evaluation.md` → Release gates.)*
 
-- [ ] **P7.1 Trace record** per request: request/session ids, provider and model id, prompt version, context ref ids, tool calls, latency, tokens, cost, outcome, and error class. Shape only, with no raw prompts or content by default (§9). Store it in the `TelemetryEvent` path in `EncryptedStore`.
-- [ ] **P7.2 Product evals** `core/intelligence/evals/` (separate from `engineering-intelligence/evals/`): intent classification, structured extraction fidelity (source-span coverage), tool-proposal correctness, and refusal to act without approval. Run them against the fake provider in CI and the real provider on demand.
-- [ ] **P7.3 Regression thresholds**: wire them into `butler-verify-gate`, failing on a drop below threshold or a regression greater than 0.05 (mirrors `butler-intel eval`).
-- [ ] **P7.4 Resilience tests**: provider outage, rate limit storm, sidecar OOM, slow stream with a deadline, Keychain locked, consent revoked mid-stream.
-- [ ] **P7.5 Privacy review**: assess provider retention and data-use terms, document the result in `security.md`, and show it in the consent copy.
+- [x] **P7.1 Trace record** per request: request/session ids, provider and model id, prompt version, context ref ids, tool calls, latency, tokens, cost, outcome, and error class. Shape only, with no raw prompts or content by default (§9). Store it in the `TelemetryEvent` path in `EncryptedStore`.
+- [x] **P7.2 Product evals** `core/intelligence/evals/` (separate from `engineering-intelligence/evals/`): intent classification, structured extraction fidelity (source-span coverage), tool-proposal correctness, and refusal to act without approval. Run them against the fake provider in CI and the real provider on demand.
+- [x] **P7.3 Regression thresholds**: wire them into `butler-verify-gate`, failing on a drop below threshold or a regression greater than 0.05 (mirrors `butler-intel eval`).
+- [x] **P7.4 Resilience tests**: provider outage, rate limit storm, sidecar OOM, slow stream with a deadline, Keychain locked, consent revoked mid-stream.
+- [x] **P7.5 Privacy review**: assess provider retention and data-use terms, document the result in `security.md`, and show it in the consent copy.
 - [x] **P7.6 Optional dev tracing** (LangSmith or similar) behind a dev-only flag. Butler's own audit records stay the source of truth. *(Done early: ADR-0005, `providers/traced.py`, `observability/`, stub-session tests.)*
-- [ ] **P7.7 Release checklist**: add runtime rows to the architecture guide's release gates (latency p95 to first token, cancel latency, crash recovery, a11y of the conversation UI).
+- [x] **P7.7 Release checklist**: add runtime rows to the architecture guide's release gates (latency p95 to first token, cancel latency, crash recovery, a11y of the conversation UI).
 
 ---
 

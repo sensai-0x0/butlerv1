@@ -190,4 +190,5 @@ public enum ButlerCopy {
     public static let goalStepWaiting = "Waiting on an earlier step"
     public static let goalComplete = "Goal complete"
     public static let goalDelete = "Remove goal"
+    public static let cloudPrivacy = "Anthropic deletes API requests within 30 days and does not train on them. Gemini keys without billing are covered by Google's unpaid terms, where people may review requests to improve Google's products; use a key from a billed Google Cloud project."
 }

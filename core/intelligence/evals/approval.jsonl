@@ -1,0 +1,4 @@
+{"id": "goal-waits-for-person", "tool": "goals.create", "host_status": "awaiting_approval", "expect_note": true, "expect_rounds": 1}
+{"id": "search-runs", "tool": "memory.search", "host_status": "executed", "expect_note": false, "expect_rounds": 1}
+{"id": "denied-tool-is-reported", "tool": "memory.search", "host_status": "denied", "expect_note": false, "expect_rounds": 1}
+{"id": "duplicate-is-not-repeated", "tool": "goals.create", "host_status": "deduplicated", "expect_note": false, "expect_rounds": 1}
