@@ -90,6 +90,9 @@ const PAYLOAD_SCHEMA_NAMES: Record<(typeof BRIDGE_MESSAGE_TYPES)[number], string
   workflow_draft: 'WorkflowDraft.schema.json',
   workflow_draft_ack: 'WorkflowDraftAck.schema.json',
   activity_sync: 'ActivitySync.schema.json',
+  active_reflection_open: 'ActiveReflectionOpen.schema.json',
+  active_reflection_ack: 'ActiveReflectionAck.schema.json',
+  workflow_saved: 'WorkflowSaved.schema.json',
 };
 
 describe('Per-type payload Zod schemas match shared/bridge/payloads/*.schema.json', () => {

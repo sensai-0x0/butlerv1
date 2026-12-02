@@ -98,6 +98,12 @@ private func defaultTypedPayload(for type: BridgeEnvelope.MessageType) -> Bridge
         return .workflowDraftAck(.accepted("draft_1"))
     case .activitySync:
         return .activitySync(ActivitySyncPayload(revision: 1, enabled: true, mode: .listening, recordingSteps: 0, runs: []))
+    case .activeReflectionOpen:
+        return .activeReflectionOpen(ActiveReflectionOpenPayload(draftId: "draft_1"))
+    case .activeReflectionAck:
+        return .activeReflectionAck(ActiveReflectionAckPayload(status: .opened, draftId: "draft_1"))
+    case .workflowSaved:
+        return .workflowSaved(WorkflowSavedPayload(workflowId: "wf_1", name: "Precise workflow", version: 1))
     }
 }
 

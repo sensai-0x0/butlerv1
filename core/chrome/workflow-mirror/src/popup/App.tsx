@@ -73,6 +73,9 @@ function Shell({ view }: { view: PresenceView }) {
             onPatch={patch}
             onSitesChanged={() => send({ type: 'sites-changed' })}
             onClose={() => setScreen('home')}
+            activeReflection={view.activeReflection}
+            workflowSaved={view.workflowSaved}
+            onOpenActiveReflection={() => send({ type: 'open-active-reflection' })}
           />
         ) : (
           <AnimatePresence mode="popLayout" initial={false}>

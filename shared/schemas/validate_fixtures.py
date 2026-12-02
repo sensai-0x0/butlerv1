@@ -17,9 +17,12 @@ schemas = {p.name: json.loads(p.read_text()) for p in schemas_dir.glob("*.schema
 # The envelope lives with the bridge protocol; register it under its historical file name too,
 # since its $id and the payload $refs are location-independent.
 schemas["BridgeEnvelope.schema.json"] = json.loads((bridge_dir / "envelope.schema.json").read_text())
+# Bridge payloads are referenced from the envelope's allOf by $id (".../schemas/bridge/<Type>.schema.json").
+payloads = [json.loads(p.read_text()) for p in (bridge_dir / "payloads").glob("*.schema.json")]
 registry = Registry().with_resources(
     [(s["$id"], Resource.from_contents(s)) for s in schemas.values()] +
-    [(name, Resource.from_contents(s)) for name, s in schemas.items()]
+    [(name, Resource.from_contents(s)) for name, s in schemas.items()] +
+    [(s["$id"], Resource.from_contents(s)) for s in payloads]
 )
 
 

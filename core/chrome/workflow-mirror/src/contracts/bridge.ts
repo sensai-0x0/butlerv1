@@ -28,6 +28,12 @@ export const BRIDGE_MESSAGE_TYPES = [
   'workflow_draft_ack',
   /** Chrome -> Mac: revisioned snapshot of runs and mode. Site and workflow names only. */
   'activity_sync',
+  /** Chrome -> Mac: explicitly open Active Reflection, optionally for a draft. */
+  'active_reflection_open',
+  /** Mac -> Chrome: Active Reflection opened, or no window can show it. */
+  'active_reflection_ack',
+  /** Mac -> Chrome: a workflow version the user saved. ID, name and version only. */
+  'workflow_saved',
 ] as const;
 
 export const HelloPayloadSchema = z
@@ -213,6 +219,27 @@ export const ActivityRunSchema = z
   })
   .strict();
 
+export const ActiveReflectionOpenPayloadSchema = z
+  .object({
+    draftId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+
+export const ActiveReflectionAckPayloadSchema = z
+  .object({
+    status: z.enum(['opened', 'unavailable']),
+    draftId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+
+export const WorkflowSavedPayloadSchema = z
+  .object({
+    workflowId: z.string().min(1).max(64),
+    name: z.string().min(1).max(60),
+    version: z.number().int().min(1),
+  })
+  .strict();
+
 /**
  * Chrome -> Mac. `revision` increases within one Chrome session; the Mac drops anything not
  * newer and resets on `hello`. Runs are always empty while Butler is paused.
@@ -260,6 +287,9 @@ export const BRIDGE_PAYLOAD_SCHEMAS = {
   workflow_draft: WorkflowDraftPayloadSchema,
   workflow_draft_ack: WorkflowDraftAckPayloadSchema,
   activity_sync: ActivitySyncPayloadSchema,
+  active_reflection_open: ActiveReflectionOpenPayloadSchema,
+  active_reflection_ack: ActiveReflectionAckPayloadSchema,
+  workflow_saved: WorkflowSavedPayloadSchema,
 } as const;
 
 const ENVELOPE_HEADER_SHAPE = {
@@ -308,6 +338,9 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('type', [
   variantFor('workflow_draft', WorkflowDraftPayloadSchema),
   variantFor('workflow_draft_ack', WorkflowDraftAckPayloadSchema),
   variantFor('activity_sync', ActivitySyncPayloadSchema),
+  variantFor('active_reflection_open', ActiveReflectionOpenPayloadSchema),
+  variantFor('active_reflection_ack', ActiveReflectionAckPayloadSchema),
+  variantFor('workflow_saved', WorkflowSavedPayloadSchema),
 ]);
 
 export type BridgeEnvelope = z.infer<typeof BridgeEnvelopeSchema>;
@@ -325,6 +358,9 @@ export type HostStatusPayload = z.infer<typeof HostStatusPayloadSchema>;
 export type WorkflowDraftPayload = z.infer<typeof WorkflowDraftPayloadSchema>;
 export type WorkflowDraftAckPayload = z.infer<typeof WorkflowDraftAckPayloadSchema>;
 export type ActivitySyncPayload = z.infer<typeof ActivitySyncPayloadSchema>;
+export type ActiveReflectionOpenPayload = z.infer<typeof ActiveReflectionOpenPayloadSchema>;
+export type ActiveReflectionAckPayload = z.infer<typeof ActiveReflectionAckPayloadSchema>;
+export type WorkflowSavedPayload = z.infer<typeof WorkflowSavedPayloadSchema>;
 
 export type BridgePayloadByType = {
   hello: HelloPayload;
@@ -340,6 +376,9 @@ export type BridgePayloadByType = {
   workflow_draft: WorkflowDraftPayload;
   workflow_draft_ack: WorkflowDraftAckPayload;
   activity_sync: ActivitySyncPayload;
+  active_reflection_open: ActiveReflectionOpenPayload;
+  active_reflection_ack: ActiveReflectionAckPayload;
+  workflow_saved: WorkflowSavedPayload;
 };
 
 export type TypedBridgePayloadMap = BridgePayloadByType;

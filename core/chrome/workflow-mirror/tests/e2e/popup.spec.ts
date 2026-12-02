@@ -78,3 +78,19 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('Active Reflection never reports success without Butler for Mac', async ({ context, extensionId }) => {
+  const page = await openPopup(context, extensionId);
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.keyboard.press('ControlOrMeta+k');
+
+  const sheet = page.getByRole('region', { name: 'Actions' });
+  const action = sheet.getByRole('button', { name: 'Active Reflection', exact: true });
+  await expect(action).toBeVisible();
+  await action.click();
+
+  // No Mac in this environment: the request can't be sent, so the action stays usable and
+  // the popup never claims the editor opened.
+  await expect(action).toBeEnabled();
+  await expect(page.getByText('Active Reflection opened in Butler for Mac.')).toHaveCount(0);
+});

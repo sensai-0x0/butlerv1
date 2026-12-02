@@ -101,6 +101,9 @@ struct BridgeContractFixtureTests {
             .workflowDraft: "WorkflowDraft.schema.json",
             .workflowDraftAck: "WorkflowDraftAck.schema.json",
             .activitySync: "ActivitySync.schema.json",
+            .activeReflectionOpen: "ActiveReflectionOpen.schema.json",
+            .activeReflectionAck: "ActiveReflectionAck.schema.json",
+            .workflowSaved: "WorkflowSaved.schema.json",
         ]
         let bridgeSchemasDir = BridgeFixtures.repoRoot.appendingPathComponent("shared/bridge/payloads")
         for file in try BridgeFixtures.files("valid") {
@@ -134,9 +137,11 @@ struct BridgeContractFixtureTests {
         let files = try BridgeFixtures.files("invalid-payload")
         // workflow_draft and workflow_draft_ack have their own sets in shared/schemas/fixtures/workflow-draft*.
         let typesWithOwnFixtures = 2
+        // active_reflection_open has no required field, so it has no missing_field case.
+        let typesWithoutRequiredFields = 1
         #expect(
-            files.count == (BridgeEnvelope.MessageType.allCases.count - typesWithOwnFixtures) * 3,
-            "missing_field, wrong_type and extra_field per type"
+            files.count == (BridgeEnvelope.MessageType.allCases.count - typesWithOwnFixtures) * 3 - typesWithoutRequiredFields,
+            "missing_field (when a field is required), wrong_type and extra_field per type"
         )
         for file in files {
             let decoded = try? JSONDecoder().decode(BridgeEnvelope.self, from: Data(contentsOf: file))

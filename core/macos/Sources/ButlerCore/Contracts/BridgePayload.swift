@@ -451,6 +451,9 @@ public enum BridgePayload: Sendable, Equatable {
     case workflowDraft(WorkflowDraft)
     case workflowDraftAck(WorkflowDraftAck)
     case activitySync(ActivitySyncPayload)
+    case activeReflectionOpen(ActiveReflectionOpenPayload)
+    case activeReflectionAck(ActiveReflectionAckPayload)
+    case workflowSaved(WorkflowSavedPayload)
 
     public var messageType: BridgeEnvelope.MessageType {
         switch self {
@@ -467,6 +470,9 @@ public enum BridgePayload: Sendable, Equatable {
         case .workflowDraft: return .workflowDraft
         case .workflowDraftAck: return .workflowDraftAck
         case .activitySync: return .activitySync
+        case .activeReflectionOpen: return .activeReflectionOpen
+        case .activeReflectionAck: return .activeReflectionAck
+        case .workflowSaved: return .workflowSaved
         }
     }
 
@@ -485,6 +491,9 @@ public enum BridgePayload: Sendable, Equatable {
         case let .workflowDraft(p): try p.encode(to: encoder)
         case let .workflowDraftAck(p): try p.encode(to: encoder)
         case let .activitySync(p): try p.encode(to: encoder)
+        case let .activeReflectionOpen(p): try p.encode(to: encoder)
+        case let .activeReflectionAck(p): try p.encode(to: encoder)
+        case let .workflowSaved(p): try p.encode(to: encoder)
         }
     }
 
@@ -528,6 +537,12 @@ public enum BridgePayload: Sendable, Equatable {
             return .workflowDraftAck(try container.decode(WorkflowDraftAck.self, forKey: key))
         case .activitySync:
             return .activitySync(try container.decode(ActivitySyncPayload.self, forKey: key))
+        case .activeReflectionOpen:
+            return .activeReflectionOpen(try container.decode(ActiveReflectionOpenPayload.self, forKey: key))
+        case .activeReflectionAck:
+            return .activeReflectionAck(try container.decode(ActiveReflectionAckPayload.self, forKey: key))
+        case .workflowSaved:
+            return .workflowSaved(try container.decode(WorkflowSavedPayload.self, forKey: key))
         }
     }
 
@@ -548,6 +563,9 @@ public enum BridgePayload: Sendable, Equatable {
         case .workflowDraft: return .workflowDraft(try decoder.decode(WorkflowDraft.self, from: data))
         case .workflowDraftAck: return .workflowDraftAck(try decoder.decode(WorkflowDraftAck.self, from: data))
         case .activitySync: return .activitySync(try decoder.decode(ActivitySyncPayload.self, from: data))
+        case .activeReflectionOpen: return .activeReflectionOpen(try decoder.decode(ActiveReflectionOpenPayload.self, from: data))
+        case .activeReflectionAck: return .activeReflectionAck(try decoder.decode(ActiveReflectionAckPayload.self, from: data))
+        case .workflowSaved: return .workflowSaved(try decoder.decode(WorkflowSavedPayload.self, from: data))
         }
     }
 }
