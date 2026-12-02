@@ -14,7 +14,6 @@
     "responseSchema": { "type": ["object", "null"] },
     "tools": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ToolDefinition" } },
     "maxOutputTokens": { "type": "integer", "minimum": 1, "maximum": 128000 },
-    "temperature": { "type": "number", "minimum": 0, "maximum": 1 },
     "metadata": { "$ref": "#/$defs/RequestMetadata" }
   },
   "$defs": {
