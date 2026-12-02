@@ -180,6 +180,7 @@ def test_an_agent_os_account_is_refused(capsys: pytest.CaptureFixture[str], monk
     monkeypatch.setattr(cli.getpass, "getuser", lambda: "claude")
     _, proposed = run_json(capsys, *PROPOSE)
     code, _ = run_json(capsys, "approve", proposed["candidate"], "--rationale", "self approval")
+    assert code == cli.EXIT_ERROR
 
 
 def test_phase_loop_commands(capsys: pytest.CaptureFixture[str]) -> None:
