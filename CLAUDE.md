@@ -68,6 +68,8 @@ Key docs, in reading order:
 
 Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, cloud inference, sync) until asked.
 
+**Guided Goals** (approved by the user on 2026-12-02; tasks in `plans/guided-goals-tasks.md`, ADRs 0008–0010): blueprint-driven multi-stage goals in the Studio's Goals section. It runs in Swift `ButlerCore/Goals`, uses only on-device inference, user input and deterministic templates, and its only effect is an approved document export. Web research, cloud models, Chrome/bridge goal messages, and unattended execution stay out of scope.
+
 ## MVP architecture (from the architecture guide)
 
 A single TypeScript VS Code extension running in the desktop Extension Host. Two workflows — **Open related test** and **Open your usual next file** — share one two-step contract: **reveal** (`Butler · 1` status-bar chip or `butler.showSuggestion` command → one native Quick Pick) then **decide** (Open / Dismiss; Esc cancels without dismissing or teaching).

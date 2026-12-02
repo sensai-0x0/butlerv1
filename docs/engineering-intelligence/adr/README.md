@@ -19,3 +19,6 @@ Agents create ADRs as **Proposed**; only a person moves one to Accepted, Rejecte
 | [0005](0005-zod-and-zustand.md) | Zod validates every boundary; Zustand holds extension state | Proposed |
 | [0006](0006-mac-owns-memory-and-consent.md) | Butler for Mac owns memory and consent; Chrome mirrors | Proposed |
 | [0007](0007-system-font.md) | Both surfaces use the system font | Proposed |
+| [0008](0008-guided-goals-runs-in-swift-butlercore-and-blueprints-are-dat.md) | Guided Goals runs in Swift ButlerCore; blueprints are YAML-authored data bundled as JSON | Proposed |
+| [0009](0009-guided-goals-inference-is-on-device-only-in-the-mvp.md) | Guided Goals inference is on-device only in the MVP; no web research | Proposed |
+| [0010](0010-goal-memory-is-a-product-store-isolated-from-engineering-int.md) | Goal memory is a product store isolated from engineering intelligence | Proposed |

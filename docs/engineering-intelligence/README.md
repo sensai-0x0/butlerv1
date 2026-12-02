@@ -22,6 +22,7 @@ Every arrow has a guard. Observation is structural and explicit (page structure,
 | [governance.md](governance.md) | Who decides: consent, the tool gate, approvals, privacy lines, and model limits. |
 | [retrieval.md](retrieval.md) | How context is fetched when Butler needs it, and what it may never fetch. |
 | [evaluation.md](evaluation.md) | How models, contracts, UI and privacy are tested, and what counts as evidence. |
+| [goals.md](goals.md) | Guided Goals: blueprints, goal plans, the deterministic stage state machine, and documents. |
 | [adr/](adr/README.md) | Decisions and why we made them. |
 | [operations/](operations/README.md) | Runbooks: verify, train, set up the bridge, change tokens, debug sync. |
 
