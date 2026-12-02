@@ -12,6 +12,7 @@ import {
   PopupRequestSchema,
   type CursorConfig,
   type PopupRequest,
+  type ActiveReflectionView,
   type PresenceView,
   type WindowContext,
 } from '@/contracts/messages';
@@ -34,10 +35,16 @@ export class Controller {
   private candidate: CandidateOffer | null = null;
   private candidateTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly views = new Set<(view: PresenceView) => void>();
+  private activeReflection: ActiveReflectionView = { status: 'idle' };
+  private workflowSaved: PresenceView['workflowSaved'] = null;
   private readonly bridge = new BridgeClient({
     onEnvelope: (envelope) => this.handleEnvelope(envelope),
     onStatus: (status) => {
       if (status === 'connected') this.sync.onConnected();
+      // A request in flight can't be answered once the Mac is gone; don't leave "Opening…" up.
+      if (status === 'offline' && this.activeReflection.status === 'opening') {
+        this.activeReflection = { status: 'idle' };
+      }
       this.publish();
     },
   });
@@ -150,6 +157,12 @@ export class Controller {
       case 'sites-changed':
         await this.handlePermissionsChanged();
         return;
+      case 'open-active-reflection': {
+        const sent = this.bridge.send('active_reflection_open', request.draftId === undefined ? {} : { draftId: request.draftId });
+        this.activeReflection = sent ? { status: 'opening' } : { status: 'idle' };
+        this.publish();
+        return;
+      }
       case 'candidate-decision':
         if (isActive(this.candidate, Date.now())) {
           this.bridge.send('preview_decision', decisionPayload(this.candidate, request.choice), request.choice === 'open');
@@ -193,6 +206,17 @@ export class Controller {
     }
     if (envelope.type === 'candidate_clear') {
       this.setCandidate(null);
+      return;
+    }
+    if (envelope.type === 'active_reflection_ack') {
+      const { status, draftId } = envelope.payload;
+      this.activeReflection = draftId === undefined ? { status } : { status, draftId };
+      this.publish();
+      return;
+    }
+    if (envelope.type === 'workflow_saved') {
+      this.workflowSaved = envelope.payload;
+      this.publish();
       return;
     }
     if (envelope.type === 'workflow_draft_ack') {
@@ -265,6 +289,8 @@ export class Controller {
       patterns: settings.learningEnabled ? [...topPatterns(presence)] : [],
       drafts: { total: drafts.length, unsynced: this.store.unsyncedDrafts().length },
       candidate: isActive(this.candidate, Date.now()) ? this.candidate : null,
+      activeReflection: this.activeReflection,
+      workflowSaved: this.workflowSaved,
     };
   }
 

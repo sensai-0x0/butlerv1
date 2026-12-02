@@ -804,6 +804,12 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         case workflowDraftAck = "workflow_draft_ack"
         /// Chrome -> Mac: revisioned snapshot of runs and mode (payload: ActivitySync.schema.json).
         case activitySync = "activity_sync"
+        /// Chrome -> Mac: explicitly open Active Reflection (payload: ActiveReflectionOpen.schema.json).
+        case activeReflectionOpen = "active_reflection_open"
+        /// Mac -> Chrome: Active Reflection opened, or no window can show it (payload: ActiveReflectionAck.schema.json).
+        case activeReflectionAck = "active_reflection_ack"
+        /// Mac -> Chrome: a workflow version the user saved; ID, name and version only (payload: WorkflowSaved.schema.json).
+        case workflowSaved = "workflow_saved"
     }
 
     public var protocolVersion: Int

@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_active_reflection_open",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600060,
+  "type": "active_reflection_open",
+  "payload": {
+    "draftId": "fx_draft_1",
+    "unexpected": true
+  }
+}

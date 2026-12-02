@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/ActiveReflectionOpen.schema.json",
+  "title": "ActiveReflectionOpenPayload",
+  "description": "Payload of an `active_reflection_open` bridge message sent by Chrome to explicitly open Active Reflection in Butler for Mac.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "draftId": { "type": "string", "minLength": 1, "maxLength": 64 }
+  }
+}

@@ -38,6 +38,11 @@ public final class ButlerConsoleViewModel: ObservableObject {
     @Published public var originalFieldValues: [String: String] = [:]
     @Published public var projectRecords: [ProjectsRecord] = []
     @Published public var savedWorkflows: [Workflow] = []
+    /// Active Reflection editor state: the draft being shaped, its validated preview, and the
+    /// Chrome recordings it can import. Saving stays in this app's encrypted store (ADR-0011).
+    @Published public var reflection = ActiveReflectionDraft()
+    @Published public var reflectionPreview: Workflow?
+    @Published public var availableChromeDrafts: [WorkflowDraft] = []
     @Published public var auditEvents: [AuditEvent] = []
     @Published public var authorizedFolders: [String] = []
     @Published public var butlerEnabled: Bool = true
@@ -66,7 +71,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
     private var goalsChanges: AnyCancellable?
     private let mockLLM = MockLLMClient()
     private let geminiLLM: GeminiLLMClient
-    private let clock = SystemClock()
+    let clock = SystemClock()
     private var activeTask: TaskEnvelope?
 
     public init(
@@ -138,7 +143,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
         await goals.refresh()
     }
 
-    private func refreshPersistedViews() async {
+    func refreshPersistedViews() async {
         projectRecords = (try? await store.listProjectRecords()) ?? []
         savedWorkflows = (try? await store.listWorkflows()) ?? []
         auditEvents = (try? await store.listAuditEvents()) ?? []

@@ -54,7 +54,10 @@
         "host_status",
         "workflow_draft",
         "workflow_draft_ack",
-        "activity_sync"
+        "activity_sync",
+        "active_reflection_open",
+        "active_reflection_ack",
+        "workflow_saved"
       ]
     },
     "butlerInitiated": {
@@ -66,7 +69,7 @@
     },
     "payload": {
       "type": "object",
-      "description": "Message-specific body. Per-type payload schemas live under shared/bridge/payloads/ and workflow_draft/workflow_draft_ack are also validated via allOf."
+      "description": "Message-specific body. Per-type payload schemas live under shared/bridge/payloads/ and workflow_draft, workflow_draft_ack, active_reflection_open, active_reflection_ack and workflow_saved are also validated via allOf."
     }
   },
   "allOf": [
@@ -104,6 +107,63 @@
         "properties": {
           "payload": {
             "$ref": "WorkflowDraftAck.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "active_reflection_open"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "bridge/ActiveReflectionOpen.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "active_reflection_ack"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "bridge/ActiveReflectionAck.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "workflow_saved"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "bridge/WorkflowSaved.schema.json"
           }
         }
       }

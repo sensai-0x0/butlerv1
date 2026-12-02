@@ -69,6 +69,9 @@ const DEFAULT_MAC_PAYLOADS: { [K in BridgeMessageType]: BridgePayloadByType[K] }
   },
   workflow_draft_ack: { draftId: 'draft_1', status: 'accepted' },
   activity_sync: { revision: 1, enabled: true, mode: 'listening', recordingSteps: 0, runs: [] },
+  active_reflection_open: { draftId: 'draft_1' },
+  active_reflection_ack: { draftId: 'draft_1', status: 'opened' },
+  workflow_saved: { workflowId: 'workflow_1', name: 'Triage issue', version: 1 },
 };
 
 const VALID_CONTEXT_EVENT = {

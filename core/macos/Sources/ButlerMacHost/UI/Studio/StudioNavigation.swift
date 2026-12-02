@@ -4,6 +4,7 @@ import Foundation
 /// view in `ButlerConsoleView.content`.
 enum StudioSection: String, CaseIterable, Identifiable, Equatable {
     case workflow
+    case reflection
     case goals
     case library
     case activity
@@ -18,6 +19,7 @@ enum StudioSection: String, CaseIterable, Identifiable, Equatable {
     var title: String {
         switch self {
         case .workflow: "Workflow"
+        case .reflection: "Active Reflection"
         case .goals: "Goals"
         case .library: "Library"
         case .activity: "Activity"
@@ -28,6 +30,7 @@ enum StudioSection: String, CaseIterable, Identifiable, Equatable {
     var systemName: String {
         switch self {
         case .workflow: "sparkles.rectangle.stack"
+        case .reflection: "list.bullet.clipboard"
         case .goals: "flag.checkered"
         case .library: "square.stack.3d.up"
         case .activity: "list.bullet.rectangle"
@@ -53,6 +56,7 @@ enum StudioNavigation {
             case .review: "Workflow / Review"
             default: "Workflow"
             }
+        case .reflection: "Active Reflection"
         case .goals: "Goals"
         case .library: "Library"
         case .activity: "Activity / Local audit"
@@ -64,7 +68,7 @@ enum StudioNavigation {
     static func tab(selecting section: StudioSection, current: Tab) -> Tab {
         switch section {
         case .workflow: isWorkflowTab(current) ? current : .capture
-        case .goals: current
+        case .goals, .reflection: current
         case .library: .library
         case .activity, .settings: .audit
         }

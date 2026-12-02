@@ -1,0 +1,11 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_active_reflection_ack",
+  "sourceClient": "macos",
+  "generation": 3,
+  "sentAtMs": 1764633600070,
+  "type": "active_reflection_ack",
+  "payload": {
+    "status": true
+  }
+}

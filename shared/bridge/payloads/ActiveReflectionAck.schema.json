@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/ActiveReflectionAck.schema.json",
+  "title": "ActiveReflectionAckPayload",
+  "description": "Payload of an `active_reflection_ack` bridge message sent by Butler for Mac after an Active Reflection open request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status"],
+  "properties": {
+    "status": { "type": "string", "enum": ["opened", "unavailable"] },
+    "draftId": { "type": "string", "minLength": 1, "maxLength": 64 }
+  }
+}
