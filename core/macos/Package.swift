@@ -34,7 +34,8 @@ let package = Package(
         .target(
             name: "ButlerIntelligenceHost",
             dependencies: ["ButlerCore"],
-            path: "Sources/ButlerIntelligenceHost"
+            path: "Sources/ButlerIntelligenceHost",
+            exclude: ["Supervisor/AGENTS.md"]
         ),
         .executableTarget(
             name: "ButlerMacHost",

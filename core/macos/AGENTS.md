@@ -8,6 +8,7 @@ Inherits root [AGENTS.md](../../AGENTS.md) and [.agents/rules/macos.md](../../.a
 - **Language & Build:** Swift 5.10 / 6 + SwiftPM (`macOS 14.0+`), non-sandboxed + Hardened Runtime + Developer ID/Notarization.
 - **`ButlerCore` (pure Swift):** Zero `AppKit`, `SwiftUI`, or `SQLite` imports. Inject `Clock` and `FileSystem` protocols so the state machine, rules, DAG planner, and `ToolRegistry` remain deterministically testable headless.
 - **`ButlerMacHost` (AppKit + SwiftUI):** `NSStatusItem` (`Butler · 1`) and `.nonactivatingPanel` `NSPanel` for quiet cues; SwiftUI for Review Console, Workflow Library, Permissions, and Audit views.
+- **`ButlerIntelligenceHost/Supervisor/`:** `RuntimeSupervisor`, Butler's metacognitive layer over the intelligence runtime (monitors and controls the model process, never its content). Its own [AGENTS.md](Sources/ButlerIntelligenceHost/Supervisor/AGENTS.md) takes precedence there.
 - **`ButlerBridgeHost` (Swift CLI):** Chrome Native Messaging stdio (`stdin`/`stdout`, 4-byte LE length-prefixed JSON) <-> POSIX `AF_UNIX` socket `~/Library/Application Support/Butler/bridge.sock` (`0600`, peer UID verified via `getpeereid`/`LOCAL_PEERCRED`). Never open TCP, HTTP, or WebSocket ports.
 
 ## 2. Quiet UX & Zero-Surveillance Guardrails
