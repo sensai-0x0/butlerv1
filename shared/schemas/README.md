@@ -26,6 +26,7 @@ Canonical **JSON Schema (Draft 2020-12)** source-of-truth contracts shared acros
 | [ContextObject.schema.json](./ContextObject.schema.json) | `ContextObject` | Normalised active-surface observation (app, scoped text block, confidence, privacy) for the selection assistant |
 | [WorkflowDraft.schema.json](./WorkflowDraft.schema.json) | `WorkflowDraft` | `workflow_draft` payload: a Chrome Building-mode recording (structural steps only) sent to Butler for Mac |
 | [WorkflowDraftAck.schema.json](./WorkflowDraftAck.schema.json) | `WorkflowDraftAck` | `workflow_draft_ack` payload: accepted, or rejected with a reason |
+| [GoalBlueprint.schema.json](./GoalBlueprint.schema.json) | `GoalBlueprint` | Guided Goals: reusable goal definition (discovery questions, stage DAG, tasks by capability, documents). Semantic rules in `shared/blueprints/blueprint_rules.py` and Swift `GoalBlueprintValidator`; fixtures in `fixtures/goal-blueprint/{valid,invalid,invalid-semantic}` |
 
 ## Validation
 

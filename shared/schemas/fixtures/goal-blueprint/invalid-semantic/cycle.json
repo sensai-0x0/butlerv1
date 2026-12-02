@@ -1,0 +1,203 @@
+{
+  "id": "fixture-business",
+  "version": "1.0.0",
+  "name": "Establish a business (fixture)",
+  "category": "business",
+  "summary": "Fixture blueprint covering every field.",
+  "outcomes": [
+    "Business concept brief",
+    "Financial model"
+  ],
+  "discovery": [
+    {
+      "id": "business_idea",
+      "prompt": "What is the business?",
+      "kind": "longText",
+      "required": true
+    },
+    {
+      "id": "structure",
+      "prompt": "How will it operate?",
+      "help": "You can change this later.",
+      "kind": "choice",
+      "choices": [
+        "Sole trader",
+        "Company"
+      ],
+      "required": true
+    },
+    {
+      "id": "budget",
+      "prompt": "Starting budget?",
+      "kind": "currency",
+      "required": false
+    }
+  ],
+  "documents": [
+    {
+      "id": "concept_brief",
+      "name": "Business concept brief",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "summary",
+          "title": "Summary",
+          "guidance": "Two paragraphs."
+        },
+        {
+          "id": "objectives",
+          "title": "Objectives"
+        }
+      ]
+    },
+    {
+      "id": "registration_checklist",
+      "name": "Company registration checklist",
+      "kind": "checklist",
+      "sections": [
+        {
+          "id": "steps",
+          "title": "Steps"
+        }
+      ]
+    },
+    {
+      "id": "financial_model",
+      "name": "Financial model",
+      "kind": "table",
+      "sections": [
+        {
+          "id": "assumptions",
+          "title": "Assumptions"
+        },
+        {
+          "id": "forecast",
+          "title": "Forecast"
+        }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "discovery",
+      "name": "Discovery",
+      "summary": "Define the business.",
+      "dependsOn": [
+        "review"
+      ],
+      "tasks": [
+        {
+          "id": "define_objectives",
+          "name": "Define objectives",
+          "capability": "questionnaire",
+          "required": true,
+          "inputs": [
+            "answer:business_idea"
+          ]
+        },
+        {
+          "id": "draft_brief",
+          "name": "Draft the brief",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "answer:business_idea",
+            "answer:structure"
+          ]
+        }
+      ],
+      "outputs": [
+        "concept_brief"
+      ]
+    },
+    {
+      "id": "registration",
+      "name": "Company registration",
+      "summary": "Register the company.",
+      "dependsOn": [
+        "discovery"
+      ],
+      "when": {
+        "answer": "structure",
+        "in": [
+          "Company"
+        ]
+      },
+      "tasks": [
+        {
+          "id": "registration_steps",
+          "name": "List registration steps",
+          "capability": "checklist",
+          "required": true,
+          "inputs": [
+            "document:concept_brief"
+          ]
+        }
+      ],
+      "outputs": [
+        "registration_checklist"
+      ],
+      "professionalReview": [
+        "legal"
+      ]
+    },
+    {
+      "id": "financials",
+      "name": "Financial planning",
+      "summary": "Model revenue and costs.",
+      "dependsOn": [
+        "discovery"
+      ],
+      "tasks": [
+        {
+          "id": "model",
+          "name": "Build the model",
+          "capability": "templateFill",
+          "required": true,
+          "inputs": [
+            "document:concept_brief",
+            "answer:budget"
+          ]
+        }
+      ],
+      "outputs": [
+        "financial_model"
+      ],
+      "professionalReview": [
+        "tax",
+        "finance"
+      ]
+    },
+    {
+      "id": "review",
+      "name": "Final review",
+      "summary": "Check everything agrees.",
+      "dependsOn": [
+        "registration",
+        "financials"
+      ],
+      "tasks": [
+        {
+          "id": "reconcile",
+          "name": "Reconcile documents",
+          "capability": "reconcileDocuments",
+          "required": true,
+          "inputs": [
+            "document:concept_brief",
+            "document:financial_model"
+          ]
+        }
+      ],
+      "outputs": []
+    }
+  ],
+  "links": [
+    {
+      "title": "business.gov.au",
+      "url": "https://business.gov.au/"
+    }
+  ],
+  "governance": {
+    "maxRevisionsPerStage": 5
+  }
+}

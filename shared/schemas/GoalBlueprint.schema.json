@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/GoalBlueprint.schema.json",
+  "title": "GoalBlueprint",
+  "description": "A reusable, versioned definition of how to reach a goal: the discovery questions, the stages and their dependencies, the tasks in each stage, and the documents produced. Authored as YAML in shared/blueprints/, bundled as JSON. Semantic rules the schema cannot express (acyclic stages, every input has an upstream producer, every document produced exactly once) are enforced by build_blueprints.py and GoalBlueprintValidator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "name", "category", "summary", "outcomes", "discovery", "documents", "stages", "governance"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "Semantic version. A goal records the version it was started from."
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "category": { "type": "string", "enum": ["business", "project", "learning", "operations"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+    },
+    "discovery": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/Question" }
+    },
+    "documents": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/DocumentSpec" }
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/Stage" }
+    },
+    "links": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Static official resources shown with the blueprint. Butler never fetches them.",
+      "items": { "$ref": "#/$defs/Link" }
+    },
+    "governance": { "$ref": "#/$defs/Governance" }
+  },
+  "$defs": {
+    "Identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 48 },
+    "Question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "prompt", "kind", "required"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "help": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "kind": { "type": "string", "enum": ["text", "longText", "choice", "number", "currency", "date"] },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+        },
+        "required": { "type": "boolean" }
+      }
+    },
+    "DocumentSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "sections"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["markdown", "table", "checklist"] },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title"],
+            "properties": {
+              "id": { "$ref": "#/$defs/Identifier" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "guidance": { "type": "string", "minLength": 1, "maxLength": 300 }
+            }
+          }
+        }
+      }
+    },
+    "Stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "summary", "dependsOn", "tasks", "outputs"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "dependsOn": {
+          "type": "array",
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/Identifier" }
+        },
+        "when": { "$ref": "#/$defs/Condition" },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/Task" }
+        },
+        "outputs": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/Identifier" },
+          "description": "Ids of documents this stage produces. Each document is produced by exactly one stage."
+        },
+        "professionalReview": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["tax", "legal", "insurance", "finance"] },
+          "description": "Topics that need a qualified professional. The stage cannot be approved until the user acknowledges this."
+        }
+      }
+    },
+    "Condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answer", "in"],
+      "description": "The stage is part of the plan only when the named choice question's answer is one of `in`.",
+      "properties": {
+        "answer": { "$ref": "#/$defs/Identifier" },
+        "in": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+        }
+      }
+    },
+    "Task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "capability", "required", "inputs"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "capability": {
+          "type": "string",
+          "enum": ["userInput", "questionnaire", "templateFill", "draftSection", "summariseSources", "reconcileDocuments", "checklist"],
+          "description": "What kind of work the task needs. Never an agent name (ADR-0008)."
+        },
+        "required": { "type": "boolean" },
+        "inputs": {
+          "type": "array",
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^(answer|document):[a-z][a-z0-9_]*$" },
+          "description": "`answer:<questionId>` or `document:<documentId>`. A document input must be produced by an upstream stage."
+        }
+      }
+    },
+    "Link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "url"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "url": { "type": "string", "pattern": "^https://[^\\s?#]+$", "maxLength": 200 }
+      }
+    },
+    "Governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxRevisionsPerStage"],
+      "properties": {
+        "maxRevisionsPerStage": { "type": "integer", "minimum": 1, "maximum": 20 }
+      }
+    }
+  }
+}

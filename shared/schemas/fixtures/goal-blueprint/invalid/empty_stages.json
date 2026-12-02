@@ -1,0 +1,90 @@
+{
+  "id": "fixture-business",
+  "version": "1.0.0",
+  "name": "Establish a business (fixture)",
+  "category": "business",
+  "summary": "Fixture blueprint covering every field.",
+  "outcomes": [
+    "Business concept brief",
+    "Financial model"
+  ],
+  "discovery": [
+    {
+      "id": "business_idea",
+      "prompt": "What is the business?",
+      "kind": "longText",
+      "required": true
+    },
+    {
+      "id": "structure",
+      "prompt": "How will it operate?",
+      "help": "You can change this later.",
+      "kind": "choice",
+      "choices": [
+        "Sole trader",
+        "Company"
+      ],
+      "required": true
+    },
+    {
+      "id": "budget",
+      "prompt": "Starting budget?",
+      "kind": "currency",
+      "required": false
+    }
+  ],
+  "documents": [
+    {
+      "id": "concept_brief",
+      "name": "Business concept brief",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "summary",
+          "title": "Summary",
+          "guidance": "Two paragraphs."
+        },
+        {
+          "id": "objectives",
+          "title": "Objectives"
+        }
+      ]
+    },
+    {
+      "id": "registration_checklist",
+      "name": "Company registration checklist",
+      "kind": "checklist",
+      "sections": [
+        {
+          "id": "steps",
+          "title": "Steps"
+        }
+      ]
+    },
+    {
+      "id": "financial_model",
+      "name": "Financial model",
+      "kind": "table",
+      "sections": [
+        {
+          "id": "assumptions",
+          "title": "Assumptions"
+        },
+        {
+          "id": "forecast",
+          "title": "Forecast"
+        }
+      ]
+    }
+  ],
+  "stages": [],
+  "links": [
+    {
+      "title": "business.gov.au",
+      "url": "https://business.gov.au/"
+    }
+  ],
+  "governance": {
+    "maxRevisionsPerStage": 5
+  }
+}

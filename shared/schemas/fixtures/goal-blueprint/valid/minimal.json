@@ -1,0 +1,54 @@
+{
+  "id": "minimal",
+  "version": "0.1.0",
+  "name": "Minimal",
+  "category": "project",
+  "summary": "One stage.",
+  "outcomes": [
+    "A plan"
+  ],
+  "discovery": [
+    {
+      "id": "goal",
+      "prompt": "What is the goal?",
+      "kind": "text",
+      "required": true
+    }
+  ],
+  "documents": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "body",
+          "title": "Plan"
+        }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "summary": "Write it.",
+      "dependsOn": [],
+      "tasks": [
+        {
+          "id": "write",
+          "name": "Write",
+          "capability": "userInput",
+          "required": true,
+          "inputs": []
+        }
+      ],
+      "outputs": [
+        "plan"
+      ]
+    }
+  ],
+  "governance": {
+    "maxRevisionsPerStage": 1
+  }
+}
