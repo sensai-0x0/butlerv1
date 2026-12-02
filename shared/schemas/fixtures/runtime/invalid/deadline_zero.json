@@ -1,0 +1,7 @@
+{
+  "protocolVersion": 1,
+  "id": "p1",
+  "method": "runtime.ping",
+  "params": {},
+  "deadlineMs": 0
+}

@@ -1,0 +1,9 @@
+{
+  "protocolVersion": 1,
+  "id": "x9",
+  "error": {
+    "code": "internal",
+    "message": "",
+    "retryable": false
+  }
+}

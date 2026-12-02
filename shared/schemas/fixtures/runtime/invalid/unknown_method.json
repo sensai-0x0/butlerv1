@@ -1,0 +1,6 @@
+{
+  "protocolVersion": 1,
+  "id": "u1",
+  "method": "shell.exec",
+  "params": {}
+}

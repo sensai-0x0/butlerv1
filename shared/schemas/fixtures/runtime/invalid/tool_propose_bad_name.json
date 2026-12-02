@@ -1,0 +1,10 @@
+{
+  "protocolVersion": 1,
+  "id": "tp9",
+  "method": "host.tool.propose",
+  "params": {
+    "toolCallId": "t1",
+    "name": "Email.Send",
+    "arguments": {}
+  }
+}

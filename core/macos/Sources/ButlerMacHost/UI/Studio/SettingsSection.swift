@@ -79,6 +79,8 @@ struct SettingsSection: View {
                 }
             }
 
+            CloudModelSettingsCard(viewModel: viewModel)
+
             ButlerCard {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
                     SettingsHeading(title: "Model access", systemName: "key")

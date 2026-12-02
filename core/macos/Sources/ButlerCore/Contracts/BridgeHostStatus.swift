@@ -17,10 +17,6 @@ public enum BridgeHostStatus {
 
     /// Native messaging frame: 4-byte little-endian length, then UTF-8 JSON.
     public static func frame(_ envelope: BridgeEnvelope) throws -> Data {
-        let body = try JSONEncoder().encode(envelope)
-        var length = UInt32(body.count).littleEndian
-        var data = Data(bytes: &length, count: 4)
-        data.append(body)
-        return data
+        try LengthPrefixedFrame.encode(envelope)
     }
 }

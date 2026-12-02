@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/runtime/ModelCapabilities.schema.json",
+  "title": "ModelCapabilities",
+  "description": "What one provider/model pair supports. Adapters report real differences; the runtime never assumes parity across providers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["provider", "model", "streaming", "structuredOutput", "toolCalling", "vision", "reasoning", "contextWindow", "maxOutputTokens"],
+  "properties": {
+    "provider": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+    "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "streaming": { "type": "boolean" },
+    "structuredOutput": { "type": "boolean" },
+    "toolCalling": { "type": "boolean" },
+    "vision": { "type": "boolean" },
+    "reasoning": { "type": "boolean" },
+    "contextWindow": { "type": ["integer", "null"], "minimum": 1 },
+    "maxOutputTokens": { "type": ["integer", "null"], "minimum": 1 }
+  }
+}

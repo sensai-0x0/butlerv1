@@ -1,0 +1,40 @@
+{
+  "protocolVersion": 1,
+  "id": "g1",
+  "method": "runtime.generate",
+  "sessionId": "s1",
+  "deadlineMs": 30000,
+  "params": {
+    "request": {
+      "requestId": "req-1",
+      "modelProfile": "chat.default",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Summarise my week."
+            }
+          ]
+        }
+      ],
+      "instructions": "Be brief.",
+      "tools": [
+        {
+          "name": "memory.search",
+          "description": "Search memory",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "metadata": {
+        "promptVersion": "chat-v1",
+        "contextRefIds": [
+          "ctx-1"
+        ]
+      }
+    }
+  }
+}

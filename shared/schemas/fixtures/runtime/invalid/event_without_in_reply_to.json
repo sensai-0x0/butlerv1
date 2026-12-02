@@ -1,0 +1,8 @@
+{
+  "protocolVersion": 1,
+  "id": "e9",
+  "event": {
+    "type": "text_delta",
+    "text": "x"
+  }
+}

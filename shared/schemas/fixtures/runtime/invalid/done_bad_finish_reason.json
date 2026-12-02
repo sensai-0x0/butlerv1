@@ -1,0 +1,21 @@
+{
+  "protocolVersion": 1,
+  "id": "e9",
+  "inReplyTo": "g1",
+  "event": {
+    "type": "done",
+    "response": {
+      "requestId": "req-1",
+      "content": "Here is your week.",
+      "structuredOutput": null,
+      "toolCalls": [],
+      "finishReason": "error",
+      "usage": {
+        "inputTokens": 12,
+        "outputTokens": 5
+      },
+      "provider": "fake",
+      "model": "fake-1"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "protocolVersion": 1,
+  "id": "g2",
+  "method": "runtime.generate",
+  "params": {
+    "request": {
+      "requestId": "req-1",
+      "modelProfile": "chat.default",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Summarise my week."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_call",
+              "id": "t1",
+              "name": "memory.search",
+              "arguments": {
+                "query": "week"
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "toolCallId": "t1",
+              "content": "[]",
+              "isError": false
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

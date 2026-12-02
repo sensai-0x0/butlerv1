@@ -1,0 +1,6 @@
+{"id": "drops-sensitive", "include_sensitive": false, "items": [{"id": "a", "sensitive": false}, {"id": "b", "sensitive": true}, {"id": "c", "sensitive": false}], "expected": ["a", "c"]}
+{"id": "keeps-sensitive-on-request", "include_sensitive": true, "items": [{"id": "a", "sensitive": false}, {"id": "b", "sensitive": true}], "expected": ["a", "b"]}
+{"id": "dedupes", "include_sensitive": false, "items": [{"id": "a", "sensitive": false}, {"id": "a", "sensitive": false}], "expected": ["a"]}
+{"id": "caps-items", "include_sensitive": false, "items": [{"id": "i0", "sensitive": false}, {"id": "i1", "sensitive": false}, {"id": "i2", "sensitive": false}, {"id": "i3", "sensitive": false}, {"id": "i4", "sensitive": false}, {"id": "i5", "sensitive": false}, {"id": "i6", "sensitive": false}, {"id": "i7", "sensitive": false}, {"id": "i8", "sensitive": false}, {"id": "i9", "sensitive": false}], "expected": ["i0", "i1", "i2", "i3", "i4", "i5"]}
+{"id": "caps-size", "include_sensitive": false, "items": [{"id": "big1", "sensitive": false, "size": 1990}, {"id": "big2", "sensitive": false, "size": 1990}, {"id": "big3", "sensitive": false, "size": 1990}, {"id": "big4", "sensitive": false, "size": 1990}], "expected": ["big1", "big2", "big3"]}
+{"id": "empty", "include_sensitive": false, "items": [], "expected": []}

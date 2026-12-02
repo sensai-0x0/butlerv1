@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import ButlerCore
+import ButlerIntelligenceHost
 import Foundation
 import os
 import SwiftUI
@@ -49,11 +50,22 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private let panelSettings = PanelSettingsModel()
     private lazy var routineLibrary = RoutineLibrary(store: viewModel.store)
     private lazy var routineRunner = RoutineRunner(library: routineLibrary, assist: assist, notes: viewModel.notesConnector)
+    private lazy var memoryIndex = LocalMemoryIndex(store: viewModel.store, notes: viewModel.notesConnector)
+    private lazy var goalCenter: SuggestedGoalCenter = makeGoalCenter()
+    private lazy var intelligenceRuntime = IntelligenceRuntimeController(
+        keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store),
+        memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store,
+        callObserver: RuntimeTraceRecorder(store: viewModel.store).observer
+    )
+    private lazy var conversation: ConversationViewModel = makeConversation()
     private lazy var butlerPanel = ButlerPanelController(
         model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
         settings: panelSettings,
         library: routineLibrary,
-        runner: routineRunner
+        runner: routineRunner,
+        conversation: conversation,
+        runtime: intelligenceRuntime,
+        goals: goalCenter
     )
     private lazy var routineSuggester = RoutineSuggester(library: routineLibrary, assist: assist) { [weak self] routine in
         self?.butlerPanel.showRoutine(routine)
@@ -61,6 +73,23 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
 
     private let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
+
+    private func makeGoalCenter() -> SuggestedGoalCenter {
+        let center = SuggestedGoalCenter(store: viewModel.store)
+        center.planner = SuggestedGoalPlanner { [unowned self] in try await self.intelligenceRuntime.connection() }
+        return center
+    }
+
+    private func makeConversation() -> ConversationViewModel {
+        let model = ConversationViewModel(store: viewModel.store) { [unowned self] in
+            try await self.intelligenceRuntime.connection()
+        }
+        model.tools = { [unowned self] in await self.intelligenceRuntime.proposableTools() }
+        model.interpreter = IntentInterpreter { [unowned self] in try await self.intelligenceRuntime.connection() }
+        let index = memoryIndex
+        model.reveal = { ref in await index.reveal(ref) }
+        return model
+    }
 
     public init(viewModel: ButlerConsoleViewModel, bridgeServer: BridgeServerActor) {
         self.viewModel = viewModel
@@ -135,7 +164,10 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 appLogger.error("Failed to start butler-bridge AF_UNIX listener.")
             }
+            viewModel.intelligenceRuntime = intelligenceRuntime
             await viewModel.bootstrap()
+            await intelligenceRuntime.refresh()
+            await goalCenter.load()
             await routineLibrary.load()
             routineSuggester.start()
             refreshStatusBadge()
@@ -145,6 +177,17 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     public func applicationWillTerminate(_ notification: Notification) {
         Task {
             await bridgeServer.stop()
+        }
+        // Give the runtime a bounded chance to shut down cleanly; the supervisor terminates it otherwise.
+        let runtime = intelligenceRuntime
+        let done = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            await runtime.shutdown()
+            done.signal()
+        }
+        let deadline = Date().addingTimeInterval(3)
+        while done.wait(timeout: .now()) == .timedOut, Date() < deadline {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
         }
     }
 

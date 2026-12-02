@@ -72,7 +72,9 @@ Key docs, in reading order:
 2. **"That's how I work."** — opt-in local learning of the usual next file; later, user-taught routines read back in plain language and confirmed once.
 3. **"I didn't have to carry that between tools."** — bounded multi-step routines (run checks, draft an issue, never post). Direction only, not MVP.
 
-Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, cloud inference, sync) until asked.
+Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, sync) until asked.
+
+**Exception (ADR-0001, ADR-0002):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
 
 **Guided Goals** (approved by the user on 2026-12-02; tasks in `plans/guided-goals-tasks.md`, ADRs 0008–0010): blueprint-driven multi-stage goals in the Studio's Goals section. It runs in Swift `ButlerCore/Goals`, uses only on-device inference, user input and deterministic templates, and its only effect is an approved document export. Web research, cloud models, Chrome/bridge goal messages, and unattended execution stay out of scope.
 

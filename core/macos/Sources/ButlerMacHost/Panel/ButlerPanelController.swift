@@ -40,6 +40,9 @@ public final class ButlerPanelController {
     public let model: ButlerPanelModel
     let library: RoutineLibrary
     let runner: RoutineRunner
+    let conversation: ConversationViewModel
+    let runtime: IntelligenceRuntimeController
+    let goals: SuggestedGoalCenter
     let tracker = FrontmostAppTracker()
     private let panel = ButlerPanel()
     private let settings: PanelSettingsModel
@@ -47,11 +50,15 @@ public final class ButlerPanelController {
 
     public var isVisible: Bool { panel.isVisible }
 
-    public init(model: ButlerPanelModel, settings: PanelSettingsModel, library: RoutineLibrary, runner: RoutineRunner) {
+    public init(model: ButlerPanelModel, settings: PanelSettingsModel, library: RoutineLibrary, runner: RoutineRunner,
+                conversation: ConversationViewModel, runtime: IntelligenceRuntimeController, goals: SuggestedGoalCenter) {
         self.model = model
         self.settings = settings
         self.library = library
         self.runner = runner
+        self.conversation = conversation
+        self.runtime = runtime
+        self.goals = goals
         panel.onEscape = { [weak self] in self?.hide() }
     }
 
@@ -83,6 +90,9 @@ public final class ButlerPanelController {
             initialTab: tab,
             library: library,
             runner: runner,
+            conversation: conversation,
+            runtime: runtime,
+            goals: goals,
             onPlacement: { [weak self] in self?.setPlacement($0) },
             onClose: { [weak self] in self?.hide() }
         )

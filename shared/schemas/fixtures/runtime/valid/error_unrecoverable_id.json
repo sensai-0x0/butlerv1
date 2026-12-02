@@ -1,0 +1,9 @@
+{
+  "protocolVersion": 1,
+  "id": "x2",
+  "error": {
+    "code": "invalid_request",
+    "message": "Frame was not valid JSON.",
+    "retryable": false
+  }
+}

@@ -1,0 +1,6 @@
+{"id": "q1", "text": "What did we decide about pricing last week?", "expected": "question"}
+{"id": "s1", "text": "Summarize these meeting notes for me", "expected": "summarize"}
+{"id": "d1", "text": "Write an email to Sam about moving the review to Thursday", "expected": "draft"}
+{"id": "g1", "text": "Help me get our product launch done by March", "expected": "plan_goal"}
+{"id": "g2", "text": "I want to write and publish a business plan this quarter", "expected": "plan_goal"}
+{"id": "o1", "text": "thanks!", "expected": "other"}

@@ -1,0 +1,18 @@
+{
+  "protocolVersion": 1,
+  "id": "h2",
+  "method": "runtime.hello",
+  "params": {
+    "supportedVersions": [
+      1
+    ],
+    "host": {
+      "app": "butler-macos",
+      "version": "0.1.0"
+    },
+    "hostFeatures": [
+      "memory.search",
+      "tool.propose"
+    ]
+  }
+}

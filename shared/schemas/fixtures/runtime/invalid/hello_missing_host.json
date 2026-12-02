@@ -1,0 +1,10 @@
+{
+  "protocolVersion": 1,
+  "id": "h9",
+  "method": "runtime.hello",
+  "params": {
+    "supportedVersions": [
+      1
+    ]
+  }
+}

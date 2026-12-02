@@ -436,6 +436,44 @@ public final class ToolRegistry: Sendable {
                 permissions: ["notes.write"],
                 approvalPolicy: "preview_and_approval",
                 undo: "delete_created_draft"
+            ),
+            // Intelligence runtime tools (P5.6): proposable by a model, executed only through this gate.
+            // `goals.create` proposes a suggested goal from Ask; it is unrelated to Guided Goals.
+            makeTool(
+                name: "memory.search",
+                connector: "butler",
+                description: "Search the person's saved conversations, project records, and authorized notes (read-only)",
+                requiredArgs: ["query"],
+                argProps: ["query": ["type": .string("string"), "maxLength": .int(500)],
+                           "limit": ["type": .string("integer"), "minimum": .int(1), "maximum": .int(10)]],
+                risk: .read,
+                permissions: ["cloud_inference_consent"],
+                approvalPolicy: "none",
+                undo: "none"
+            ),
+            makeTool(
+                name: "goals.create",
+                connector: "butler",
+                description: "Propose a guided goal (title, objective, ordered steps). Butler shows it to the person, who approves or declines it",
+                requiredArgs: ["title", "objective", "steps"],
+                argProps: ["title": ["type": .string("string"), "maxLength": .int(120)],
+                           "objective": ["type": .string("string"), "maxLength": .int(1000)],
+                           "steps": ["type": .string("array"), "minItems": .int(1), "maxItems": .int(20)]],
+                risk: .lowRiskWrite,
+                permissions: ["cloud_inference_consent"],
+                approvalPolicy: "user_confirmation",
+                undo: "delete_goal"
+            ),
+            makeTool(
+                name: "goals.manual_step",
+                connector: "butler",
+                description: "A guided-goal step the person performs themselves; Butler only tracks its status",
+                requiredArgs: [],
+                argProps: [:],
+                risk: .read,
+                permissions: [],
+                approvalPolicy: "none",
+                undo: "none"
             )
         ]
     }

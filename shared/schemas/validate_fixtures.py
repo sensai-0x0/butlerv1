@@ -14,6 +14,9 @@ schemas_dir = repo / "shared/schemas"
 bridge_dir = repo / "shared/bridge"
 
 schemas = {p.name: json.loads(p.read_text()) for p in schemas_dir.glob("*.schema.json")}
+# Subfolder schemas (runtime/) are keyed by their folder-relative path; refs resolve via $id.
+schemas.update({f"{p.parent.name}/{p.name}": json.loads(p.read_text())
+                for p in schemas_dir.glob("runtime/*.schema.json")})
 # The envelope lives with the bridge protocol; register it under its historical file name too,
 # since its $id and the payload $refs are location-independent.
 schemas["BridgeEnvelope.schema.json"] = json.loads((bridge_dir / "envelope.schema.json").read_text())
@@ -44,6 +47,8 @@ bad = (
     + check("WorkflowDraftAck.schema.json", schemas_dir / "fixtures/workflow-draft-ack")
     + check("GoalBlueprint.schema.json", schemas_dir / "fixtures/goal-blueprint")
     + check("GoalInstance.schema.json", schemas_dir / "fixtures/goal-instance")
+    + check("runtime/RuntimeEnvelope.schema.json", schemas_dir / "fixtures/runtime")
+    + check("runtime/SuggestedGoalBlueprint.schema.json", schemas_dir / "fixtures/suggested-goal")
 )
 print("PASS: all fixtures agree with schemas" if not bad else f"FAIL: {bad} mismatches")
 sys.exit(1 if bad else 0)

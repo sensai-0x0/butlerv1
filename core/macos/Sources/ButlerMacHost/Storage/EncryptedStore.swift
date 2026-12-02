@@ -287,6 +287,32 @@ public actor EncryptedStore: StorePort {
             }
         }
 
+        migrator.registerMigration("v8_conversations") { db in
+            // D3: every conversation keeps sealed metadata (counts, tokens, models, timestamps);
+            // turn text is written only when the person saves the conversation.
+            try db.create(table: "conversations", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("updated_at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+            try db.create(table: "conversation_turns", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("conversation_id", .text).notNull().indexed()
+                t.column("at_ms", .integer).notNull()
+                t.column("payload", .blob).notNull()
+            }
+        }
+
+        migrator.registerMigration("v9_suggested_goals") { db in
+            // P6: approved model-suggested goals from Ask (sealed), kept apart from Guided Goals.
+            // A row exists only after the person approves a suggestion.
+            try db.create(table: "suggested_goals", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("updated_at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+        }
+
         try migrator.migrate(dbPool)
     }
 

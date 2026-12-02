@@ -1,5 +1,6 @@
 import AppKit
 import ButlerCore
+import ButlerIntelligenceHost
 import Combine
 import Foundation
 import SwiftUI
@@ -50,6 +51,16 @@ public final class ButlerConsoleViewModel: ObservableObject {
     @Published public var consentGeneration: Int = 0
     @Published public var hasGeminiCredential: Bool = false
     @Published public var geminiInput: String = ""
+    @Published public var cloudInferenceEnabled: Bool = false
+    @Published public var cloudConsentGeneration: Int = 0
+    @Published public var hasAnthropicCredential: Bool = false
+    @Published public var anthropicKeyInput: String = ""
+    @Published public var cloudFastProvider: String = "anthropic"
+    /// The app's intelligence runtime. Consent and key changes reconcile it; when it is ready,
+    /// LLM features route through it (complexity-based model selection).
+    public var intelligenceRuntime: IntelligenceRuntimeController? {
+        didSet { cloudFastProvider = intelligenceRuntime?.fastProvider ?? cloudFastProvider }
+    }
     @Published public var chromeExtensionID: String = ""
     @Published public var nativeMessagingStatus: String = "Chrome connection not checked yet"
     @Published public var bridgeListening: Bool = false
@@ -132,6 +143,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
         learningEnabled = await keychain.isLearningEnabled()
         consentGeneration = await keychain.currentConsentGeneration()
         hasGeminiCredential = ((try? await keychain.loadGeminiSecret())?.isEmpty == false)
+        await refreshCloudInferenceState()
         authorizedFolders = await notesConnector.listAuthorizedFolders()
         if let bridgeServer {
             bridgeListening = await bridgeServer.isListening
@@ -354,7 +366,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
                 completed.insert(extractStep.stepID)
             }
 
-            let client: LLMClientPort = hasGeminiCredential ? geminiLLM : mockLLM
+            let client: LLMClientPort = intelligenceRuntime?.llmClient ?? (hasGeminiCredential ? geminiLLM : mockLLM)
             let extracted = try await client.extractStructuredFacts(noteText: rawNoteText, sourceID: sourceRef)
             let draft = try await client.draftProjectUpdate(extraction: extracted, templateHint: nil)
             let critique = try await client.critiqueDraft(draft: draft, extraction: extracted)
@@ -628,6 +640,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
         geminiInput = ""
         hasGeminiCredential = true
         statusBanner = "Gemini credential saved in macOS Keychain (non-synced)"
+        await intelligenceRuntime?.refresh()
     }
 
     public func forgetAllHistory() async {

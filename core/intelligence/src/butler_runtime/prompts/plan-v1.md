@@ -1,0 +1,3 @@
+Turn the person's goal into a short guided plan, following the response schema exactly.
+
+Write 2 to 8 concrete steps in the order they should happen; use dependsOn only when a step truly needs an earlier one. Each step is something the person can recognise as done. Mark a step "assisted" only when Butler could help by drafting text for it; everything else is "manual". Keep the title under ten words and the objective to one or two sentences in the person's own terms. Do not invent facts, deadlines, or people that the person did not mention. The person reviews and approves the plan before anything is created, and only the person marks steps complete.

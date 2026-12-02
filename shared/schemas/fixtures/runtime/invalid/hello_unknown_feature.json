@@ -1,0 +1,17 @@
+{
+  "protocolVersion": 1,
+  "id": "h3",
+  "method": "runtime.hello",
+  "params": {
+    "supportedVersions": [
+      1
+    ],
+    "host": {
+      "app": "butler-macos",
+      "version": "0.1.0"
+    },
+    "hostFeatures": [
+      "shell.exec"
+    ]
+  }
+}

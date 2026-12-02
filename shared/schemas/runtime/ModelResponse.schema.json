@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/runtime/ModelResponse.schema.json",
+  "title": "ModelResponse",
+  "description": "Provider-neutral model response. structuredOutput is set only after it validated against the request's responseSchema. toolCalls are proposals that only Swift's ToolRegistry gate can execute (ADR-0004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "requestId",
+    "content",
+    "structuredOutput",
+    "toolCalls",
+    "finishReason",
+    "usage",
+    "provider",
+    "model"
+  ],
+  "properties": {
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "content": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "structuredOutput": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "toolCalls": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/ToolCallProposal"
+      }
+    },
+    "finishReason": {
+      "type": "string",
+      "enum": [
+        "stop",
+        "length",
+        "tool_use",
+        "refusal",
+        "cancelled"
+      ]
+    },
+    "usage": {
+      "$ref": "#/$defs/Usage"
+    },
+    "provider": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sources": {
+      "description": "Context items the answer was given (P5.3). sourceRef is an opaque host reference; only the host can resolve it.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      }
+    },
+    "tier": {
+      "description": "Complexity tier that served the call (ADR-0006).",
+      "type": "string",
+      "enum": [
+        "fast",
+        "standard",
+        "deep"
+      ]
+    },
+    "promptVersion": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "toolRounds": {
+      "description": "Tool proposals resolved through the host before this answer.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8
+    }
+  },
+  "$defs": {
+    "ToolCallProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+          "maxLength": 64
+        },
+        "arguments": {
+          "type": "object"
+        }
+      }
+    },
+    "Usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inputTokens",
+        "outputTokens"
+      ],
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cacheWriteTokens": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "SourceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sourceRef"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sourceRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    }
+  }
+}
