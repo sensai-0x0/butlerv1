@@ -9,6 +9,9 @@ type StepKind = Step['kind'];
 type Handlers = Readonly<{
   onStep: (step: Step, origin: string | null) => void;
   onContext: (context: WindowContext) => void;
+  onTabActivated?: (tabId: number, url?: string) => void;
+  onTabUpdated?: (tabId: number, change: { url?: string; status?: string }) => void;
+  onTabRemoved?: (tabId: number) => void;
 }>;
 
 const UNKNOWN_SITE = 'Another site';
@@ -41,11 +44,20 @@ export class WindowTracker {
       void this.emitForActiveTab(windowId, 'switch-window');
     });
     browser.tabs.onUpdated.addListener((tabId, change, tab) => {
+      if (change.url !== undefined || change.status === 'loading') {
+        this.handlers.onTabUpdated?.(tabId, {
+          ...(change.url === undefined ? {} : { url: change.url }),
+          ...(change.status === undefined ? {} : { status: change.status }),
+        });
+      }
       if (change.status === 'complete' && tab.active) void this.emitForTab(tabId, 'visit');
       if (change.status === 'complete' || change.url) this.refreshContext();
     });
     browser.tabs.onCreated.addListener(() => this.refreshContext());
-    browser.tabs.onRemoved.addListener(() => this.refreshContext());
+    browser.tabs.onRemoved.addListener((tabId) => {
+      this.handlers.onTabRemoved?.(tabId);
+      this.refreshContext();
+    });
     browser.windows.onCreated.addListener(() => this.refreshContext());
     browser.windows.onRemoved.addListener(() => this.refreshContext());
     this.refreshContext();
@@ -92,6 +104,9 @@ export class WindowTracker {
   private async emitForTab(tabId: number, kind: StepKind): Promise<void> {
     try {
       const tab = await browser.tabs.get(tabId);
+      if (kind === 'switch-tab') {
+        this.handlers.onTabActivated?.(tabId, tab.url);
+      }
       if (tab.incognito) return;
       const place = toPlace(tab.url);
       const step: Step = {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { PresenceView } from '@/contracts/messages';
 import type { SettingsPatch } from '@/core/settings';
@@ -8,12 +8,16 @@ import { ListeningPanel } from './ListeningPanel';
 import { ModeDial } from './ModeDial';
 import { Onboarding } from './Onboarding';
 import { SettingsSheet } from './SettingsSheet';
+import { SuggestionCard } from './SuggestionCard';
 import { SyncNote } from './SyncNote';
 import { contextSummary } from './labels';
+import { usePopupSession, type PopupSessionHandle } from './usePopupSession';
 import { usePresence, type PresenceHandle } from './usePresence';
 
 export function App() {
   const presence = usePresence();
+  const popupSession = usePopupSession();
+
   if (!presence.view) return <div className="h-24" aria-busy="true" />;
   if (!presence.view.settings.onboarded) {
     return (
@@ -23,10 +27,18 @@ export function App() {
       />
     );
   }
-  return <Main view={presence.view} send={presence.send} />;
+  return <Main view={presence.view} send={presence.send} popupSession={popupSession} />;
 }
 
-function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send'] }) {
+function Main({
+  view,
+  send,
+  popupSession,
+}: {
+  view: PresenceView;
+  send: PresenceHandle['send'];
+  popupSession: PopupSessionHandle;
+}) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const patch = (p: SettingsPatch) => send({ type: 'patch-settings', patch: p });
   const { settings, context } = view;
@@ -48,8 +60,27 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
     );
   }
 
+  const activeCandidate =
+    !paused && view.mode !== 'building' && popupSession.state?.status === 'available'
+      ? popupSession.state.candidate
+      : null;
+
+  const handleDecision = async (decision: 'open' | 'dismiss' | 'cancel') => {
+    await popupSession.decide(decision);
+    if (decision === 'cancel') {
+      window.close();
+    }
+  };
+
+  const handleMainKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      void handleDecision('cancel');
+    }
+  };
+
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col" onKeyDown={handleMainKeyDown}>
       <header className="flex items-center gap-2 px-3 pt-3">
         <BrandMark />
         <ModeDial
@@ -93,13 +124,33 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
                 onSave={(name) => send({ type: 'save-recording', name })}
                 onDiscard={() => send({ type: 'discard-recording' })}
               />
-            ) : (
-              <ListeningPanel
-                trail={view.trail}
-                patterns={view.patterns}
-                learningEnabled={settings.learningEnabled}
-                onOpenSettings={() => setSettingsOpen(true)}
+            ) : activeCandidate ? (
+              <SuggestionCard
+                candidate={activeCandidate}
+                onDecision={(decision) => void handleDecision(decision)}
               />
+            ) : (
+              <div className="space-y-2">
+                {popupSession.lastOpenResult && (
+                  <p
+                    data-testid="last-open-result"
+                    data-butler-initiated={String(Boolean(popupSession.lastOpenResult.butlerInitiated))}
+                    className="rounded-lg border border-line bg-raised px-2.5 py-1.5 text-[11.5px] text-ink"
+                  >
+                    {popupSession.lastOpenResult.status === 'opened'
+                      ? `Opened (${popupSession.lastOpenResult.candidateId})`
+                      : `Open ${popupSession.lastOpenResult.status}`}
+                  </p>
+                )}
+                <ListeningPanel
+                  trail={view.trail}
+                  patterns={view.patterns}
+                  learningEnabled={settings.learningEnabled}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  suggestionMessage={popupSession.state?.message ?? null}
+                  onStartWorkflow={() => void popupSession.startWorkflow()}
+                />
+              </div>
             )}
           </motion.div>
         </AnimatePresence>

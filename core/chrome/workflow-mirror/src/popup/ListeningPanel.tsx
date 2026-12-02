@@ -10,14 +10,36 @@ type Props = Readonly<{
   patterns: readonly Pattern[];
   learningEnabled: boolean;
   onOpenSettings: () => void;
+  suggestionMessage?: string | null;
+  onStartWorkflow?: () => void;
 }>;
 
-export function ListeningPanel({ trail, patterns, learningEnabled, onOpenSettings }: Props) {
+export function ListeningPanel({
+  trail,
+  patterns,
+  learningEnabled,
+  onOpenSettings,
+  suggestionMessage,
+  onStartWorkflow,
+}: Props) {
   const recent = trail.slice(-TRAIL_DOTS);
   const latest = recent.at(-1);
 
   return (
     <div className="space-y-3">
+      <section aria-label="Page suggestion" className="space-y-2">
+        <p className="text-[12px] text-muted">{suggestionMessage ?? 'No suggestion for this page'}</p>
+        {onStartWorkflow && (
+          <button
+            type="button"
+            onClick={onStartWorkflow}
+            className="min-h-8 rounded-lg border border-line bg-raised px-3 text-[12px] font-medium text-ink hover:bg-surface"
+          >
+            Start workflow
+          </button>
+        )}
+      </section>
+
       <section aria-label="Where you've been">
         <TrailThread steps={recent} />
         <p className={`mt-1 text-[12px] text-muted ${latest ? 'truncate' : ''}`} aria-live="polite">

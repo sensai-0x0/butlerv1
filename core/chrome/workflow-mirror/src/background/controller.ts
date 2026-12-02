@@ -13,18 +13,40 @@ import {
   type PresenceView,
   type WindowContext,
 } from '@/contracts/messages';
+import {
+  ChromeRuntimeMessageSchema,
+  type PopupStateResponse,
+} from '@/contracts/runtime-messages';
 import { BridgeClient } from './bridge';
 import { broadcastCursor, grantedOrigins, syncCursorRegistration } from './cursor';
+import { BADGE_SUGGESTION_TITLE, SessionController } from './session-controller';
 import { Store, type StoreSnapshot } from './store';
+import { TabContextAdapter } from './tab-context-adapter';
 import { EMPTY_CONTEXT, WindowTracker } from './windows';
 
-const BUILDING_BADGE_COLOR = '#B5412F';
+export const CONTEXT_MENU_ID = 'butler-turn-selection-into-workflow';
+export { BADGE_SUGGESTION_TITLE };
 
-/** Wires store, bridge, window tracker and UI surfaces together. Owns no state itself. */
+const BUILDING_BADGE_COLOR = '#B5412F';
+const SUGGESTION_BADGE_COLOR = '#2F5D50';
+
+function isExtensionUrl(url: string | undefined): boolean {
+  return typeof url === 'string' && url.startsWith('chrome-extension://');
+}
+
+/** Wires store, bridge, window tracker, explicit capture, and UI surfaces together. */
 export class Controller {
   private readonly store = new Store();
   private context: WindowContext = EMPTY_CONTEXT;
   private readonly views = new Set<(view: PresenceView) => void>();
+  private readonly tabAdapter = new TabContextAdapter();
+  private readonly session = new SessionController({
+    tabAdapter: this.tabAdapter,
+    onStateChange: () => {
+      void this.updateBadge(this.store.current);
+      this.publish();
+    },
+  });
   private readonly bridge = new BridgeClient({
     onEnvelope: (envelope) => this.handleEnvelope(envelope),
     onStatus: () => this.publish(),
@@ -35,6 +57,21 @@ export class Controller {
       this.context = context;
       this.publish();
     },
+    onTabActivated: (tabId, url) => {
+      if (isExtensionUrl(url)) return;
+      this.tabAdapter.noteActiveTab(tabId, url);
+      this.session.setActiveTab(tabId);
+    },
+    onTabUpdated: (tabId, change) => {
+      this.tabAdapter.noteTabUpdated(tabId);
+      if (change.url !== undefined || change.status === 'loading') {
+        this.session.invalidateTab(tabId, 'navigation');
+      }
+    },
+    onTabRemoved: (tabId) => {
+      this.tabAdapter.noteTabRemoved(tabId);
+      this.session.removeTab(tabId);
+    },
   });
 
   async start(): Promise<void> {
@@ -42,8 +79,96 @@ export class Controller {
     this.store.subscribe((snapshot) => this.onStoreChange(snapshot));
     this.windows.start();
     this.bridge.connect();
+    await this.registerContextMenus();
     await syncCursorRegistration(this.store.current.settings.enabled);
     await this.updateBadge(this.store.current);
+  }
+
+  async registerContextMenus(): Promise<void> {
+    try {
+      if (!browser.contextMenus) return;
+      await browser.contextMenus.removeAll();
+      browser.contextMenus.create({
+        id: CONTEXT_MENU_ID,
+        title: 'Turn selection into workflow',
+        contexts: ['selection'],
+      });
+    } catch (error) {
+      log.warn('context menu registration failed', error);
+    }
+  }
+
+  async handleContextMenuClick(
+    info: chrome.contextMenus.OnClickData,
+    tab?: chrome.tabs.Tab,
+  ): Promise<void> {
+    if (info.menuItemId !== CONTEXT_MENU_ID || tab?.id === undefined) return;
+    if (!this.store.current.settings.enabled) return;
+    await this.session.startWorkflow({
+      tabId: tab.id,
+      source: 'context_menu',
+      ...(info.selectionText === undefined ? {} : { selectionText: info.selectionText }),
+    });
+    await this.updateBadge(this.store.current);
+  }
+
+  async handleRuntimeMessage(
+    raw: unknown,
+    sender: chrome.runtime.MessageSender,
+  ): Promise<unknown> {
+    const parsed = ChromeRuntimeMessageSchema.safeParse(raw);
+    if (!parsed.success) {
+      return { ok: false, error: 'Unsupported runtime message' };
+    }
+
+    const msg = parsed.data;
+    const senderTabId = isExtensionUrl(sender.tab?.url) ? undefined : sender.tab?.id;
+
+    switch (msg.type) {
+      case 'get_popup_state': {
+        if (!this.store.current.settings.enabled) {
+          const disabled: PopupStateResponse = {
+            status: 'disabled',
+            generation: 0,
+            candidate: null,
+            message: 'Butler is paused.',
+          };
+          return disabled;
+        }
+        if (msg.tabId !== undefined) {
+          this.tabAdapter.noteActiveTab(msg.tabId);
+          this.session.setActiveTab(msg.tabId);
+        }
+        return this.session.getPopupState(msg.tabId ?? senderTabId);
+      }
+      case 'start_workflow': {
+        if (!this.store.current.settings.enabled) {
+          return { ok: false, error: 'Butler is paused.' };
+        }
+        const targetTabId = msg.tabId ?? senderTabId;
+        const res = await this.session.startWorkflow({
+          ...(targetTabId === undefined ? {} : { tabId: targetTabId }),
+          source: msg.source,
+          ...(msg.selectionText === undefined ? {} : { selectionText: msg.selectionText }),
+        });
+        await this.updateBadge(this.store.current);
+        return res;
+      }
+      case 'popup_decision': {
+        const res = await this.session.handlePopupDecision(
+          {
+            decision: msg.decision,
+            generation: msg.generation,
+            ...(msg.candidateId === undefined ? {} : { candidateId: msg.candidateId }),
+          },
+          senderTabId,
+        );
+        await this.updateBadge(this.store.current);
+        return res;
+      }
+      default:
+        return { ok: false, error: `Unhandled message type: ${msg.type}` };
+    }
   }
 
   /** Popup views subscribe here; returns an unsubscribe function. */
@@ -138,6 +263,10 @@ export class Controller {
   }
 
   private handleEnvelope(envelope: BridgeEnvelope): void {
+    if (envelope.type === 'candidate_offer' || envelope.type === 'candidate_clear') {
+      this.session.handleBridgeEnvelope(envelope);
+      return;
+    }
     if (envelope.type !== 'hello_ack' && envelope.type !== 'consent_update') return;
     const result = applyMacConsentPayload(this.store.current.settings, envelope.payload, Date.now());
     if (!result) {
@@ -188,14 +317,30 @@ export class Controller {
   private async updateBadge({ settings, presence }: StoreSnapshot): Promise<void> {
     try {
       const building = settings.enabled && presence.mode === 'building';
-      await browser.action.setBadgeText({ text: building ? String(presence.recording.length) : '' });
-      if (building) await browser.action.setBadgeBackgroundColor({ color: BUILDING_BADGE_COLOR });
+      const hasSuggestion = settings.enabled && !building && this.session.hasActiveCandidate();
+      const text = !settings.enabled
+        ? ''
+        : building
+          ? String(presence.recording.length)
+          : hasSuggestion
+            ? '1'
+            : '';
+
+      await browser.action.setBadgeText({ text });
+      if (building) {
+        await browser.action.setBadgeBackgroundColor({ color: BUILDING_BADGE_COLOR });
+      } else if (hasSuggestion) {
+        await browser.action.setBadgeBackgroundColor({ color: SUGGESTION_BADGE_COLOR });
+      }
+
       await browser.action.setTitle({
         title: !settings.enabled
           ? 'Butler is paused'
           : building
             ? `Butler is recording a workflow, ${presence.recording.length} steps`
-            : 'Butler is listening',
+            : hasSuggestion
+              ? BADGE_SUGGESTION_TITLE
+              : 'Butler is listening',
       });
     } catch (error) {
       log.warn('badge update failed', error);

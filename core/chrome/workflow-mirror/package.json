@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:unit": "vitest run src tests/unit",
-    "test:smoke": "playwright test --project=smoke --pass-with-no-tests",
+    "test:smoke": "wxt build && playwright test --project=smoke",
     "test:e2e": "wxt build && playwright test --project=e2e",
     "test:a11y": "playwright test --project=a11y --pass-with-no-tests",
     "package:cws": "wxt zip"
