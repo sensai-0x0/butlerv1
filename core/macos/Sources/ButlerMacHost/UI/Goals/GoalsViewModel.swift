@@ -91,6 +91,25 @@ public final class GoalsViewModel: ObservableObject {
             ? await coordinator.episodes().filter { $0.goalID != goalID } : []
     }
 
+    /// Answers a long-text question from a file the user picked; recorded as "From your file".
+    public func attachFile(questionID: String, url: URL, reader: GoalAttachmentReader = GoalAttachmentReader()) async {
+        switch reader.read(url) {
+        case let .success(text):
+            await send(.answer(questionID: questionID, text: text, provenance: .userUpload))
+        case let .failure(error):
+            errorMessage = Self.attachmentMessage(error)
+        }
+    }
+
+    static func attachmentMessage(_ error: GoalAttachmentReader.ReadError) -> String {
+        switch error {
+        case .unsupportedType: "Choose a plain text or Markdown file."
+        case .notReadable: "Butler couldn't read that file."
+        case .tooLarge: "That file is too long for one answer. Paste the relevant part instead."
+        case .empty: "That file is empty."
+        }
+    }
+
     /// Copies confirmed answers from a finished goal as assumptions to confirm (G7.3).
     public func reuseAnswers(fromGoal episodeGoalID: String) async {
         guard let goalID = workspace?.goal.id else { return }

@@ -1,5 +1,7 @@
+import AppKit
 import ButlerCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Discovery questions with Answer / Answer later / Assume for me (guided-goals G6.3).
 struct GoalDiscoveryView: View {
@@ -57,6 +59,10 @@ struct QuestionRow: View {
                 }
                 input
                 HStack {
+                    if item.question.kind == .longText {
+                        Button("Use a file…") { pickFile() }.butlerButton(.ghost)
+                            .help("Answer from a plain text or Markdown file you choose. Only that file is read.")
+                    }
                     Spacer()
                     Button("Answer later") { send(nil, .deferred) }.butlerButton(.ghost)
                     Button("Assume for me") { send(text, .assumed) }.butlerButton(.secondary)
@@ -108,6 +114,17 @@ struct QuestionRow: View {
                              systemName: provenance == .assumed ? "questionmark.circle" : "checkmark.circle",
                              tone: provenance == .assumed ? .warning : .success)
         }
+    }
+
+    private func pickFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.plainText]
+        panel.prompt = "Use this file"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await goals.attachFile(questionID: item.question.id, url: url) }
     }
 
     private func send(_ value: String?, _ provenance: Provenance) {
