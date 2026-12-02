@@ -59,8 +59,12 @@ struct DocumentEditor: View {
 
     private func section(_ sectionSpec: GoalBlueprint.Section) -> some View {
         let current = document?.latest?.section(sectionSpec.id)
+        let editKey = "section.\(spec.id).\(sectionSpec.id)"
         let binding = Binding(get: { drafts[sectionSpec.id] ?? current?.text ?? "" },
-                              set: { drafts[sectionSpec.id] = $0 })
+                              set: { newText in
+                                  drafts[sectionSpec.id] = newText
+                                  if newText == current?.text { goals.markSaved(editKey) } else { goals.markEdited(editKey) }
+                              })
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
             HStack {
                 Text(sectionSpec.title).font(ButlerStyle.label)
@@ -83,7 +87,10 @@ struct DocumentEditor: View {
                         Spacer()
                         ButlerAsyncButton(title: "Save section", systemName: "square.and.arrow.down", variant: .primary) {
                             await goals.editSection(documentID: spec.id, sectionID: sectionSpec.id, text: edited)
-                            drafts[sectionSpec.id] = nil
+                            if goals.errorMessage == nil {
+                                drafts[sectionSpec.id] = nil
+                                goals.markSaved(editKey)
+                            }
                         }
                     }
                 }
@@ -105,6 +112,7 @@ struct GoalDocumentsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
             Text("DOCUMENTS").font(ButlerStyle.caption.weight(.semibold)).foregroundStyle(ButlerStyle.textSecondary).tracking(1)
+                .accessibilityAddTraits(.isHeader)
             ButlerCard {
                 VStack(spacing: 0) {
                     ForEach(workspace.blueprint.documents) { spec in
@@ -156,6 +164,7 @@ private struct ExportPreview: View {
                     panel.canChooseDirectories = true
                     panel.canChooseFiles = false
                     panel.prompt = "Export here"
+                    panel.message = "Choose where to save \(spec.name). Butler writes one new file there."
                     if panel.runModal() == .OK, let url = panel.url { onExport(url.path) }
                 }
                 .butlerButton(.primary).keyboardShortcut(.defaultAction)
@@ -175,10 +184,19 @@ struct AssumptionsRegister: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
             Text("ANSWERS AND ASSUMPTIONS").font(ButlerStyle.caption.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
                 .foregroundStyle(ButlerStyle.textSecondary).tracking(1)
             ForEach(GoalDiscovery.items(for: workspace.blueprint, answers: workspace.goal.answers)) { item in
                 if editing == item.id {
+                    Label(GoalPresentation.answerImpact(questionID: item.id, workspace: workspace),
+                          systemImage: "arrow.triangle.branch")
+                        .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     QuestionRow(goals: goals, item: item)
+                    HStack {
+                        Spacer()
+                        Button("Cancel change") { editing = nil }.butlerButton(.ghost)
+                    }
                 } else {
                     HStack {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
@@ -191,8 +209,8 @@ struct AssumptionsRegister: View {
                                 .foregroundStyle(value.provenance == .assumed ? ButlerStyle.warning : ButlerStyle.textSecondary)
                         }
                         Button("Change") { editing = item.id }.butlerButton(.ghost)
-                            .help(DocumentImpact.preview(of: .answer(item.id), plan: workspace.goal.plan,
-                                                         blueprint: workspace.blueprint) ?? "No documents depend on this answer")
+                            .accessibilityLabel("Change: \(item.question.prompt)")
+                            .accessibilityHint(GoalPresentation.answerImpact(questionID: item.id, workspace: workspace))
                     }
                 }
             }

@@ -26,7 +26,7 @@ struct GoalPlanView: View {
                 ButlerAsyncButton(title: "Approve plan", systemName: "checkmark", variant: .primary) {
                     await goals.send(.approvePlan)
                 }
-                .keyboardShortcut(.defaultAction)
+                .accessibilityHint("Approves the plan. Nothing runs until you start a stage.")
             }
         }
     }
