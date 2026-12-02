@@ -10,6 +10,8 @@ python3 .agents/skills/butler-adr-lifecycle/scripts/adr.py status 3 accepted --b
 
 Agents create ADRs as **Proposed**; only a person moves one to Accepted, Rejected or Deprecated (`.agents/rules/engineering-intelligence.md`). Never edit a decided ADR's decision; supersede it with a new one. [template.md](template.md) shows the format.
 
+**Numbering.** Butler has two ADR series that use the same numbers. This directory holds the product, bridge, Guided Goals and engineering-memory decisions. [`docs/adr/`](../../adr/) holds the intelligence runtime and Supervisor decisions (ADR-0001 to ADR-0010 there). So "ADR-0003" alone is ambiguous: always cite the directory with the number, e.g. "ADR-0011 in `docs/engineering-intelligence/adr/`".
+
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](0001-shared-design-tokens.md) | One token file generates the Chrome and Mac themes | Proposed |
