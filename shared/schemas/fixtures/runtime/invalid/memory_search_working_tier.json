@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "id": "m5",
+  "method": "host.memory.search",
+  "params": {
+    "query": "x",
+    "limit": 5,
+    "memoryTiers": [
+      "working"
+    ]
+  }
+}

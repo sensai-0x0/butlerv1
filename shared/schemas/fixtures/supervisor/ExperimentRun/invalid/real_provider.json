@@ -1,0 +1,29 @@
+{
+  "experiment_id": "exp-1",
+  "proposal_id": "prop-1",
+  "proposal_version": 1,
+  "diff_hash": "302176be60903946399c1c7f75c8f95fc7d10cd6e5584e78b5544f1ef14b6196",
+  "environment": "fixture_fake",
+  "started_at": "2026-12-03T01:00:00Z",
+  "completed_at": "2026-12-03T01:05:00Z",
+  "baseline_metrics": {
+    "context.procedural_cited": 0.2
+  },
+  "candidate_metrics": {
+    "context.procedural_cited": 0.8
+  },
+  "regressions": [],
+  "failure_examples": [],
+  "reproducibility_manifest": {
+    "runtime_version": "0.1.0",
+    "supervisor_version": "0.1.0",
+    "dataset_version": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "evaluator_version": "evals-1",
+    "provider": "anthropic",
+    "seed": 7,
+    "baseline_bundle_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "candidate_bundle_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "cases": 24
+  },
+  "result": "passed"
+}

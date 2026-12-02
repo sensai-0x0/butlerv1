@@ -1,0 +1,10 @@
+{
+  "protocol_version": 1,
+  "id": "i2",
+  "in_reply_to": "i1",
+  "result": {
+    "accepted": 1,
+    "duplicates": 0,
+    "dead_lettered": 0
+  }
+}

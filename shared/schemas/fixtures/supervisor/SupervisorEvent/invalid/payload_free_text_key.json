@@ -1,0 +1,43 @@
+{
+  "event_id": "evt-model-call-1",
+  "schema_version": "1",
+  "event_type": "model.call",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
+  "payload": {
+    "method": "stream",
+    "profile": "chat.default",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "model_tier": "fast",
+    "prompt_version": "chat-v1",
+    "bundle_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tool_rounds": 0,
+    "source_count": 2,
+    "context_ref_count": 0,
+    "input_tokens": 420,
+    "output_tokens": 96,
+    "cost_micros_usd": 90,
+    "latency_ms": 1800,
+    "first_event_ms": 410,
+    "outcome": "ok",
+    "note": "the user asked about pricing"
+  },
+  "payload_hash": "015628fa473880fc85a452c77db6d49d5057750c927d0eff51156dd7692bf6ad"
+}

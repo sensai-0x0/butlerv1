@@ -1,0 +1,6 @@
+{
+  "protocol_version": 1,
+  "id": "p1",
+  "method": "supervisor.promote",
+  "params": {}
+}

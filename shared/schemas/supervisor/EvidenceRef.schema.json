@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/EvidenceRef.schema.json",
+  "title": "EvidenceRef",
+  "description": "Where support for a claim can be inspected (dossier section 12).",
+  "$defs": {
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "evidence_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Evidence Id",
+      "type": "string"
+    },
+    "source_type": {
+      "enum": [
+        "event",
+        "eval_run",
+        "deterministic_check",
+        "experiment",
+        "reflection",
+        "finding",
+        "repo_artifact",
+        "bundle"
+      ],
+      "title": "Source Type",
+      "type": "string"
+    },
+    "source_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Source Id",
+      "type": "string"
+    },
+    "source_version": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Version"
+    },
+    "content_hash": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Hash"
+    },
+    "locator": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_./:#-]{1,256}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Locator"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "sensitivity": {
+      "$ref": "#/$defs/Sensitivity",
+      "default": "internal"
+    }
+  },
+  "required": [
+    "evidence_id",
+    "source_type",
+    "source_id",
+    "observed_at"
+  ],
+  "type": "object"
+}

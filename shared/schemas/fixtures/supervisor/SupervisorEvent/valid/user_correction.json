@@ -1,0 +1,29 @@
+{
+  "event_id": "evt-user-correction-1",
+  "schema_version": "1",
+  "event_type": "user.correction",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
+  "payload": {
+    "kind": "larger_model",
+    "profile": "chat.default",
+    "model_tier": "fast"
+  },
+  "payload_hash": "66deea93588157094dd08d092f836e423edf3c318df1bc7af58c34cd4ec44790"
+}

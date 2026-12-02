@@ -1,0 +1,17 @@
+{
+  "protocolVersion": 1,
+  "id": "m3",
+  "inReplyTo": "m2",
+  "result": {
+    "items": [
+      {
+        "id": "r1",
+        "snippet": "Expenses: submit by Friday",
+        "sourceRef": "routine:12",
+        "sensitivity": "normal",
+        "title": "Expense routine",
+        "memoryTier": "procedural"
+      }
+    ]
+  }
+}

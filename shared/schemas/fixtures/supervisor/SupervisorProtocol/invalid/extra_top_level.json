@@ -1,0 +1,7 @@
+{
+  "protocol_version": 1,
+  "id": "s1",
+  "method": "supervisor.status",
+  "params": {},
+  "approve": true
+}

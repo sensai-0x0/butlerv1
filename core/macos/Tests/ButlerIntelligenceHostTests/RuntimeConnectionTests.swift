@@ -80,6 +80,44 @@ import Testing
         #expect(response.usage.outputTokens == 5)
     }
 
+    @Test func doneEventDecodesCardReflectionAndBundle() throws {
+        let body = try Data(contentsOf: Self.fixtures.appendingPathComponent("valid/stream_done_with_card.json"))
+        guard case .event(_, _, .done(let response)) = try RuntimeEnvelopeCodec.decode(body) else {
+            Issue.record("expected a done event"); return
+        }
+        let card = try #require(response.card)
+        #expect(card.confidence == .medium && card.isWithinBounds)
+        #expect(card.basedOn.map(\.memoryTier) == [.semantic, .working])
+        #expect(response.reflection?.cardStatus == .ok && response.reflection?.memoryTiersCited == [.semantic, .working])
+        #expect(response.sources?.first?.memoryTier == .semantic)
+        #expect(RuntimeBundleVersion.isValid(try #require(response.bundleVersion)))
+    }
+
+    @Test(arguments: ["done_card_bad_confidence", "done_reflection_free_text", "done_source_working_tier"])
+    func outOfContractSupervisionIsRejectedOrCaught(name: String) throws {
+        let body = try Data(contentsOf: Self.fixtures.appendingPathComponent("invalid/\(name).json"))
+        let decoded = try? RuntimeEnvelopeCodec.decode(body)
+        // Decoding fails on bad enums; anything that decodes leniently must still be caught by bounds checks.
+        if case .event(_, _, .done(let response))? = decoded {
+            #expect(response.card?.isWithinBounds == false || response.reflection == nil
+                    || response.sources?.contains { $0.memoryTier == .working } == true)
+        }
+    }
+
+    @Test func boundsHelpersRejectOversizedCardsAndLessons() {
+        let card = RuntimeReasoningCard(basedOn: [.init(sourceIndex: nil, memoryTier: .semantic)], assumptions: [],
+                                        confidence: .low, openQuestions: [], nextStep: nil)
+        #expect(!card.isWithinBounds)  // non-working tiers need a source index
+        #expect(!RuntimeLessonProposal(kind: .fact, text: "", sourceRefs: []).isWithinBounds)
+        #expect(RuntimeLessonProposal(kind: .fact, text: "Sam owns pricing", sourceRefs: ["note:1"]).isWithinBounds)
+        #expect(!RuntimeBundleVersion.isValid("v2") && RuntimeBundleVersion.isValid(String(repeating: "a", count: 64)))
+    }
+
+    @Test func supervisionLevelEncodes() throws {
+        let data = try JSONEncoder().encode(RuntimeRequestMetadata(sessionId: "s", supervision: .card))
+        #expect(String(decoding: data, as: UTF8.self).contains("\"supervision\":\"card\""))
+    }
+
     @Test func modelRequestEncodesToSchemaShape() throws {
         let request = RuntimeModelRequest(
             requestId: "r1", modelProfile: "chat.default",

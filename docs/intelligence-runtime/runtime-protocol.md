@@ -38,8 +38,23 @@ Every frame has `protocolVersion: 1` and a unique `id`, plus exactly one of:
 | `runtime.cancel` | host → runtime | `{targetId}` → `{cancelled}`. The cancelled request ends with error `cancelled`. |
 | `runtime.shutdown` | host → runtime | `{}` → `{ok: true}`. In-flight requests are cancelled, then the process exits 0. |
 | `host.credentials.get` | runtime → host | `{provider}` → `{provider, secret}`. Allowed only for the active provider while cloud consent is on. |
-| `host.memory.search` | runtime → host | `{query, limit≤20}` → `{items: [{id, snippet, sourceRef, sensitivity}]}`. Read-only and consent-scoped. |
+| `host.memory.search` | runtime → host | `{query, limit≤20, memoryTiers?}` → `{items: [{id, snippet, sourceRef, sensitivity, memoryTier?}]}`. Read-only and consent-scoped. `memoryTiers` (episodic, semantic, procedural; never working) restricts the search (ADR-0008). |
 | `host.tool.propose` | runtime → host | `{toolCallId, name, arguments}` → `{status, output}`. Goes through the Swift `ToolRegistry` gate. |
+
+## Supervision fields (ADR-0008, ADR-0009)
+
+Defined in `shared/schemas/runtime/Supervision.schema.json`. All are optional on the wire, so older peers keep working.
+
+| Where | Field | Meaning |
+|---|---|---|
+| `ModelRequest.metadata` | `supervision` | `none`, `reflect` (default) or `card` |
+| `ModelResponse` | `card` | `ReasoningCard`: basis by source index and memory tier, up to 3 assumptions, confidence, up to 3 open questions, optional next step. Content: shown to the person, never stored in telemetry or sent to the Supervisor |
+| `ModelResponse` | `reflection` | `TurnReflection`: enums, integers and booleans only. Swift rejects unknown keys so free text cannot slip through |
+| `ModelResponse` | `bundleVersion` | sha256 of the active behaviour bundle |
+| `SourceRef`, memory items | `memoryTier` | episodic, semantic or procedural, labelled by the host |
+| `memory.note.propose` arguments | `LessonProposal` | `{kind, text ≤500, sourceRefs ≤5}`. The person approves before anything is stored |
+
+The Supervisor's own stdio protocol is a separate contract: `shared/schemas/supervisor/SupervisorProtocol.schema.json`, generated from `butler_supervisor.api.protocol`.
 
 ## Deadlines and cancellation
 

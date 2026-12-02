@@ -1,0 +1,14 @@
+{
+  "protocol_version": 1,
+  "id": "h1",
+  "method": "supervisor.hello",
+  "params": {
+    "protocol_version": 1,
+    "host_version": "0.9.0",
+    "workspace_id": "ws-local",
+    "mode": "reflect",
+    "policy_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+    "store_key_b64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "approval_public_key_b64": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB="
+  }
+}

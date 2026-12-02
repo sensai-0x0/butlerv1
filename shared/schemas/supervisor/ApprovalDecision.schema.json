@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/ApprovalDecision.schema.json",
+  "title": "ApprovalDecision",
+  "description": "A person's decision, signed by Butler.app after LocalAuthentication (ADR-0009).",
+  "additionalProperties": false,
+  "properties": {
+    "approval_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Approval Id",
+      "type": "string"
+    },
+    "proposal_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Proposal Id",
+      "type": "string"
+    },
+    "proposal_version": {
+      "minimum": 1,
+      "title": "Proposal Version",
+      "type": "integer"
+    },
+    "approval_class": {
+      "enum": [
+        "bundle.low",
+        "bundle.routing",
+        "bundle.prompt_select",
+        "memory.lifecycle",
+        "repo"
+      ],
+      "title": "Approval Class",
+      "type": "string"
+    },
+    "diff_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Diff Hash",
+      "type": "string"
+    },
+    "reviewer_id": {
+      "const": "person:local",
+      "title": "Reviewer Id",
+      "type": "string"
+    },
+    "reviewer_role": {
+      "const": "owner",
+      "title": "Reviewer Role",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "approved",
+        "rejected",
+        "changes_requested"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "rationale": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Rationale",
+      "type": "string"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "authentication_reference": {
+      "enum": [
+        "local_authentication:biometry",
+        "local_authentication:password",
+        "test_stub"
+      ],
+      "title": "Authentication Reference",
+      "type": "string"
+    },
+    "signing_key_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Signing Key Id",
+      "type": "string"
+    },
+    "signature": {
+      "pattern": "^[A-Za-z0-9+/]{86}==$",
+      "title": "Signature",
+      "type": "string"
+    }
+  },
+  "required": [
+    "approval_id",
+    "proposal_id",
+    "proposal_version",
+    "approval_class",
+    "diff_hash",
+    "reviewer_id",
+    "reviewer_role",
+    "decision",
+    "decided_at",
+    "expires_at",
+    "authentication_reference",
+    "signing_key_id",
+    "signature"
+  ],
+  "type": "object"
+}

@@ -88,11 +88,13 @@ public struct RuntimeSourceRef: Codable, Sendable, Equatable, Hashable {
     public let id: String
     public let sourceRef: String
     public let title: String?
+    public let memoryTier: MemoryTier?
 
-    public init(id: String, sourceRef: String, title: String? = nil) {
+    public init(id: String, sourceRef: String, title: String? = nil, memoryTier: MemoryTier? = nil) {
         self.id = id
         self.sourceRef = sourceRef
         self.title = title
+        self.memoryTier = memoryTier
     }
 }
 
@@ -109,6 +111,9 @@ public struct RuntimeModelResponse: Codable, Sendable, Equatable {
     public var tier: String? = nil
     public var promptVersion: String? = nil
     public var toolRounds: Int? = nil
+    public var card: RuntimeReasoningCard? = nil
+    public var reflection: RuntimeTurnReflection? = nil
+    public var bundleVersion: String? = nil
 }
 
 public struct RuntimeModelCapabilities: Codable, Sendable, Equatable {
@@ -228,9 +233,12 @@ public struct RuntimeRequestMetadata: Sendable, Equatable, Encodable {
     public let complexityHint: RuntimeComplexityHint?
     public let useContext: Bool?
     public let includeSensitive: Bool?
+    public let supervision: RuntimeSupervisionLevel?
 
     public init(promptVersion: String? = nil, sessionId: String? = nil, contextRefIds: [String]? = nil,
-                complexityHint: RuntimeComplexityHint? = nil, useContext: Bool? = nil, includeSensitive: Bool? = nil) {
+                complexityHint: RuntimeComplexityHint? = nil, useContext: Bool? = nil, includeSensitive: Bool? = nil,
+                supervision: RuntimeSupervisionLevel? = nil) {
+        self.supervision = supervision
         self.promptVersion = promptVersion
         self.sessionId = sessionId
         self.contextRefIds = contextRefIds

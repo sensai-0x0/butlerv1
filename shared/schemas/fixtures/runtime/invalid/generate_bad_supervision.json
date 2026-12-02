@@ -1,0 +1,25 @@
+{
+  "protocolVersion": 1,
+  "id": "g4",
+  "method": "runtime.generate",
+  "params": {
+    "request": {
+      "requestId": "req-4",
+      "modelProfile": "chat.default",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "hi"
+            }
+          ]
+        }
+      ],
+      "metadata": {
+        "supervision": "always"
+      }
+    }
+  }
+}

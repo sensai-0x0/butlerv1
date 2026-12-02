@@ -1,0 +1,66 @@
+{
+  "bundle_schema_version": 1,
+  "profiles": {
+    "chat.default": {
+      "max_output_tokens": 16000
+    },
+    "summarize.fast": {
+      "max_output_tokens": 2000,
+      "tier": "fast"
+    }
+  },
+  "tiers": {
+    "fast": [
+      {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "effort": "low"
+      }
+    ],
+    "standard": [
+      {
+        "provider": "anthropic",
+        "model": "claude-opus-5-5",
+        "effort": "medium"
+      }
+    ],
+    "deep": [
+      {
+        "provider": "anthropic",
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      }
+    ]
+  },
+  "retrieval_plan": {
+    "family_tiers": {
+      "chat": [
+        "semantic",
+        "episodic"
+      ],
+      "plan": [
+        "procedural",
+        "semantic"
+      ]
+    },
+    "procedural_cues": true,
+    "episodic_cues": true,
+    "per_tier_quota": 3
+  },
+  "prompt_versions": {
+    "chat": "chat-v1",
+    "reflect": "reflect-v1"
+  },
+  "supervision_defaults": {
+    "chat": "card",
+    "summarize": "reflect"
+  },
+  "guardrails": [
+    {
+      "metric": "error_rate",
+      "comparator": "max_increase_abs",
+      "threshold": 0.02,
+      "window_turns": 50
+    }
+  ]
+}

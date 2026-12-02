@@ -1,0 +1,4151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/SupervisorProtocol.schema.json",
+  "title": "SupervisorProtocol",
+  "description": "Stdio frames between Butler.app and the Supervisor; x-methods maps each method to its $defs.",
+  "$ref": "#/$defs/SupervisorEnvelope",
+  "$defs": {
+    "ActorType": {
+      "enum": [
+        "person",
+        "butler_app",
+        "runtime",
+        "supervisor"
+      ],
+      "title": "ActorType",
+      "type": "string"
+    },
+    "ApprovalDecidedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "approval.decided",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ApprovalDecidedPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "ApprovalDecidedEvent",
+      "type": "object"
+    },
+    "ApprovalDecidedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "proposal_version": {
+          "minimum": 1,
+          "title": "Proposal Version",
+          "type": "integer"
+        },
+        "decision": {
+          "enum": [
+            "approved",
+            "rejected",
+            "changes_requested"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "approval_class": {
+          "enum": [
+            "bundle.low",
+            "bundle.routing",
+            "bundle.prompt_select",
+            "memory.lifecycle",
+            "repo"
+          ],
+          "title": "Approval Class",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "proposal_version",
+        "decision",
+        "approval_class"
+      ],
+      "title": "ApprovalDecidedPayload",
+      "type": "object"
+    },
+    "ApprovalDecision": {
+      "additionalProperties": false,
+      "description": "Made only by Butler.app after LocalAuthentication; the Supervisor can verify but never create one (ADR-0009).",
+      "properties": {
+        "approval_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Approval Id",
+          "type": "string"
+        },
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "proposal_version": {
+          "minimum": 1,
+          "title": "Proposal Version",
+          "type": "integer"
+        },
+        "approval_class": {
+          "enum": [
+            "bundle.low",
+            "bundle.routing",
+            "bundle.prompt_select",
+            "memory.lifecycle",
+            "repo"
+          ],
+          "title": "Approval Class",
+          "type": "string"
+        },
+        "diff_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Diff Hash",
+          "type": "string"
+        },
+        "reviewer_id": {
+          "const": "person:local",
+          "title": "Reviewer Id",
+          "type": "string"
+        },
+        "reviewer_role": {
+          "const": "owner",
+          "title": "Reviewer Role",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "approved",
+            "rejected",
+            "changes_requested"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "rationale": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "authentication_reference": {
+          "enum": [
+            "local_authentication:biometry",
+            "local_authentication:password",
+            "test_stub"
+          ],
+          "title": "Authentication Reference",
+          "type": "string"
+        },
+        "signing_key_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Signing Key Id",
+          "type": "string"
+        },
+        "signature": {
+          "pattern": "^[A-Za-z0-9+/]{86}==$",
+          "title": "Signature",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "proposal_id",
+        "proposal_version",
+        "approval_class",
+        "diff_hash",
+        "reviewer_id",
+        "reviewer_role",
+        "decision",
+        "decided_at",
+        "expires_at",
+        "authentication_reference",
+        "signing_key_id",
+        "signature"
+      ],
+      "title": "ApprovalDecision",
+      "type": "object"
+    },
+    "ApprovalRecordParams": {
+      "additionalProperties": false,
+      "properties": {
+        "approval": {
+          "$ref": "#/$defs/ApprovalDecision"
+        }
+      },
+      "required": [
+        "approval"
+      ],
+      "title": "ApprovalRecordParams",
+      "type": "object"
+    },
+    "ChangeOp": {
+      "additionalProperties": false,
+      "description": "One RFC 6902-style operation against the baseline bundle (or a lesson record for memory.lifecycle).",
+      "properties": {
+        "op": {
+          "enum": [
+            "add",
+            "replace",
+            "remove"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^(/[A-Za-z0-9_.-]{1,64}){1,8}$",
+          "title": "Path",
+          "type": "string"
+        },
+        "value": {
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "op",
+        "path"
+      ],
+      "title": "ChangeOp",
+      "type": "object"
+    },
+    "DeploymentRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Deployment Id",
+          "type": "string"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "proposal_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposal Id"
+        },
+        "proposal_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposal Version"
+        },
+        "approval_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Id"
+        },
+        "approved_diff_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved Diff Hash"
+        },
+        "action": {
+          "enum": [
+            "promote",
+            "rollback"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "trigger": {
+          "enum": [
+            "approval",
+            "guardrail",
+            "manual"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        },
+        "environment": {
+          "const": "local",
+          "default": "local",
+          "title": "Environment",
+          "type": "string"
+        },
+        "previous_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Previous Version",
+          "type": "string"
+        },
+        "deployed_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Deployed Version",
+          "type": "string"
+        },
+        "deployed_by": {
+          "const": "butler_app",
+          "title": "Deployed By",
+          "type": "string"
+        },
+        "deployed_at": {
+          "format": "date-time",
+          "title": "Deployed At",
+          "type": "string"
+        },
+        "health_status": {
+          "enum": [
+            "pending",
+            "healthy",
+            "degraded",
+            "rolled_back"
+          ],
+          "title": "Health Status",
+          "type": "string"
+        },
+        "rollback_target": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Rollback Target",
+          "type": "string"
+        },
+        "rollback_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_needed",
+                "requested",
+                "completed",
+                "failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rollback Status"
+        }
+      },
+      "required": [
+        "deployment_id",
+        "workspace_id",
+        "action",
+        "trigger",
+        "previous_version",
+        "deployed_version",
+        "deployed_by",
+        "deployed_at",
+        "health_status",
+        "rollback_target"
+      ],
+      "title": "DeploymentRecord",
+      "type": "object"
+    },
+    "DeploymentRecordParams": {
+      "additionalProperties": false,
+      "properties": {
+        "deployment": {
+          "$ref": "#/$defs/DeploymentRecord"
+        }
+      },
+      "required": [
+        "deployment"
+      ],
+      "title": "DeploymentRecordParams",
+      "type": "object"
+    },
+    "DeploymentRecordedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "deployment.recorded",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/DeploymentRecordedPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "DeploymentRecordedEvent",
+      "type": "object"
+    },
+    "DeploymentRecordedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Deployment Id",
+          "type": "string"
+        },
+        "proposal_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposal Id"
+        },
+        "action": {
+          "enum": [
+            "promote",
+            "rollback"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "trigger": {
+          "enum": [
+            "approval",
+            "guardrail",
+            "manual"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        },
+        "bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Bundle Version",
+          "type": "string"
+        },
+        "previous_bundle_version": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Previous Bundle Version"
+        }
+      },
+      "required": [
+        "deployment_id",
+        "action",
+        "trigger",
+        "bundle_version"
+      ],
+      "title": "DeploymentRecordedPayload",
+      "type": "object"
+    },
+    "Domain": {
+      "enum": [
+        "product_runtime",
+        "governance",
+        "evaluation",
+        "supervisor"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "EpistemicStatus": {
+      "enum": [
+        "observed",
+        "inferred",
+        "hypothesis",
+        "verified",
+        "decision"
+      ],
+      "title": "EpistemicStatus",
+      "type": "string"
+    },
+    "EvalRunEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "eval.run",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EvalRunPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "EvalRunEvent",
+      "type": "object"
+    },
+    "EvalRunPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "suite": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Suite",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "fake",
+            "cloud"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "score_bp": {
+          "description": "Score in basis points (0..10000).",
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Score Bp",
+          "type": "integer"
+        },
+        "cases": {
+          "maximum": 1000000000,
+          "minimum": 0,
+          "title": "Cases",
+          "type": "integer"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "dataset_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dataset Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "suite",
+        "provider",
+        "score_bp",
+        "cases",
+        "passed",
+        "dataset_version"
+      ],
+      "title": "EvalRunPayload",
+      "type": "object"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "event",
+            "eval_run",
+            "deterministic_check",
+            "experiment",
+            "reflection",
+            "finding",
+            "repo_artifact",
+            "bundle"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_./:#-]{1,256}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Locator"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity",
+          "default": "internal"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_type",
+        "source_id",
+        "observed_at"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "ExperimentRun": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Experiment Id",
+          "type": "string"
+        },
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "proposal_version": {
+          "minimum": 1,
+          "title": "Proposal Version",
+          "type": "integer"
+        },
+        "diff_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Diff Hash",
+          "type": "string"
+        },
+        "environment": {
+          "const": "fixture_fake",
+          "title": "Environment",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "baseline_metrics": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[a-z][a-z0-9_.]{0,63}$": {
+              "type": "number"
+            }
+          },
+          "title": "Baseline Metrics",
+          "type": "object"
+        },
+        "candidate_metrics": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[a-z][a-z0-9_.]{0,63}$": {
+              "type": "number"
+            }
+          },
+          "title": "Candidate Metrics",
+          "type": "object"
+        },
+        "regressions": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Regressions",
+          "type": "array"
+        },
+        "failure_examples": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 20,
+          "title": "Failure Examples",
+          "type": "array"
+        },
+        "reproducibility_manifest": {
+          "$ref": "#/$defs/ReproducibilityManifest"
+        },
+        "result": {
+          "enum": [
+            "passed",
+            "failed",
+            "inconclusive",
+            "error"
+          ],
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "experiment_id",
+        "proposal_id",
+        "proposal_version",
+        "diff_hash",
+        "environment",
+        "started_at",
+        "baseline_metrics",
+        "candidate_metrics",
+        "regressions",
+        "failure_examples",
+        "reproducibility_manifest",
+        "result"
+      ],
+      "title": "ExperimentRun",
+      "type": "object"
+    },
+    "ExperimentRunParams": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id"
+      ],
+      "title": "ExperimentRunParams",
+      "type": "object"
+    },
+    "ExperimentRunResult": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment": {
+          "$ref": "#/$defs/ExperimentRun"
+        }
+      },
+      "required": [
+        "experiment"
+      ],
+      "title": "ExperimentRunResult",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "finding_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "memory",
+            "agent",
+            "skill",
+            "architecture",
+            "workflow",
+            "routing",
+            "retrieval",
+            "prompt"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "signature": {
+          "description": "Deduplication key over category, components and failure pattern.",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Signature",
+          "type": "string"
+        },
+        "epistemic_status": {
+          "$ref": "#/$defs/EpistemicStatus"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_rationale": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Confidence Rationale",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "supporting_reflections": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Supporting Reflections",
+          "type": "array"
+        },
+        "affected_components": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Affected Components",
+          "type": "array"
+        },
+        "inspected_versions": {
+          "maxProperties": 16,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,47}$": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            }
+          },
+          "title": "Inspected Versions",
+          "type": "object"
+        },
+        "first_observed_at": {
+          "format": "date-time",
+          "title": "First Observed At",
+          "type": "string"
+        },
+        "last_observed_at": {
+          "format": "date-time",
+          "title": "Last Observed At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "identified",
+            "investigating",
+            "substantiated",
+            "disputed",
+            "resolved",
+            "superseded"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "supersedes": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Supersedes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "finding_id",
+        "workspace_id",
+        "category",
+        "title",
+        "description",
+        "signature",
+        "epistemic_status",
+        "confidence",
+        "confidence_rationale",
+        "evidence",
+        "affected_components",
+        "inspected_versions",
+        "first_observed_at",
+        "last_observed_at",
+        "status"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "GoalDecidedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "goal.decided",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GoalDecidedPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "GoalDecidedEvent",
+      "type": "object"
+    },
+    "GoalDecidedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "approved",
+            "declined"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "step_count": {
+          "maximum": 32,
+          "minimum": 0,
+          "title": "Step Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "decision",
+        "step_count"
+      ],
+      "title": "GoalDecidedPayload",
+      "type": "object"
+    },
+    "HelloParams": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol_version": {
+          "const": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "host_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Host Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "observe",
+            "reflect",
+            "experiment",
+            "governed_improvement"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "policy_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Policy Sha256",
+          "type": "string"
+        },
+        "store_key_b64": {
+          "description": "AES-256 key for sealed evidence.",
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "title": "Store Key B64",
+          "type": "string"
+        },
+        "approval_public_key_b64": {
+          "description": "Ed25519 public key.",
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "title": "Approval Public Key B64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "host_version",
+        "workspace_id",
+        "mode",
+        "policy_sha256",
+        "store_key_b64",
+        "approval_public_key_b64"
+      ],
+      "title": "HelloParams",
+      "type": "object"
+    },
+    "HelloResult": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol_version": {
+          "const": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "supervisor_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Supervisor Version",
+          "type": "string"
+        },
+        "store_revision": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Store Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "supervisor_version",
+        "store_revision"
+      ],
+      "title": "HelloResult",
+      "type": "object"
+    },
+    "HostApprovalRequestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "proposal_version": {
+          "minimum": 1,
+          "title": "Proposal Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "proposal_version"
+      ],
+      "title": "HostApprovalRequestParams",
+      "type": "object"
+    },
+    "HostApprovalRequestResult": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "shown",
+            "refused"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "HostApprovalRequestResult",
+      "type": "object"
+    },
+    "HostModelGenerateParams": {
+      "additionalProperties": false,
+      "description": "Butler.app runs this through the runtime under its own consent, routing and validation.",
+      "properties": {
+        "profile": {
+          "pattern": "^supervise\\.[a-z_]{1,32}$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "evidence": {
+          "additionalProperties": true,
+          "title": "Evidence",
+          "type": "object"
+        },
+        "response_schema": {
+          "additionalProperties": true,
+          "title": "Response Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "profile",
+        "evidence",
+        "response_schema"
+      ],
+      "title": "HostModelGenerateParams",
+      "type": "object"
+    },
+    "HostModelGenerateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "output": {
+          "additionalProperties": true,
+          "title": "Output",
+          "type": "object"
+        },
+        "model": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Model",
+          "type": "string"
+        },
+        "model_tier": {
+          "enum": [
+            "fast",
+            "standard",
+            "deep"
+          ],
+          "title": "Model Tier",
+          "type": "string"
+        },
+        "input_tokens": {
+          "minimum": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "minimum": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Bundle Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "output",
+        "model",
+        "model_tier",
+        "input_tokens",
+        "output_tokens",
+        "bundle_version"
+      ],
+      "title": "HostModelGenerateResult",
+      "type": "object"
+    },
+    "HostRollbackRequestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Deployment Id",
+          "type": "string"
+        },
+        "metric": {
+          "enum": [
+            "error_rate",
+            "card_invalid_rate",
+            "low_confidence_rate",
+            "p95_first_event_ms",
+            "retry_rate",
+            "cost_micros_per_turn"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "observed": {
+          "minimum": 0,
+          "title": "Observed",
+          "type": "number"
+        },
+        "threshold": {
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "window_turns": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Window Turns",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "deployment_id",
+        "metric",
+        "observed",
+        "threshold",
+        "window_turns"
+      ],
+      "title": "HostRollbackRequestParams",
+      "type": "object"
+    },
+    "HostRollbackRequestResult": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "accepted",
+            "refused"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "HostRollbackRequestResult",
+      "type": "object"
+    },
+    "ImprovementProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "proposal_type": {
+          "enum": [
+            "memory_restructure",
+            "memory_promotion",
+            "memory_retirement",
+            "skill_create",
+            "skill_update",
+            "skill_merge",
+            "skill_retire",
+            "agent_create",
+            "agent_update",
+            "agent_retire",
+            "agent_routing_change",
+            "prompt_update",
+            "workflow_update",
+            "retrieval_update",
+            "evaluation_update",
+            "architecture_change"
+          ],
+          "title": "Proposal Type",
+          "type": "string"
+        },
+        "approval_class": {
+          "enum": [
+            "bundle.low",
+            "bundle.routing",
+            "bundle.prompt_select",
+            "memory.lifecycle",
+            "repo"
+          ],
+          "title": "Approval Class",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "problem_statement": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Problem Statement",
+          "type": "string"
+        },
+        "supporting_findings": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Supporting Findings",
+          "type": "array"
+        },
+        "supporting_evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Supporting Evidence",
+          "type": "array"
+        },
+        "affected_components": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Affected Components",
+          "type": "array"
+        },
+        "baseline_versions": {
+          "maxProperties": 16,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,47}$": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            }
+          },
+          "title": "Baseline Versions",
+          "type": "object"
+        },
+        "proposed_changes": {
+          "items": {
+            "$ref": "#/$defs/ChangeOp"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Proposed Changes",
+          "type": "array"
+        },
+        "proposed_diff_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Proposed Diff Hash",
+          "type": "string"
+        },
+        "candidate_bundle_version": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidate Bundle Version"
+        },
+        "expected_benefits": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Expected Benefits",
+          "type": "array"
+        },
+        "expected_risks": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Expected Risks",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "priority": {
+          "$ref": "#/$defs/PriorityScore"
+        },
+        "impact": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Impact",
+          "type": "string"
+        },
+        "implementation_complexity": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Implementation Complexity",
+          "type": "string"
+        },
+        "evaluation_plan_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Evaluation Plan Id",
+          "type": "string"
+        },
+        "rollback_plan": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Rollback Plan",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "identified",
+            "investigating",
+            "proposed",
+            "awaiting_evaluation",
+            "evaluating",
+            "awaiting_approval",
+            "approved",
+            "staged",
+            "promoted",
+            "monitoring",
+            "accepted",
+            "rejected",
+            "withdrawn",
+            "blocked",
+            "superseded",
+            "rolled_back"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "proposer_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposer Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "supersedes": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Supersedes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "workspace_id",
+        "proposal_type",
+        "approval_class",
+        "title",
+        "problem_statement",
+        "supporting_findings",
+        "supporting_evidence",
+        "affected_components",
+        "baseline_versions",
+        "proposed_changes",
+        "proposed_diff_hash",
+        "expected_benefits",
+        "expected_risks",
+        "confidence",
+        "priority",
+        "impact",
+        "implementation_complexity",
+        "evaluation_plan_id",
+        "rollback_plan",
+        "status",
+        "proposer_id",
+        "created_at",
+        "updated_at",
+        "version"
+      ],
+      "title": "ImprovementProposal",
+      "type": "object"
+    },
+    "IngestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "approval.decided": "#/$defs/ApprovalDecidedEvent",
+                "deployment.recorded": "#/$defs/DeploymentRecordedEvent",
+                "eval.run": "#/$defs/EvalRunEvent",
+                "goal.decided": "#/$defs/GoalDecidedEvent",
+                "lesson.decided": "#/$defs/LessonDecidedEvent",
+                "memory.search": "#/$defs/MemorySearchEvent",
+                "model.call": "#/$defs/ModelCallEvent",
+                "tool.proposal": "#/$defs/ToolProposalEvent",
+                "turn.reflection": "#/$defs/TurnReflectionEvent",
+                "user.correction": "#/$defs/UserCorrectionEvent"
+              },
+              "propertyName": "event_type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ModelCallEvent"
+              },
+              {
+                "$ref": "#/$defs/TurnReflectionEvent"
+              },
+              {
+                "$ref": "#/$defs/UserCorrectionEvent"
+              },
+              {
+                "$ref": "#/$defs/LessonDecidedEvent"
+              },
+              {
+                "$ref": "#/$defs/GoalDecidedEvent"
+              },
+              {
+                "$ref": "#/$defs/MemorySearchEvent"
+              },
+              {
+                "$ref": "#/$defs/ToolProposalEvent"
+              },
+              {
+                "$ref": "#/$defs/EvalRunEvent"
+              },
+              {
+                "$ref": "#/$defs/ApprovalDecidedEvent"
+              },
+              {
+                "$ref": "#/$defs/DeploymentRecordedEvent"
+              }
+            ]
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Events",
+          "type": "array"
+        }
+      },
+      "required": [
+        "events"
+      ],
+      "title": "IngestParams",
+      "type": "object"
+    },
+    "IngestResult": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "minimum": 0,
+          "title": "Accepted",
+          "type": "integer"
+        },
+        "duplicates": {
+          "minimum": 0,
+          "title": "Duplicates",
+          "type": "integer"
+        },
+        "dead_lettered": {
+          "minimum": 0,
+          "title": "Dead Lettered",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "accepted",
+        "duplicates",
+        "dead_lettered"
+      ],
+      "title": "IngestResult",
+      "type": "object"
+    },
+    "LessonDecidedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "lesson.decided",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/LessonDecidedPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "LessonDecidedEvent",
+      "type": "object"
+    },
+    "LessonDecidedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "approved",
+            "edited_approved",
+            "declined",
+            "deleted"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "lesson",
+            "decision",
+            "fact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text_length": {
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Text Length",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "decision",
+        "kind",
+        "text_length"
+      ],
+      "title": "LessonDecidedPayload",
+      "type": "object"
+    },
+    "MemorySearchEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "memory.search",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MemorySearchPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "MemorySearchEvent",
+      "type": "object"
+    },
+    "MemorySearchPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "enum": [
+            "context",
+            "tool"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "tiers_requested": {
+          "items": {
+            "enum": [
+              "episodic",
+              "semantic",
+              "procedural"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Tiers Requested",
+          "type": "array"
+        },
+        "returned": {
+          "$ref": "#/$defs/TiersReturned"
+        },
+        "sensitive_dropped": {
+          "maximum": 20,
+          "minimum": 0,
+          "title": "Sensitive Dropped",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "origin",
+        "tiers_requested",
+        "returned",
+        "sensitive_dropped"
+      ],
+      "title": "MemorySearchPayload",
+      "type": "object"
+    },
+    "ModelCallEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "model.call",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ModelCallPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "ModelCallEvent",
+      "type": "object"
+    },
+    "ModelCallPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "generate",
+            "stream"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "profile": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "model_tier": {
+          "anyOf": [
+            {
+              "enum": [
+                "fast",
+                "standard",
+                "deep"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Tier"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]+-v[0-9]{1,4}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt Version"
+        },
+        "bundle_version": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bundle Version"
+        },
+        "tool_rounds": {
+          "maximum": 8,
+          "minimum": 0,
+          "title": "Tool Rounds",
+          "type": "integer"
+        },
+        "source_count": {
+          "maximum": 20,
+          "minimum": 0,
+          "title": "Source Count",
+          "type": "integer"
+        },
+        "context_ref_count": {
+          "maximum": 64,
+          "minimum": 0,
+          "title": "Context Ref Count",
+          "type": "integer"
+        },
+        "input_tokens": {
+          "maximum": 1000000000,
+          "minimum": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "maximum": 1000000000,
+          "minimum": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "cost_micros_usd": {
+          "anyOf": [
+            {
+              "maximum": 1000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Micros Usd"
+        },
+        "latency_ms": {
+          "maximum": 1000000000,
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "integer"
+        },
+        "first_event_ms": {
+          "anyOf": [
+            {
+              "maximum": 1000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Event Ms"
+        },
+        "outcome": {
+          "enum": [
+            "ok",
+            "cancelled",
+            "timeout",
+            "stale",
+            "error"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        }
+      },
+      "required": [
+        "method",
+        "profile",
+        "tool_rounds",
+        "source_count",
+        "context_ref_count",
+        "input_tokens",
+        "output_tokens",
+        "latency_ms",
+        "outcome"
+      ],
+      "title": "ModelCallPayload",
+      "type": "object"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "description": "An identity only Butler.app knows (hashed with an installation key), used as a process-mining case.\n\nIdentities derivable from the payload (profile, model, bundle, prompt, proposal, deployment, suite, tool) are\nadded by the process-log projector and are not repeated here.",
+      "properties": {
+        "object_type": {
+          "enum": [
+            "session",
+            "turn",
+            "conversation",
+            "lesson",
+            "goal"
+          ],
+          "title": "Object Type",
+          "type": "string"
+        },
+        "object_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Object Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_type",
+        "object_id"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "Ok": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true,
+          "default": true,
+          "title": "Ok",
+          "type": "boolean"
+        }
+      },
+      "title": "Ok",
+      "type": "object"
+    },
+    "PriorityScore": {
+      "additionalProperties": false,
+      "description": "Visible components, never collapsed into one opaque number (task P5.4).",
+      "properties": {
+        "impact": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Impact",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "risk": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Risk",
+          "type": "number"
+        },
+        "effort": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Effort",
+          "type": "number"
+        },
+        "reversibility": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Reversibility",
+          "type": "number"
+        },
+        "alignment": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Alignment",
+          "type": "number"
+        }
+      },
+      "required": [
+        "impact",
+        "confidence",
+        "risk",
+        "effort",
+        "reversibility",
+        "alignment"
+      ],
+      "title": "PriorityScore",
+      "type": "object"
+    },
+    "ProposalShowParams": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id"
+      ],
+      "title": "ProposalShowParams",
+      "type": "object"
+    },
+    "ProposalShowResult": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal": {
+          "$ref": "#/$defs/ImprovementProposal"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "maxItems": 16,
+          "title": "Findings",
+          "type": "array"
+        },
+        "experiments": {
+          "items": {
+            "$ref": "#/$defs/ExperimentRun"
+          },
+          "maxItems": 16,
+          "title": "Experiments",
+          "type": "array"
+        }
+      },
+      "required": [
+        "proposal",
+        "findings",
+        "experiments"
+      ],
+      "title": "ProposalShowResult",
+      "type": "object"
+    },
+    "ProposalSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "approval_class": {
+          "enum": [
+            "bundle.low",
+            "bundle.routing",
+            "bundle.prompt_select",
+            "memory.lifecycle",
+            "repo"
+          ],
+          "title": "Approval Class",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "identified",
+            "investigating",
+            "proposed",
+            "awaiting_evaluation",
+            "evaluating",
+            "awaiting_approval",
+            "approved",
+            "staged",
+            "promoted",
+            "monitoring",
+            "accepted",
+            "rejected",
+            "withdrawn",
+            "blocked",
+            "superseded",
+            "rolled_back"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "version",
+        "title",
+        "approval_class",
+        "status"
+      ],
+      "title": "ProposalSummary",
+      "type": "object"
+    },
+    "ProposalsListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "identified",
+                "investigating",
+                "proposed",
+                "awaiting_evaluation",
+                "evaluating",
+                "awaiting_approval",
+                "approved",
+                "staged",
+                "promoted",
+                "monitoring",
+                "accepted",
+                "rejected",
+                "withdrawn",
+                "blocked",
+                "superseded",
+                "rolled_back"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "title": "ProposalsListParams",
+      "type": "object"
+    },
+    "ProposalsListResult": {
+      "additionalProperties": false,
+      "properties": {
+        "proposals": {
+          "items": {
+            "$ref": "#/$defs/ProposalSummary"
+          },
+          "maxItems": 200,
+          "title": "Proposals",
+          "type": "array"
+        }
+      },
+      "required": [
+        "proposals"
+      ],
+      "title": "ProposalsListResult",
+      "type": "object"
+    },
+    "ProtocolError": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_request",
+            "unsupported_version",
+            "not_allowed",
+            "budget_exhausted",
+            "store_error",
+            "not_found",
+            "conflict",
+            "internal"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "retryable": {
+          "default": false,
+          "title": "Retryable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ProtocolError",
+      "type": "object"
+    },
+    "ReflectParams": {
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "const": "session",
+          "title": "Scope",
+          "type": "string"
+        },
+        "scope_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Scope Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "scope_id"
+      ],
+      "title": "ReflectParams",
+      "type": "object"
+    },
+    "ReflectResult": {
+      "additionalProperties": false,
+      "properties": {
+        "reflection_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reflection Id"
+        },
+        "deferred_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "budget",
+                "interval",
+                "no_events",
+                "mode"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deferred Reason"
+        }
+      },
+      "title": "ReflectResult",
+      "type": "object"
+    },
+    "ReproducibilityManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "runtime_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Runtime Version",
+          "type": "string"
+        },
+        "supervisor_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Supervisor Version",
+          "type": "string"
+        },
+        "dataset_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "evaluator_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Evaluator Version",
+          "type": "string"
+        },
+        "provider": {
+          "const": "fake",
+          "title": "Provider",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "baseline_bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Baseline Bundle Version",
+          "type": "string"
+        },
+        "candidate_bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Candidate Bundle Version",
+          "type": "string"
+        },
+        "cases": {
+          "maximum": 5000,
+          "minimum": 1,
+          "title": "Cases",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runtime_version",
+        "supervisor_version",
+        "dataset_version",
+        "evaluator_version",
+        "provider",
+        "baseline_bundle_version",
+        "candidate_bundle_version",
+        "cases"
+      ],
+      "title": "ReproducibilityManifest",
+      "type": "object"
+    },
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    },
+    "StatusResult": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "observe",
+            "reflect",
+            "experiment",
+            "governed_improvement"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "store_ok": {
+          "title": "Store Ok",
+          "type": "boolean"
+        },
+        "events": {
+          "minimum": 0,
+          "title": "Events",
+          "type": "integer"
+        },
+        "open_findings": {
+          "minimum": 0,
+          "title": "Open Findings",
+          "type": "integer"
+        },
+        "open_proposals": {
+          "minimum": 0,
+          "title": "Open Proposals",
+          "type": "integer"
+        },
+        "supervise_calls_today": {
+          "minimum": 0,
+          "title": "Supervise Calls Today",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "store_ok",
+        "events",
+        "open_findings",
+        "open_proposals",
+        "supervise_calls_today"
+      ],
+      "title": "StatusResult",
+      "type": "object"
+    },
+    "SupervisorEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol_version": {
+          "const": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "enum": [
+                "supervisor.hello",
+                "supervisor.ingest",
+                "supervisor.status",
+                "supervisor.reflect",
+                "supervisor.proposals.list",
+                "supervisor.proposal.show",
+                "supervisor.experiment.run",
+                "supervisor.approval.record",
+                "supervisor.deployment.record",
+                "supervisor.shutdown",
+                "host.model.generate",
+                "host.approval.request",
+                "host.rollback.request"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        },
+        "params": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Params"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Result"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProtocolError"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "in_reply_to": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In Reply To"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "id"
+      ],
+      "title": "SupervisorEnvelope",
+      "type": "object"
+    },
+    "TiersReturned": {
+      "additionalProperties": false,
+      "properties": {
+        "episodic": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Episodic"
+        },
+        "semantic": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semantic"
+        },
+        "procedural": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Procedural"
+        }
+      },
+      "title": "TiersReturned",
+      "type": "object"
+    },
+    "ToolProposalEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "tool.proposal",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ToolProposalPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "ToolProposalEvent",
+      "type": "object"
+    },
+    "ToolProposalPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+          "title": "Tool",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "executed",
+            "awaiting_approval",
+            "denied",
+            "deduplicated",
+            "not_allowed",
+            "invalid_arguments",
+            "no_executor"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "status"
+      ],
+      "title": "ToolProposalPayload",
+      "type": "object"
+    },
+    "TurnReflectionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "turn.reflection",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TurnReflectionPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "TurnReflectionEvent",
+      "type": "object"
+    },
+    "TurnReflectionPayload": {
+      "additionalProperties": false,
+      "description": "Snake-case mirror of the runtime's TurnReflection (shared/schemas/runtime/Supervision.schema.json).",
+      "properties": {
+        "profile": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "model_tier": {
+          "anyOf": [
+            {
+              "enum": [
+                "fast",
+                "standard",
+                "deep"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Tier"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]+-v[0-9]{1,4}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt Version"
+        },
+        "bundle_version": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bundle Version"
+        },
+        "memory_tiers_queried": {
+          "items": {
+            "enum": [
+              "episodic",
+              "semantic",
+              "procedural"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Memory Tiers Queried",
+          "type": "array"
+        },
+        "memory_tiers_returned": {
+          "$ref": "#/$defs/TiersReturned"
+        },
+        "memory_tiers_cited": {
+          "items": {
+            "enum": [
+              "working",
+              "episodic",
+              "semantic",
+              "procedural"
+            ],
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Memory Tiers Cited",
+          "type": "array"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "missing": {
+          "items": {
+            "enum": [
+              "none",
+              "personal_context",
+              "past_event",
+              "procedure",
+              "external_fact",
+              "clarification"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Missing",
+          "type": "array"
+        },
+        "citation_coverage": {
+          "enum": [
+            "none",
+            "partial",
+            "full"
+          ],
+          "title": "Citation Coverage",
+          "type": "string"
+        },
+        "card_status": {
+          "enum": [
+            "ok",
+            "skipped",
+            "invalid",
+            "timeout",
+            "error",
+            "host_rejected"
+          ],
+          "title": "Card Status",
+          "type": "string"
+        },
+        "lesson_outcome": {
+          "enum": [
+            "none",
+            "not_offered",
+            "queued",
+            "duplicate",
+            "denied",
+            "dropped_sensitive"
+          ],
+          "title": "Lesson Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "profile",
+        "memory_tiers_queried",
+        "memory_tiers_returned",
+        "memory_tiers_cited",
+        "missing",
+        "citation_coverage",
+        "card_status",
+        "lesson_outcome"
+      ],
+      "title": "TurnReflectionPayload",
+      "type": "object"
+    },
+    "UserCorrectionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "actor_type": {
+          "$ref": "#/$defs/ActorType"
+        },
+        "actor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Type"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "workspace_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "correlation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Correlation Id",
+          "type": "string"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Causation Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "event_type": {
+          "const": "user.correction",
+          "title": "Event Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/UserCorrectionPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "recorded_at",
+        "actor_type",
+        "actor_id",
+        "domain",
+        "workspace_id",
+        "correlation_id",
+        "sensitivity",
+        "payload_hash",
+        "event_type",
+        "payload"
+      ],
+      "title": "UserCorrectionEvent",
+      "type": "object"
+    },
+    "UserCorrectionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "retry",
+            "larger_model",
+            "stop",
+            "edit_question"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "profile": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "model_tier": {
+          "anyOf": [
+            {
+              "enum": [
+                "fast",
+                "standard",
+                "deep"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Tier"
+        },
+        "bundle_version": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bundle Version"
+        }
+      },
+      "required": [
+        "kind",
+        "profile"
+      ],
+      "title": "UserCorrectionPayload",
+      "type": "object"
+    }
+  },
+  "x-methods": {
+    "supervisor.hello": {
+      "params": "HelloParams",
+      "result": "HelloResult"
+    },
+    "supervisor.ingest": {
+      "params": "IngestParams",
+      "result": "IngestResult"
+    },
+    "supervisor.status": {
+      "params": null,
+      "result": "StatusResult"
+    },
+    "supervisor.reflect": {
+      "params": "ReflectParams",
+      "result": "ReflectResult"
+    },
+    "supervisor.proposals.list": {
+      "params": "ProposalsListParams",
+      "result": "ProposalsListResult"
+    },
+    "supervisor.proposal.show": {
+      "params": "ProposalShowParams",
+      "result": "ProposalShowResult"
+    },
+    "supervisor.experiment.run": {
+      "params": "ExperimentRunParams",
+      "result": "ExperimentRunResult"
+    },
+    "supervisor.approval.record": {
+      "params": "ApprovalRecordParams",
+      "result": "Ok"
+    },
+    "supervisor.deployment.record": {
+      "params": "DeploymentRecordParams",
+      "result": "Ok"
+    },
+    "supervisor.shutdown": {
+      "params": null,
+      "result": "Ok"
+    },
+    "host.model.generate": {
+      "params": "HostModelGenerateParams",
+      "result": "HostModelGenerateResult"
+    },
+    "host.approval.request": {
+      "params": "HostApprovalRequestParams",
+      "result": "HostApprovalRequestResult"
+    },
+    "host.rollback.request": {
+      "params": "HostRollbackRequestParams",
+      "result": "HostRollbackRequestResult"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "event_id": "evt-turn-reflection-1",
+  "schema_version": "1",
+  "event_type": "turn.reflection",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
+  "payload": {
+    "profile": "chat.default",
+    "model_tier": "fast",
+    "prompt_version": "chat-v1",
+    "bundle_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "memory_tiers_queried": [
+      "semantic",
+      "episodic"
+    ],
+    "memory_tiers_returned": {
+      "semantic": 2,
+      "episodic": 0
+    },
+    "memory_tiers_cited": [
+      "semantic"
+    ],
+    "confidence": "medium",
+    "missing": [
+      "procedure"
+    ],
+    "citation_coverage": "partial",
+    "card_status": "ok",
+    "lesson_outcome": "none"
+  },
+  "payload_hash": "f2c4923573424c90e080a7c53b0855c6e816abdf1b470a733018fff3eafd2531"
+}

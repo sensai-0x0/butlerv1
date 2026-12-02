@@ -230,6 +230,10 @@
         "includeSensitive": {
           "description": "Include memory items marked sensitive. Off unless the person asked for them.",
           "type": "boolean"
+        },
+        "supervision": {
+          "description": "Per-turn supervision level (ADR-0008). Default: reflect.",
+          "$ref": "Supervision.schema.json#/$defs/SupervisionLevel"
         }
       }
     }

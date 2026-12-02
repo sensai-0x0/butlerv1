@@ -1,0 +1,13 @@
+{
+  "protocolVersion": 1,
+  "id": "m2",
+  "method": "host.memory.search",
+  "params": {
+    "query": "how do I file expenses",
+    "limit": 12,
+    "memoryTiers": [
+      "procedural",
+      "semantic"
+    ]
+  }
+}

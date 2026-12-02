@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/Reflection.schema.json",
+  "title": "Reflection",
+  "description": "Structured interpretation of a bounded experience, with epistemic labels on every claim (P3).",
+  "$defs": {
+    "Claim": {
+      "additionalProperties": false,
+      "description": "One statement in a reflection. Factual claims must cite evidence (dossier §5).",
+      "properties": {
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "epistemic_status": {
+          "$ref": "#/$defs/EpistemicStatus"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "epistemic_status"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "EpistemicStatus": {
+      "enum": [
+        "observed",
+        "inferred",
+        "hypothesis",
+        "verified",
+        "decision"
+      ],
+      "title": "EpistemicStatus",
+      "type": "string"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "event",
+            "eval_run",
+            "deterministic_check",
+            "experiment",
+            "reflection",
+            "finding",
+            "repo_artifact",
+            "bundle"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_./:#-]{1,256}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Locator"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity",
+          "default": "internal"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_type",
+        "source_id",
+        "observed_at"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "reflection_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Reflection Id",
+      "type": "string"
+    },
+    "scope": {
+      "enum": [
+        "session",
+        "workflow",
+        "system"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "scope_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Scope Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "generator_version": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+      "title": "Generator Version",
+      "type": "string"
+    },
+    "inspected_versions": {
+      "maxProperties": 16,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,47}$": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "title": "Inspected Versions",
+      "type": "object"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceRef"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "observations": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "maxItems": 20,
+      "title": "Observations",
+      "type": "array"
+    },
+    "outcomes": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "maxItems": 20,
+      "title": "Outcomes",
+      "type": "array"
+    },
+    "failures": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "maxItems": 20,
+      "title": "Failures",
+      "type": "array"
+    },
+    "corrections": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "maxItems": 20,
+      "title": "Corrections",
+      "type": "array"
+    },
+    "uncertainties": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "maxItems": 20,
+      "title": "Uncertainties",
+      "type": "array"
+    },
+    "candidate_lessons": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "maxItems": 20,
+      "title": "Candidate Lessons",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "accepted",
+        "superseded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "supersedes": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Supersedes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "reflection_id",
+    "scope",
+    "scope_id",
+    "workspace_id",
+    "created_at",
+    "generator_version",
+    "evidence",
+    "status"
+  ],
+  "type": "object"
+}

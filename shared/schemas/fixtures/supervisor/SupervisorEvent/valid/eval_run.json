@@ -1,0 +1,32 @@
+{
+  "event_id": "evt-eval-run-1",
+  "schema_version": "1",
+  "event_type": "eval.run",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
+  "payload": {
+    "suite": "routing",
+    "provider": "fake",
+    "score_bp": 10000,
+    "cases": 19,
+    "passed": true,
+    "dataset_version": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "payload_hash": "5d7bccf0626b60ae03dee1cd5d244fc06e2d6abad09c71facb78fcaa9a70f623"
+}

@@ -1,0 +1,14 @@
+{
+  "protocol_version": 1,
+  "id": "g1",
+  "method": "host.model.generate",
+  "params": {
+    "profile": "supervise.reflect",
+    "evidence": {
+      "events": 3
+    },
+    "response_schema": {
+      "type": "object"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://butler.local/schemas/supervisor/SupervisorPolicy.schema.json",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/SupervisorPolicy.schema.json",
   "title": "SupervisorPolicy",
   "description": "Human-owned constitution for the Butler Supervisor (docs/supervisor/AUTHORITY.md). Butler.app pins its sha256; the Supervisor reads a verified mirror and can never write it.",
   "type": "object",

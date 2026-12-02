@@ -1,0 +1,50 @@
+{
+  "protocolVersion": 1,
+  "id": "r3",
+  "inReplyTo": "g2",
+  "result": {
+    "response": {
+      "requestId": "req-1",
+      "content": "Here is your week [1].",
+      "structuredOutput": null,
+      "toolCalls": [],
+      "finishReason": "stop",
+      "usage": {
+        "inputTokens": 40,
+        "outputTokens": 12
+      },
+      "provider": "fake",
+      "model": "fake-1",
+      "sources": [
+        {
+          "id": "m1",
+          "sourceRef": "note:4f2a",
+          "title": "Board notes",
+          "memoryTier": "semantic"
+        }
+      ],
+      "tier": "fast",
+      "promptVersion": "chat-v1",
+      "toolRounds": 0,
+      "reflection": {
+        "v": 1,
+        "memoryTiersQueried": [
+          "semantic",
+          "episodic"
+        ],
+        "memoryTiersReturned": {
+          "semantic": 2,
+          "episodic": 1
+        },
+        "memoryTiersCited": [],
+        "missing": [
+          "none"
+        ],
+        "citationCoverage": "none",
+        "cardStatus": "skipped",
+        "lessonOutcome": "none"
+      },
+      "bundleVersion": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  }
+}

@@ -77,6 +77,34 @@ def check_python_runtime(repo_root: Path, run_tests: bool) -> dict:
     return result
 
 
+def check_python_supervisor(repo_root: Path, run_tests: bool) -> dict:
+    """Supervisor (core/intelligence/supervisor, ADR-0007): ruff and schema parity always; pytest with --run-tests."""
+    pkg = repo_root / "core" / "intelligence" / "supervisor"
+    result = {"skill": "supervisor", "ok": True, "warnings": [], "errors": []}
+    if not (pkg / "pyproject.toml").exists():
+        result["warnings"].append("core/intelligence/supervisor not present; skipped")
+        return result
+    commands = [
+        ["uv", "run", "--group", "dev", "ruff", "check", "src", "tests"],
+        # Committed shared/schemas/supervisor/*.schema.json must equal what the domain models export.
+        ["uv", "run", "butler-supervisor-schemas", "--check"],
+    ]
+    if run_tests:
+        commands.append(["uv", "run", "--group", "dev", "pytest", "--cov", "-q", "-p", "no:cacheprovider"])
+    for cmd in commands:
+        try:
+            proc = subprocess.run(cmd, cwd=pkg, text=True, capture_output=True, check=False, timeout=900)
+        except FileNotFoundError:
+            result["ok"] = False
+            result["errors"].append("uv is not installed; cannot verify core/intelligence/supervisor")
+            return result
+        if proc.returncode != 0:
+            result["ok"] = False
+            tail = (proc.stdout + proc.stderr).strip().splitlines()[-5:]
+            result["errors"].append(f"{cmd[2] if cmd[2] != '--group' else cmd[4]} failed: " + " | ".join(tail))
+    return result
+
+
 def check_governance(repo_root: Path) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
@@ -135,6 +163,7 @@ def main() -> int:
         invoke_skill("butler-chrome-dev", "verify_chrome.py", ["--repo-root", str(repo_root), *test_flags]),
         check_goal_blueprints(repo_root),
         check_python_runtime(repo_root, args.run_tests),
+        check_python_supervisor(repo_root, args.run_tests),
         *([invoke_skill("butler-bridge-dev", "runtime_doctor.py", [])] if args.run_tests else []),
         check_governance(repo_root),
     ]

@@ -1,0 +1,18 @@
+{
+  "audit_id": "aud-1",
+  "workspace_id": "ws-local",
+  "sequence": 1,
+  "occurred_at": "2026-12-03T01:05:00Z",
+  "actor_id": "supervisor",
+  "actor_type": "supervisor",
+  "action": "proposal.created",
+  "target_type": "proposal",
+  "target_id": "prop-1",
+  "reason": "",
+  "correlation_id": "corr-1",
+  "outcome": "success",
+  "before_hash": null,
+  "after_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "prev_hash": null,
+  "entry_hash": "ba5c289a548056c3d46e0aa8533a198a1cac47e447958eb72184ac1475558c70"
+}

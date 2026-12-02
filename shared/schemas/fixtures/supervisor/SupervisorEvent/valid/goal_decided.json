@@ -1,0 +1,28 @@
+{
+  "event_id": "evt-goal-decided-1",
+  "schema_version": "1",
+  "event_type": "goal.decided",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
+  "payload": {
+    "decision": "approved",
+    "step_count": 4
+  },
+  "payload_hash": "01209de6ef3b898aa7120b5a6df00ef27fdc55a1a4260795359ada1370a7fa16"
+}

@@ -1,0 +1,17 @@
+{
+  "deployment_id": "dep-1",
+  "workspace_id": "ws-local",
+  "proposal_id": "prop-1",
+  "proposal_version": 1,
+  "approval_id": "appr-1",
+  "approved_diff_hash": "302176be60903946399c1c7f75c8f95fc7d10cd6e5584e78b5544f1ef14b6196",
+  "action": "promote",
+  "trigger": "approval",
+  "environment": "local",
+  "previous_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "deployed_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "deployed_by": "supervisor",
+  "deployed_at": "2026-12-03T01:05:00Z",
+  "health_status": "pending",
+  "rollback_target": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

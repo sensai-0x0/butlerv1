@@ -1,0 +1,34 @@
+{
+  "event_id": "evt-memory-search-1",
+  "schema_version": "1",
+  "event_type": "memory.search",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
+  "payload": {
+    "origin": "context",
+    "tiers_requested": [
+      "semantic"
+    ],
+    "returned": {
+      "semantic": 3
+    },
+    "sensitive_dropped": 1
+  },
+  "payload_hash": "7866f24eedde195eb942167ffde749230191ae3efcb2c09f94bfc9e1154e6168"
+}

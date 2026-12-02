@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/DeploymentRecord.schema.json",
+  "title": "DeploymentRecord",
+  "description": "What Butler.app promoted or rolled back, and why (P7.5, P7.6).",
+  "additionalProperties": false,
+  "properties": {
+    "deployment_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Deployment Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "proposal_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Proposal Id"
+    },
+    "proposal_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Proposal Version"
+    },
+    "approval_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approval Id"
+    },
+    "approved_diff_hash": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approved Diff Hash"
+    },
+    "action": {
+      "enum": [
+        "promote",
+        "rollback"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "trigger": {
+      "enum": [
+        "approval",
+        "guardrail",
+        "manual"
+      ],
+      "title": "Trigger",
+      "type": "string"
+    },
+    "environment": {
+      "const": "local",
+      "default": "local",
+      "title": "Environment",
+      "type": "string"
+    },
+    "previous_version": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Previous Version",
+      "type": "string"
+    },
+    "deployed_version": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Deployed Version",
+      "type": "string"
+    },
+    "deployed_by": {
+      "const": "butler_app",
+      "title": "Deployed By",
+      "type": "string"
+    },
+    "deployed_at": {
+      "format": "date-time",
+      "title": "Deployed At",
+      "type": "string"
+    },
+    "health_status": {
+      "enum": [
+        "pending",
+        "healthy",
+        "degraded",
+        "rolled_back"
+      ],
+      "title": "Health Status",
+      "type": "string"
+    },
+    "rollback_target": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Rollback Target",
+      "type": "string"
+    },
+    "rollback_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "not_needed",
+            "requested",
+            "completed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rollback Status"
+    }
+  },
+  "required": [
+    "deployment_id",
+    "workspace_id",
+    "action",
+    "trigger",
+    "previous_version",
+    "deployed_version",
+    "deployed_by",
+    "deployed_at",
+    "health_status",
+    "rollback_target"
+  ],
+  "type": "object"
+}

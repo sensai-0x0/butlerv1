@@ -1,0 +1,28 @@
+{
+  "event_id": "evt-model-call-1",
+  "schema_version": "1",
+  "event_type": "model.call",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
+  "payload": {
+    "decision": "approved",
+    "step_count": 4
+  },
+  "payload_hash": "ccad84a65e0d1e6fbd8b53b0c44927f9f6ea98934ce043e1f2c7b50922587a2d"
+}
