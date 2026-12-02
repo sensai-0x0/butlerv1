@@ -1,0 +1,16 @@
+{
+  "approval_id": "appr-1",
+  "proposal_id": "prop-1",
+  "proposal_version": 1,
+  "approval_class": "bundle.low",
+  "diff_hash": "302176be60903946399c1c7f75c8f95fc7d10cd6e5584e78b5544f1ef14b6196",
+  "reviewer_id": "supervisor",
+  "reviewer_role": "owner",
+  "decision": "approved",
+  "rationale": "",
+  "decided_at": "2026-12-03T01:05:00Z",
+  "expires_at": "2026-12-04T01:05:00Z",
+  "authentication_reference": "local_authentication:biometry",
+  "signing_key_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "signature": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=="
+}

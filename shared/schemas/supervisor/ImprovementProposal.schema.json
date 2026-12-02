@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/ImprovementProposal.schema.json",
+  "title": "ImprovementProposal",
+  "description": "A candidate change: evidence, baseline, diff hash, evaluation and rollback plan (P5.2).",
+  "$defs": {
+    "ChangeOp": {
+      "additionalProperties": false,
+      "description": "One RFC 6902-style operation against the baseline bundle (or a lesson record for memory.lifecycle).",
+      "properties": {
+        "op": {
+          "enum": [
+            "add",
+            "replace",
+            "remove"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^(/[A-Za-z0-9_.-]{1,64}){1,8}$",
+          "title": "Path",
+          "type": "string"
+        },
+        "value": {
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "op",
+        "path"
+      ],
+      "title": "ChangeOp",
+      "type": "object"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "event",
+            "eval_run",
+            "deterministic_check",
+            "experiment",
+            "reflection",
+            "finding",
+            "repo_artifact",
+            "bundle"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_./:#-]{1,256}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Locator"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity",
+          "default": "internal"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_type",
+        "source_id",
+        "observed_at"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "PriorityScore": {
+      "additionalProperties": false,
+      "description": "Visible components, never collapsed into one opaque number (task P5.4).",
+      "properties": {
+        "impact": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Impact",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "risk": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Risk",
+          "type": "number"
+        },
+        "effort": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Effort",
+          "type": "number"
+        },
+        "reversibility": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Reversibility",
+          "type": "number"
+        },
+        "alignment": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Alignment",
+          "type": "number"
+        }
+      },
+      "required": [
+        "impact",
+        "confidence",
+        "risk",
+        "effort",
+        "reversibility",
+        "alignment"
+      ],
+      "title": "PriorityScore",
+      "type": "object"
+    },
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "proposal_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Proposal Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "proposal_type": {
+      "enum": [
+        "memory_restructure",
+        "memory_promotion",
+        "memory_retirement",
+        "skill_create",
+        "skill_update",
+        "skill_merge",
+        "skill_retire",
+        "agent_create",
+        "agent_update",
+        "agent_retire",
+        "agent_routing_change",
+        "prompt_update",
+        "workflow_update",
+        "retrieval_update",
+        "evaluation_update",
+        "architecture_change"
+      ],
+      "title": "Proposal Type",
+      "type": "string"
+    },
+    "approval_class": {
+      "enum": [
+        "bundle.low",
+        "bundle.routing",
+        "bundle.prompt_select",
+        "memory.lifecycle",
+        "repo"
+      ],
+      "title": "Approval Class",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "problem_statement": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Problem Statement",
+      "type": "string"
+    },
+    "supporting_findings": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Supporting Findings",
+      "type": "array"
+    },
+    "supporting_evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceRef"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Supporting Evidence",
+      "type": "array"
+    },
+    "affected_components": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Affected Components",
+      "type": "array"
+    },
+    "baseline_versions": {
+      "maxProperties": 16,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,47}$": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "title": "Baseline Versions",
+      "type": "object"
+    },
+    "proposed_changes": {
+      "items": {
+        "$ref": "#/$defs/ChangeOp"
+      },
+      "maxItems": 32,
+      "minItems": 1,
+      "title": "Proposed Changes",
+      "type": "array"
+    },
+    "proposed_diff_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Proposed Diff Hash",
+      "type": "string"
+    },
+    "candidate_bundle_version": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Candidate Bundle Version"
+    },
+    "expected_benefits": {
+      "items": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Expected Benefits",
+      "type": "array"
+    },
+    "expected_risks": {
+      "items": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Expected Risks",
+      "type": "array"
+    },
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "priority": {
+      "$ref": "#/$defs/PriorityScore"
+    },
+    "impact": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Impact",
+      "type": "string"
+    },
+    "implementation_complexity": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Implementation Complexity",
+      "type": "string"
+    },
+    "evaluation_plan_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Evaluation Plan Id",
+      "type": "string"
+    },
+    "rollback_plan": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Rollback Plan",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "identified",
+        "investigating",
+        "proposed",
+        "awaiting_evaluation",
+        "evaluating",
+        "awaiting_approval",
+        "approved",
+        "staged",
+        "promoted",
+        "monitoring",
+        "accepted",
+        "rejected",
+        "withdrawn",
+        "blocked",
+        "superseded",
+        "rolled_back"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "proposer_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Proposer Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "supersedes": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Supersedes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "proposal_id",
+    "workspace_id",
+    "proposal_type",
+    "approval_class",
+    "title",
+    "problem_statement",
+    "supporting_findings",
+    "supporting_evidence",
+    "affected_components",
+    "baseline_versions",
+    "proposed_changes",
+    "proposed_diff_hash",
+    "expected_benefits",
+    "expected_risks",
+    "confidence",
+    "priority",
+    "impact",
+    "implementation_complexity",
+    "evaluation_plan_id",
+    "rollback_plan",
+    "status",
+    "proposer_id",
+    "created_at",
+    "updated_at",
+    "version"
+  ],
+  "type": "object"
+}

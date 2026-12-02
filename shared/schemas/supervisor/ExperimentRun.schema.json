@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/ExperimentRun.schema.json",
+  "title": "ExperimentRun",
+  "description": "Baseline versus candidate result on a versioned fixture dataset with the fake provider (P6).",
+  "$defs": {
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "event",
+            "eval_run",
+            "deterministic_check",
+            "experiment",
+            "reflection",
+            "finding",
+            "repo_artifact",
+            "bundle"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_./:#-]{1,256}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Locator"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity",
+          "default": "internal"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_type",
+        "source_id",
+        "observed_at"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "ReproducibilityManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "runtime_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Runtime Version",
+          "type": "string"
+        },
+        "supervisor_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Supervisor Version",
+          "type": "string"
+        },
+        "dataset_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "evaluator_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "title": "Evaluator Version",
+          "type": "string"
+        },
+        "provider": {
+          "const": "fake",
+          "title": "Provider",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "baseline_bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Baseline Bundle Version",
+          "type": "string"
+        },
+        "candidate_bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Candidate Bundle Version",
+          "type": "string"
+        },
+        "cases": {
+          "maximum": 5000,
+          "minimum": 1,
+          "title": "Cases",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runtime_version",
+        "supervisor_version",
+        "dataset_version",
+        "evaluator_version",
+        "provider",
+        "baseline_bundle_version",
+        "candidate_bundle_version",
+        "cases"
+      ],
+      "title": "ReproducibilityManifest",
+      "type": "object"
+    },
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "experiment_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "proposal_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Proposal Id",
+      "type": "string"
+    },
+    "proposal_version": {
+      "minimum": 1,
+      "title": "Proposal Version",
+      "type": "integer"
+    },
+    "diff_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Diff Hash",
+      "type": "string"
+    },
+    "environment": {
+      "const": "fixture_fake",
+      "title": "Environment",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Completed At"
+    },
+    "baseline_metrics": {
+      "maxProperties": 64,
+      "patternProperties": {
+        "^[a-z][a-z0-9_.]{0,63}$": {
+          "type": "number"
+        }
+      },
+      "title": "Baseline Metrics",
+      "type": "object"
+    },
+    "candidate_metrics": {
+      "maxProperties": 64,
+      "patternProperties": {
+        "^[a-z][a-z0-9_.]{0,63}$": {
+          "type": "number"
+        }
+      },
+      "title": "Candidate Metrics",
+      "type": "object"
+    },
+    "regressions": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Regressions",
+      "type": "array"
+    },
+    "failure_examples": {
+      "items": {
+        "$ref": "#/$defs/EvidenceRef"
+      },
+      "maxItems": 20,
+      "title": "Failure Examples",
+      "type": "array"
+    },
+    "reproducibility_manifest": {
+      "$ref": "#/$defs/ReproducibilityManifest"
+    },
+    "result": {
+      "enum": [
+        "passed",
+        "failed",
+        "inconclusive",
+        "error"
+      ],
+      "title": "Result",
+      "type": "string"
+    }
+  },
+  "required": [
+    "experiment_id",
+    "proposal_id",
+    "proposal_version",
+    "diff_hash",
+    "environment",
+    "started_at",
+    "baseline_metrics",
+    "candidate_metrics",
+    "regressions",
+    "failure_examples",
+    "reproducibility_manifest",
+    "result"
+  ],
+  "type": "object"
+}

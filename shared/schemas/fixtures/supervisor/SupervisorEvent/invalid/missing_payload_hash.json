@@ -1,0 +1,31 @@
+{
+  "event_id": "evt-model-call-1",
+  "schema_version": "1",
+  "event_type": "model.call",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "payload": {
+    "method": "stream",
+    "profile": "chat.default",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "model_tier": "fast",
+    "prompt_version": "chat-v1",
+    "bundle_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tool_rounds": 0,
+    "source_count": 2,
+    "context_ref_count": 0,
+    "input_tokens": 420,
+    "output_tokens": 96,
+    "cost_micros_usd": 90,
+    "latency_ms": 1800,
+    "first_event_ms": 410,
+    "outcome": "ok"
+  }
+}

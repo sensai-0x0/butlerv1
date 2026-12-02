@@ -57,7 +57,11 @@ The Supervisor is Butler's metacognitive layer for its **in-app** AI. It is not 
 ## 6. Cost and triggers
 - Reflection runs at session end and on thresholds, never on every event. `supervise.*` calls stay within `policy.json` budgets.
 
-## 7. Verification
+## 7. Contracts
+- Change a domain model, then run `uv run butler-supervisor-schemas --write` and update the fixtures in `shared/schemas/fixtures/supervisor/<Schema>/` and the Swift mirrors in `core/macos/Sources/ButlerIntelligenceHost/Metacognition/`, all in one change. Swift and Python must produce the same canonical bytes. `SupervisorContractTests` checks the payload hashes and the approval signing digest.
+- Event payloads stay float-free so canonical JSON is identical in both languages. Bundles are hashed as exact canonical bytes and never re-serialised in Swift.
+
+## 8. Verification
 - `cd core/intelligence/supervisor && uv run --group dev pytest --cov` (80% gate) and `ruff check`.
 - `alembic upgrade head`, then `butler-supervisor doctor`.
 - `validate_fixtures.py`, which covers `shared/schemas/supervisor/`.

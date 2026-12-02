@@ -1,0 +1,22 @@
+{
+  "event_id": "evt-deployment-recorded-1",
+  "schema_version": "1",
+  "event_type": "deployment.recorded",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "payload": {
+    "deployment_id": "dep-1",
+    "proposal_id": "prop-1",
+    "action": "promote",
+    "trigger": "approval",
+    "bundle_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "previous_bundle_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "payload_hash": "f3fff50b360f6c590ae2810027a7656c85aebbad8efda750c520f2c26e7377ac"
+}

@@ -88,6 +88,18 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 8
+    },
+    "card": {
+      "description": "Reasoning card (supervision=card) (ADR-0008).",
+      "$ref": "Supervision.schema.json#/$defs/ReasoningCard"
+    },
+    "reflection": {
+      "description": "Shape-only turn reflection (ADR-0008).",
+      "$ref": "Supervision.schema.json#/$defs/TurnReflection"
+    },
+    "bundleVersion": {
+      "description": "Active behaviour bundle (ADR-0009).",
+      "$ref": "Supervision.schema.json#/$defs/BundleVersion"
     }
   },
   "$defs": {
@@ -162,6 +174,9 @@
         "title": {
           "type": "string",
           "maxLength": 200
+        },
+        "memoryTier": {
+          "$ref": "Supervision.schema.json#/$defs/SearchableMemoryTier"
         }
       }
     }

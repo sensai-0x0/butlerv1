@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/Finding.schema.json",
+  "title": "Finding",
+  "description": "A diagnosed condition with evidence, confidence and inspected versions (P3.5).",
+  "$defs": {
+    "EpistemicStatus": {
+      "enum": [
+        "observed",
+        "inferred",
+        "hypothesis",
+        "verified",
+        "decision"
+      ],
+      "title": "EpistemicStatus",
+      "type": "string"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "event",
+            "eval_run",
+            "deterministic_check",
+            "experiment",
+            "reflection",
+            "finding",
+            "repo_artifact",
+            "bundle"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_./:#-]{1,256}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Locator"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity",
+          "default": "internal"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_type",
+        "source_id",
+        "observed_at"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "finding_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Finding Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "memory",
+        "agent",
+        "skill",
+        "architecture",
+        "workflow",
+        "routing",
+        "retrieval",
+        "prompt"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "description": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "signature": {
+      "description": "Deduplication key over category, components and failure pattern.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Signature",
+      "type": "string"
+    },
+    "epistemic_status": {
+      "$ref": "#/$defs/EpistemicStatus"
+    },
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_rationale": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Confidence Rationale",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceRef"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "supporting_reflections": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Supporting Reflections",
+      "type": "array"
+    },
+    "affected_components": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Affected Components",
+      "type": "array"
+    },
+    "inspected_versions": {
+      "maxProperties": 16,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,47}$": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "title": "Inspected Versions",
+      "type": "object"
+    },
+    "first_observed_at": {
+      "format": "date-time",
+      "title": "First Observed At",
+      "type": "string"
+    },
+    "last_observed_at": {
+      "format": "date-time",
+      "title": "Last Observed At",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "identified",
+        "investigating",
+        "substantiated",
+        "disputed",
+        "resolved",
+        "superseded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "supersedes": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Supersedes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "finding_id",
+    "workspace_id",
+    "category",
+    "title",
+    "description",
+    "signature",
+    "epistemic_status",
+    "confidence",
+    "confidence_rationale",
+    "evidence",
+    "affected_components",
+    "inspected_versions",
+    "first_observed_at",
+    "last_observed_at",
+    "status"
+  ],
+  "type": "object"
+}

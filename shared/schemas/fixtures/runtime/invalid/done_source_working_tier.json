@@ -1,0 +1,74 @@
+{
+  "protocolVersion": 1,
+  "id": "e9",
+  "inReplyTo": "s1",
+  "event": {
+    "type": "done",
+    "response": {
+      "requestId": "req-1",
+      "content": "Here is your week [1].",
+      "structuredOutput": null,
+      "toolCalls": [],
+      "finishReason": "stop",
+      "usage": {
+        "inputTokens": 40,
+        "outputTokens": 12
+      },
+      "provider": "fake",
+      "model": "fake-1",
+      "sources": [
+        {
+          "id": "m1",
+          "sourceRef": "note:4f2a",
+          "title": "Board notes",
+          "memoryTier": "working"
+        }
+      ],
+      "tier": "fast",
+      "promptVersion": "chat-v1",
+      "toolRounds": 0,
+      "card": {
+        "basedOn": [
+          {
+            "sourceIndex": 1,
+            "memoryTier": "semantic"
+          },
+          {
+            "memoryTier": "working"
+          }
+        ],
+        "assumptions": [
+          "The board meets weekly"
+        ],
+        "confidence": "medium",
+        "openQuestions": [
+          "Which quarter?"
+        ],
+        "nextStep": "Ask Sam for the revised quote"
+      },
+      "reflection": {
+        "v": 1,
+        "memoryTiersQueried": [
+          "semantic",
+          "episodic"
+        ],
+        "memoryTiersReturned": {
+          "semantic": 2,
+          "episodic": 1
+        },
+        "memoryTiersCited": [
+          "semantic",
+          "working"
+        ],
+        "confidence": "medium",
+        "missing": [
+          "none"
+        ],
+        "citationCoverage": "full",
+        "cardStatus": "ok",
+        "lessonOutcome": "none"
+      },
+      "bundleVersion": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  }
+}

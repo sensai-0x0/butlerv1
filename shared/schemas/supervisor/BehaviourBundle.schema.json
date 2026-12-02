@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/supervisor/BehaviourBundle.schema.json",
+  "title": "BehaviourBundle",
+  "description": "The only in-app change surface: profiles, tiers, retrieval plan, prompt versions (ADR-0009).",
+  "$defs": {
+    "Guardrail": {
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "enum": [
+            "error_rate",
+            "card_invalid_rate",
+            "low_confidence_rate",
+            "p95_first_event_ms",
+            "retry_rate",
+            "cost_micros_per_turn"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "comparator": {
+          "enum": [
+            "max_increase_abs",
+            "max_increase_ratio",
+            "max_value"
+          ],
+          "title": "Comparator",
+          "type": "string"
+        },
+        "threshold": {
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "window_turns": {
+          "maximum": 1000,
+          "minimum": 5,
+          "title": "Window Turns",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "metric",
+        "comparator",
+        "threshold",
+        "window_turns"
+      ],
+      "title": "Guardrail",
+      "type": "object"
+    },
+    "ModelChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "title": "Provider",
+          "type": "string"
+        },
+        "model": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Model",
+          "type": "string"
+        },
+        "effort": {
+          "anyOf": [
+            {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effort"
+        }
+      },
+      "required": [
+        "provider",
+        "model"
+      ],
+      "title": "ModelChoice",
+      "type": "object"
+    },
+    "ProfileSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "max_output_tokens": {
+          "maximum": 128000,
+          "minimum": 1,
+          "title": "Max Output Tokens",
+          "type": "integer"
+        },
+        "tier": {
+          "anyOf": [
+            {
+              "enum": [
+                "fast",
+                "standard",
+                "deep"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tier"
+        }
+      },
+      "required": [
+        "max_output_tokens"
+      ],
+      "title": "ProfileSpec",
+      "type": "object"
+    },
+    "RetrievalPlanSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "family_tiers": {
+          "maxProperties": 16,
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,31}$": {
+              "items": {
+                "enum": [
+                  "episodic",
+                  "semantic",
+                  "procedural"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "title": "Family Tiers",
+          "type": "object"
+        },
+        "procedural_cues": {
+          "default": true,
+          "title": "Procedural Cues",
+          "type": "boolean"
+        },
+        "episodic_cues": {
+          "default": true,
+          "title": "Episodic Cues",
+          "type": "boolean"
+        },
+        "per_tier_quota": {
+          "default": 3,
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Per Tier Quota",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "family_tiers"
+      ],
+      "title": "RetrievalPlanSpec",
+      "type": "object"
+    },
+    "TierTable": {
+      "additionalProperties": false,
+      "properties": {
+        "fast": {
+          "items": {
+            "$ref": "#/$defs/ModelChoice"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Fast",
+          "type": "array"
+        },
+        "standard": {
+          "items": {
+            "$ref": "#/$defs/ModelChoice"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Standard",
+          "type": "array"
+        },
+        "deep": {
+          "items": {
+            "$ref": "#/$defs/ModelChoice"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Deep",
+          "type": "array"
+        }
+      },
+      "required": [
+        "fast",
+        "standard",
+        "deep"
+      ],
+      "title": "TierTable",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "bundle_schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Bundle Schema Version",
+      "type": "integer"
+    },
+    "parent_version": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Version"
+    },
+    "profiles": {
+      "maxProperties": 64,
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$": {
+          "$ref": "#/$defs/ProfileSpec"
+        }
+      },
+      "propertyNames": {
+        "maxLength": 64
+      },
+      "title": "Profiles",
+      "type": "object"
+    },
+    "tiers": {
+      "$ref": "#/$defs/TierTable"
+    },
+    "retrieval_plan": {
+      "$ref": "#/$defs/RetrievalPlanSpec"
+    },
+    "prompt_versions": {
+      "maxProperties": 32,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,31}$": {
+          "pattern": "^[a-z]+-v[0-9]{1,4}$",
+          "type": "string"
+        }
+      },
+      "title": "Prompt Versions",
+      "type": "object"
+    },
+    "supervision_defaults": {
+      "maxProperties": 32,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,47}$": {
+          "enum": [
+            "none",
+            "reflect",
+            "card"
+          ],
+          "type": "string"
+        }
+      },
+      "title": "Supervision Defaults",
+      "type": "object"
+    },
+    "guardrails": {
+      "items": {
+        "$ref": "#/$defs/Guardrail"
+      },
+      "maxItems": 16,
+      "title": "Guardrails",
+      "type": "array"
+    }
+  },
+  "required": [
+    "profiles",
+    "tiers",
+    "retrieval_plan",
+    "prompt_versions",
+    "supervision_defaults",
+    "guardrails"
+  ],
+  "type": "object"
+}

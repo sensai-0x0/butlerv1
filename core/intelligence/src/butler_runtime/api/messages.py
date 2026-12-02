@@ -7,6 +7,13 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from butler_runtime.api.base import WireModel
+from butler_runtime.api.supervision import (
+    BundleVersion,
+    ReasoningCard,
+    SearchableMemoryTier,
+    SupervisionLevel,
+    TurnReflection,
+)
 
 TOOL_NAME_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 PROVIDER_PATTERN = r"^[a-z][a-z0-9_-]{0,31}$"
@@ -56,6 +63,7 @@ class RequestMetadata(WireModel):
     complexity_hint: Literal["fast", "standard", "deep"] | None = None
     use_context: bool | None = None
     include_sensitive: bool | None = None
+    supervision: SupervisionLevel | None = None
 
 
 class ModelRequest(WireModel):
@@ -90,6 +98,7 @@ class SourceRef(WireModel):
     id: Id
     source_ref: str = Field(min_length=1, max_length=256)
     title: str | None = Field(default=None, max_length=200)
+    memory_tier: SearchableMemoryTier | None = None
 
 
 class ModelResponse(WireModel):
@@ -105,19 +114,27 @@ class ModelResponse(WireModel):
     tier: TierName | None = None
     prompt_version: str | None = Field(default=None, max_length=64)
     tool_rounds: int | None = Field(default=None, ge=0, le=8)
+    card: ReasoningCard | None = None
+    reflection: TurnReflection | None = None
+    bundle_version: BundleVersion | None = None
 
-    _OPTIONAL = ("sources", "tier", "prompt_version", "tool_rounds")
+    _OPTIONAL = ("sources", "tier", "prompt_version", "tool_rounds", "card", "reflection", "bundle_version")
 
     def to_wire(self) -> dict[str, Any]:
         # content and structuredOutput are required-but-nullable on the wire; the rest are omitted when unset.
-        wire = self.model_dump(by_alias=True, mode="json", exclude={"usage", "sources", *self._OPTIONAL})
+        wire = self.model_dump(by_alias=True, mode="json", exclude={"usage", *self._OPTIONAL})
         wire["usage"] = self.usage.to_wire()
-        if self.sources is not None:
-            wire["sources"] = [s.to_wire() for s in self.sources]
-        for name in ("tier", "prompt_version", "tool_rounds"):
+        for name in self._OPTIONAL:
             value = getattr(self, name)
-            if value is not None:
-                wire[{"prompt_version": "promptVersion", "tool_rounds": "toolRounds"}.get(name, name)] = value
+            if value is None:
+                continue
+            key = self.__class__.model_fields[name].alias or name
+            if isinstance(value, tuple):
+                wire[key] = [item.to_wire() for item in value]
+            elif hasattr(value, "to_wire"):
+                wire[key] = value.to_wire()
+            else:
+                wire[key] = value
         return wire
 
 

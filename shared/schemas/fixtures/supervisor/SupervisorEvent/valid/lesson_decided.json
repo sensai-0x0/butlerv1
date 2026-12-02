@@ -1,0 +1,19 @@
+{
+  "event_id": "evt-lesson-decided-1",
+  "schema_version": "1",
+  "event_type": "lesson.decided",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "payload": {
+    "decision": "approved",
+    "kind": "decision",
+    "text_length": 42
+  },
+  "payload_hash": "1c75e1eea462a40efb4690017dabfdabcd8497d0e24952c46477b0ad9bd26613"
+}

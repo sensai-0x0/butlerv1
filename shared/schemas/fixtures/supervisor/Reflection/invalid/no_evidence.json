@@ -1,0 +1,37 @@
+{
+  "reflection_id": "refl-1",
+  "scope": "session",
+  "scope_id": "sess-1",
+  "workspace_id": "ws-local",
+  "created_at": "2026-12-03T01:05:00Z",
+  "generator_version": "supervise-reflect-v1",
+  "inspected_versions": {
+    "bundle": "aaaaaaaaaaaa"
+  },
+  "evidence": [],
+  "observations": [
+    {
+      "text": "Two procedural questions were answered without procedural memory.",
+      "epistemic_status": "observed",
+      "evidence_ids": [
+        "ev-1"
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "text": "Routing suite still passes, so the gap is retrieval, not routing.",
+      "epistemic_status": "verified",
+      "evidence_ids": [
+        "ev-2"
+      ]
+    }
+  ],
+  "uncertainties": [
+    {
+      "text": "Routines may simply be missing for these topics.",
+      "epistemic_status": "hypothesis"
+    }
+  ],
+  "status": "draft"
+}

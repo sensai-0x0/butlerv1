@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/runtime/Supervision.schema.json",
+  "title": "Supervision",
+  "description": "Per-turn supervision types (ADR-0008): product memory tiers, the reasoning card shown with an answer, the shape-only turn reflection, the model-facing card output, and the lesson proposal tool arguments.",
+  "$defs": {
+    "MemoryTier": {
+      "description": "Product memory tier (the person's memory). 'working' is the live conversation and is never searched.",
+      "type": "string",
+      "enum": ["working", "episodic", "semantic", "procedural"]
+    },
+    "SearchableMemoryTier": {
+      "type": "string",
+      "enum": ["episodic", "semantic", "procedural"]
+    },
+    "SupervisionLevel": {
+      "description": "none: no supervision. reflect (default): deterministic shape-only reflection, no extra call. card: reflection plus a fast-tier reasoning card.",
+      "type": "string",
+      "enum": ["none", "reflect", "card"]
+    },
+    "Confidence": {"type": "string", "enum": ["low", "medium", "high"]},
+    "MissingKind": {
+      "type": "string",
+      "enum": ["none", "personal_context", "past_event", "procedure", "external_fact", "clarification"]
+    },
+    "ShortText": {"type": "string", "minLength": 1, "maxLength": 200},
+    "ReasoningCard": {
+      "description": "Shown under an answer, collapsed by default. Content: never stored in telemetry or sent to the Supervisor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basedOn", "assumptions", "confidence", "openQuestions"],
+      "properties": {
+        "basedOn": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["memoryTier"],
+            "properties": {
+              "sourceIndex": {"description": "1-based index into the response's sources; absent for the working tier.", "type": "integer", "minimum": 1, "maximum": 20},
+              "memoryTier": {"$ref": "#/$defs/MemoryTier"}
+            }
+          }
+        },
+        "assumptions": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/ShortText"}},
+        "confidence": {"$ref": "#/$defs/Confidence"},
+        "openQuestions": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/ShortText"}},
+        "nextStep": {"$ref": "#/$defs/ShortText"}
+      }
+    },
+    "TurnReflection": {
+      "description": "Shape-only reflection on one turn: enums, integers and booleans only, so it can be stored in telemetry and sent to the Supervisor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "memoryTiersQueried", "memoryTiersReturned", "memoryTiersCited", "missing", "citationCoverage", "cardStatus", "lessonOutcome"],
+      "properties": {
+        "v": {"const": 1},
+        "memoryTiersQueried": {"type": "array", "uniqueItems": true, "maxItems": 3, "items": {"$ref": "#/$defs/SearchableMemoryTier"}},
+        "memoryTiersReturned": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "episodic": {"type": "integer", "minimum": 0, "maximum": 20},
+            "semantic": {"type": "integer", "minimum": 0, "maximum": 20},
+            "procedural": {"type": "integer", "minimum": 0, "maximum": 20}
+          }
+        },
+        "memoryTiersCited": {"type": "array", "uniqueItems": true, "maxItems": 4, "items": {"$ref": "#/$defs/MemoryTier"}},
+        "confidence": {"$ref": "#/$defs/Confidence"},
+        "missing": {"type": "array", "uniqueItems": true, "maxItems": 3, "items": {"$ref": "#/$defs/MissingKind"}},
+        "citationCoverage": {"type": "string", "enum": ["none", "partial", "full"]},
+        "cardStatus": {"type": "string", "enum": ["ok", "skipped", "invalid", "timeout", "error", "host_rejected"]},
+        "lessonOutcome": {"type": "string", "enum": ["none", "not_offered", "queued", "duplicate", "denied", "dropped_sensitive"]}
+      }
+    },
+    "ReflectionCardOutput": {
+      "description": "responseSchema for the reflect.card call (model-facing; snake_case like other model output schemas). Source indices only; the runtime maps tiers from host-labelled items.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cited", "used_conversation", "assumptions", "confidence", "open_questions", "missing"],
+      "properties": {
+        "cited": {"type": "array", "maxItems": 8, "items": {"type": "integer", "minimum": 1, "maximum": 20}},
+        "used_conversation": {"type": "boolean"},
+        "assumptions": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/ShortText"}},
+        "confidence": {"$ref": "#/$defs/Confidence"},
+        "open_questions": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/ShortText"}},
+        "next_step": {"$ref": "#/$defs/ShortText"},
+        "missing": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/MissingKind"}},
+        "lesson": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "text", "cited"],
+          "properties": {
+            "kind": {"$ref": "#/$defs/LessonKind"},
+            "text": {"type": "string", "minLength": 1, "maxLength": 500},
+            "cited": {"type": "array", "maxItems": 5, "items": {"type": "integer", "minimum": 1, "maximum": 20}}
+          }
+        }
+      }
+    },
+    "LessonKind": {"type": "string", "enum": ["lesson", "decision", "fact"]},
+    "LessonProposal": {
+      "description": "Arguments of the memory.note.propose tool (ADR-0008). Nothing is stored until the person approves.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "text", "sourceRefs"],
+      "properties": {
+        "kind": {"$ref": "#/$defs/LessonKind"},
+        "text": {"type": "string", "minLength": 1, "maxLength": 500},
+        "sourceRefs": {"type": "array", "maxItems": 5, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 256}}
+      }
+    },
+    "BundleVersion": {
+      "description": "sha256 of the active behaviour bundle's canonical JSON (ADR-0009).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

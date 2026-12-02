@@ -1,0 +1,20 @@
+{
+  "event_id": "evt-approval-decided-1",
+  "schema_version": "1",
+  "event_type": "approval.decided",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "payload": {
+    "proposal_id": "prop-1",
+    "proposal_version": 1,
+    "decision": "approved",
+    "approval_class": "bundle.low"
+  },
+  "payload_hash": "405fe2192d51827c5e74bac12683ba06b36a55ba2e63972991d5eeb309dd90e9"
+}

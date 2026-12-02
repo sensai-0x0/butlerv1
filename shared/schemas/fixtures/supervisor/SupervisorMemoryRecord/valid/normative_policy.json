@@ -1,0 +1,20 @@
+{
+  "memory_id": "mem-1",
+  "workspace_id": "ws-local",
+  "domain": "supervisor",
+  "memory_type": "normative",
+  "epistemic_status": "decision",
+  "title": "Procedural questions miss procedural memory",
+  "summary": "Substantiated finding find-1; candidate fix prop-1.",
+  "confidence": 0.7,
+  "confidence_rationale": "Seen in 6 of 9 procedural turns.",
+  "evidence": [],
+  "source_record": {
+    "record_type": "policy",
+    "record_id": "policy-v1"
+  },
+  "inspected_versions": {
+    "bundle": "aaaaaaaaaaaa"
+  },
+  "created_at": "2026-12-03T01:05:00Z"
+}

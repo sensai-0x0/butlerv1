@@ -16,7 +16,7 @@ bridge_dir = repo / "shared/bridge"
 schemas = {p.name: json.loads(p.read_text()) for p in schemas_dir.glob("*.schema.json")}
 # Subfolder schemas (runtime/) are keyed by their folder-relative path; refs resolve via $id.
 schemas.update({f"{p.parent.name}/{p.name}": json.loads(p.read_text())
-                for p in schemas_dir.glob("runtime/*.schema.json")})
+                for folder in ("runtime", "supervisor") for p in schemas_dir.glob(f"{folder}/*.schema.json")})
 # The envelope lives with the bridge protocol; register it under its historical file name too,
 # since its $id and the payload $refs are location-independent.
 schemas["BridgeEnvelope.schema.json"] = json.loads((bridge_dir / "envelope.schema.json").read_text())
@@ -49,6 +49,15 @@ bad = (
     + check("GoalInstance.schema.json", schemas_dir / "fixtures/goal-instance")
     + check("runtime/RuntimeEnvelope.schema.json", schemas_dir / "fixtures/runtime")
     + check("runtime/SuggestedGoalBlueprint.schema.json", schemas_dir / "fixtures/suggested-goal")
+    # Supervisor (ADR-0007..0010): one fixture folder per schema, named after it.
+    + sum(check(f"supervisor/{d.name}.schema.json", d)
+          for d in sorted((schemas_dir / "fixtures/supervisor").iterdir()) if d.is_dir())
 )
+# The human-owned Supervisor policy must always satisfy its schema.
+policy_errors = list(Draft202012Validator(schemas["supervisor/SupervisorPolicy.schema.json"], registry=registry)
+                     .iter_errors(json.loads((repo / "docs/supervisor/policy.json").read_text())))
+for error in policy_errors:
+    print(f"POLICY docs/supervisor/policy.json: {error.message}")
+bad += len(policy_errors)
 print("PASS: all fixtures agree with schemas" if not bad else f"FAIL: {bad} mismatches")
 sys.exit(1 if bad else 0)

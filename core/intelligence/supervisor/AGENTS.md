@@ -2,7 +2,7 @@
 
 This file applies to this directory and takes precedence over the root `AGENTS.md` here.
 
-The package is **not built yet**. As of S0, only the constitution and ADRs exist. Read these in order:
+Status: **S1 (contracts)**. `butler_supervisor.domain` and `butler_supervisor.api.protocol` are the source of truth for `shared/schemas/supervisor/` (`uv run butler-supervisor-schemas --write`, checked by the verify gate). Storage, ingestion, reflection, experiments and governance come in S2–S7. Read these in order:
 1. `docs/supervisor/CHARTER.md`, then `AUTHORITY.md` and `policy.json`
 2. ADR-0007 to ADR-0010 in `docs/adr/`
 3. `.agents/rules/supervisor.md`

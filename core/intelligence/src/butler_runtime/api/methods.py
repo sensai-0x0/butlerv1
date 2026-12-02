@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from butler_runtime.api.base import WireModel
 from butler_runtime.api.messages import (
@@ -16,6 +16,7 @@ from butler_runtime.api.messages import (
     ModelRequest,
     ModelResponse,
 )
+from butler_runtime.api.supervision import SearchableMemoryTier
 
 
 class Method(StrEnum):
@@ -96,6 +97,14 @@ class CredentialsGetResult(WireModel):
 class MemorySearchParams(WireModel):
     query: str = Field(min_length=1, max_length=2000)
     limit: int = Field(ge=1, le=20)
+    memory_tiers: tuple[SearchableMemoryTier, ...] | None = Field(default=None, min_length=1, max_length=3)
+
+    @field_validator("memory_tiers")
+    @classmethod
+    def _unique(cls, value: tuple[SearchableMemoryTier, ...] | None) -> tuple[SearchableMemoryTier, ...] | None:
+        if value is not None and len(set(value)) != len(value):
+            raise ValueError("memoryTiers must be unique")
+        return value
 
 
 class MemoryItem(WireModel):
@@ -104,6 +113,7 @@ class MemoryItem(WireModel):
     source_ref: str = Field(min_length=1, max_length=256)
     sensitivity: Literal["normal", "sensitive"]
     title: str | None = Field(default=None, max_length=200)
+    memory_tier: SearchableMemoryTier | None = None
 
 
 class MemorySearchResult(WireModel):

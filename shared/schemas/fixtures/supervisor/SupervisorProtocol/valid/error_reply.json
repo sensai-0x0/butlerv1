@@ -1,0 +1,10 @@
+{
+  "protocol_version": 1,
+  "id": "x2",
+  "in_reply_to": "x1",
+  "error": {
+    "code": "budget_exhausted",
+    "message": "Daily supervise budget used.",
+    "retryable": true
+  }
+}

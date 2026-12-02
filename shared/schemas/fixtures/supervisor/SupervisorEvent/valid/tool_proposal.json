@@ -1,0 +1,18 @@
+{
+  "event_id": "evt-tool-proposal-1",
+  "schema_version": "1",
+  "event_type": "tool.proposal",
+  "occurred_at": "2026-12-03T01:00:00Z",
+  "recorded_at": "2026-12-03T01:05:00Z",
+  "actor_type": "butler_app",
+  "actor_id": "butler-app",
+  "domain": "product_runtime",
+  "workspace_id": "ws-local",
+  "correlation_id": "corr-1",
+  "sensitivity": "internal",
+  "payload": {
+    "tool": "goals.create",
+    "status": "awaiting_approval"
+  },
+  "payload_hash": "4b927c006141bcdd3cc19d61bec5d0e55a4341563cbe36668b3d66063fd0da43"
+}

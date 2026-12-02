@@ -1,0 +1,26 @@
+{
+  "protocolVersion": 1,
+  "id": "g3",
+  "method": "runtime.stream",
+  "params": {
+    "request": {
+      "requestId": "req-3",
+      "modelProfile": "chat.default",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "What did we decide?"
+            }
+          ]
+        }
+      ],
+      "metadata": {
+        "sessionId": "s1",
+        "supervision": "card"
+      }
+    }
+  }
+}

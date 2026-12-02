@@ -1,0 +1,24 @@
+{
+  "finding_id": "find-1",
+  "workspace_id": "ws-local",
+  "category": "retrieval",
+  "title": "Procedural questions miss procedural memory",
+  "description": "Procedural questions retrieved only semantic memory and cited no routines.",
+  "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "epistemic_status": "inferred",
+  "confidence": 0.7,
+  "confidence_rationale": "Seen in 6 of 9 procedural turns over 3 days.",
+  "evidence": [],
+  "supporting_reflections": [
+    "refl-1"
+  ],
+  "affected_components": [
+    "retrieval_plan"
+  ],
+  "inspected_versions": {
+    "bundle": "aaaaaaaaaaaa"
+  },
+  "first_observed_at": "2026-12-03T01:00:00Z",
+  "last_observed_at": "2026-12-03T01:05:00Z",
+  "status": "substantiated"
+}
