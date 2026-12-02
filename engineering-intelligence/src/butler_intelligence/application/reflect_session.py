@@ -8,11 +8,12 @@ Heuristics are deliberately conservative and deterministic:
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Sequence
 
+from ..domain._common import slug
 from ..domain.candidate import KnowledgeCandidate
+from ..domain.decision import DecisionStatus, fold_decisions
 from ..domain.evidence import Evidence, EvidenceKind
 from ..domain.experience import Experience, ExperienceKind
 from ..domain.knowledge import KnowledgeKind
@@ -26,11 +27,7 @@ REPEAT_THRESHOLD = 2
 REFLECTION_CONFIDENCE = 0.4
 MAX_EVIDENCE = 5
 MAX_HIGHLIGHTS = 10
-SLUG_RE = re.compile(r"[^a-z0-9]+")
-
-
-def _slug(text: str, max_len: int = 48) -> str:
-    return SLUG_RE.sub("-", text.lower()).strip("-")[:max_len].strip("-") or "unnamed"
+_slug = slug  # shared with the phase loop so both generate keys the same way
 
 
 def _evidence(experiences: Sequence[Experience]) -> tuple[Evidence, ...]:
@@ -95,6 +92,28 @@ def _draft_candidates(session_id: str, exps: Sequence[Experience]) -> list[Knowl
             f"A guardrail blocked the same change {len(hits)} times: {reason}",
             hits,
         )
+    by_id = {e.id: e for e in exps}
+    for decision in fold_decisions(exps):
+        records = [by_id[i] for i in decision.evidence_ids if i in by_id]
+        if decision.status is DecisionStatus.REVERSED:
+            draft(
+                f"pitfall/reversed-{_slug(decision.text, 40)}",
+                KnowledgeKind.PITFALL,
+                f"Reversed decision: {decision.text}",
+                f"'{decision.text}' was decided and then reversed in one session: {decision.reversal_reason}. "
+                "Check this before deciding the same way again.",
+                records,
+            )
+        elif decision.durable:
+            alternatives = "; ".join(decision.alternatives) or "none recorded"
+            draft(
+                f"decision/{_slug(decision.text, 60)}",
+                KnowledgeKind.DECISION,
+                decision.text,
+                f"{decision.text}. Reason: {decision.reason or 'not recorded'}. "
+                f"Alternatives considered: {alternatives}. Held to the end of the session.",
+                records,
+            )
     for command, hits in _repeated(exps, ExperienceKind.TOOL_FAILURE, "command").items():
         draft(
             f"pitfall/command-{_slug(command, 40)}",
@@ -108,6 +127,11 @@ def _draft_candidates(session_id: str, exps: Sequence[Experience]) -> list[Knowl
 
 def _highlights(exps: Sequence[Experience], failures: int) -> tuple[str, ...]:
     notes = [f"{len(exps)} events, {failures} failures"]
+    decisions = fold_decisions(exps)
+    if decisions:
+        acked = sum(1 for d in decisions if d.status is DecisionStatus.ACKNOWLEDGED)
+        reversed_count = sum(1 for d in decisions if d.status is DecisionStatus.REVERSED)
+        notes.append(f"decisions: {len(decisions)} made, {acked} acknowledged, {reversed_count} reversed")
     notes.extend(f"failure: {e.summary}" for e in exps if e.is_failure)
     return tuple(notes[:MAX_HIGHLIGHTS])
 

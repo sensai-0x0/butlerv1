@@ -16,6 +16,7 @@ from ..domain.evaluation import EvalReport
 from ..domain.experience import Experience, ExperienceKind
 from ..domain.knowledge import KnowledgeItem
 from ..domain.memory import MemoryTier
+from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
 
 SEARCH_CANDIDATE_LIMIT = 200
@@ -35,6 +36,10 @@ class ExperienceRepository(ExperienceSink, Protocol):
     def recent(self, limit: int = 100, kind: ExperienceKind | None = None) -> list[Experience]: ...
 
     def prune_before(self, cutoff: datetime) -> int: ...
+
+    def between(self, start: datetime, end: datetime) -> list[Experience]:
+        """Experiences with start <= occurred_at <= end, oldest first (phase loop input)."""
+        ...
 
 
 class CandidateRepository(Protocol):
@@ -78,6 +83,18 @@ class EvaluationRepository(Protocol):
 
     def previous_metrics(self, dataset: str, before_id: str | None = None) -> dict[str, float] | None: ...
 
+    def between(self, start: datetime, end: datetime) -> list[EvalReport]:
+        """Reports created in the window, oldest first, without per-case results."""
+        ...
+
+
+class PhaseReviewRepository(Protocol):
+    def add(self, review: PhaseReview) -> PhaseReview: ...
+
+    def latest(self, phase: str | None = None) -> PhaseReview | None: ...
+
+    def list(self, phase: str | None = None) -> list[PhaseReview]: ...
+
 
 class MemoryStore(Protocol):
     """One unit of work over every persistent tier of the hierarchy."""
@@ -96,6 +113,9 @@ class MemoryStore(Protocol):
 
     @property
     def evaluations(self) -> EvaluationRepository: ...
+
+    @property
+    def phase_reviews(self) -> PhaseReviewRepository: ...
 
     def transaction(self) -> AbstractContextManager[None]: ...
 

@@ -50,6 +50,7 @@ Agent tooling (see `.agents/rules/engineering-intelligence.md`):
 # Engineering memory is PostgreSQL (ADR-0011): set BUTLER_INTEL_DATABASE_URL, then `uv run butler-intel init`.
 # Runbook: docs/engineering-intelligence/operations/intelligence-postgres.md. Hooks only journal + read the snapshot.
 cd engineering-intelligence && uv run butler-intel --help    # retrieve / propose / candidates / eval / health / memory / flush / import-sqlite
+# Three loops (ADR-0013): `butler-intel decide` each real decision (fast); session end is automatic; `butler-intel consolidate --phase <M>` when a milestone completes.
 cd engineering-intelligence && uv run --group dev pytest --cov                   # package tests (80% gate)
 uv run --group dev pytest tests/test_cli.py -k full_review_flow                 # single test
 python3 .agents/skills/butler-security-audit/scripts/security_audit.py           # guards + secret scan + hook wiring

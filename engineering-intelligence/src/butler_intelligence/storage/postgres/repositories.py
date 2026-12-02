@@ -92,6 +92,13 @@ class PgExperiences:
         cur = self._conn.execute("DELETE FROM butler_intel.experiences WHERE occurred_at < %s", (cutoff,))
         return cur.rowcount
 
+    def between(self, start: datetime, end: datetime) -> list[Experience]:
+        rows = self._conn.execute(
+            "SELECT * FROM butler_intel.experiences WHERE occurred_at BETWEEN %s AND %s ORDER BY occurred_at, seq",
+            (start, end),
+        ).fetchall()
+        return [_experience(r) for r in rows]
+
 
 def _candidate(row: Row) -> KnowledgeCandidate:
     return KnowledgeCandidate(
@@ -323,3 +330,21 @@ class PgEvaluations:
             (dataset, before_id or ""),
         ).fetchone()
         return None if row is None else {k: float(v) for k, v in row["metrics"].items()}
+
+    def between(self, start: datetime, end: datetime) -> list[EvalReport]:
+        rows = self._conn.execute(
+            "SELECT * FROM butler_intel.eval_reports WHERE created_at BETWEEN %s AND %s ORDER BY created_at, seq",
+            (start, end),
+        ).fetchall()
+        return [
+            EvalReport(
+                id=r["id"],
+                dataset=r["dataset"],
+                k=r["k"],
+                results=(),
+                metrics=tuple(sorted((str(k), float(v)) for k, v in r["metrics"].items())),
+                passed=r["passed"],
+                created_at=r["created_at"],
+            )
+            for r in rows
+        ]

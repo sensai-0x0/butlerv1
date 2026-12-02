@@ -40,9 +40,15 @@ def rank_items(
 
 
 def context_from_snapshot(
-    snapshot: KnowledgeSnapshot, config: Config, query: str, now: datetime, path: str = ""
+    snapshot: KnowledgeSnapshot,
+    config: Config,
+    query: str,
+    now: datetime,
+    path: str = "",
+    max_chars: int | None = None,
 ) -> str:
     """Hook-side retrieval. A snapshot that failed validation yields no context (fail closed)."""
     if not snapshot.ok or snapshot.is_empty:
         return ""
-    return build_context(rank_items(snapshot.items, config, query, now, path), config.max_context_chars)
+    budget = config.max_context_chars if max_chars is None else max_chars
+    return build_context(rank_items(snapshot.items, config, query, now, path), budget)

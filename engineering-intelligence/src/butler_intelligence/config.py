@@ -20,6 +20,7 @@ DEFAULT_DIRNAME = ".butler-intelligence"
 JOURNAL_DIRNAME = "journal"
 SNAPSHOT_FILENAME = "knowledge-snapshot.json"
 WORKER_LOG_FILENAME = "worker.log"
+CURRENT_SESSION_FILENAME = "current-session"
 LEGACY_SQLITE_FILENAME = "intelligence.sqlite3"
 DEFAULT_MAX_CONTEXT_CHARS = 2_000
 DEFAULT_TOP_K = 5
@@ -43,6 +44,10 @@ class Config:
     @property
     def snapshot_path(self) -> Path:
         return self.home / SNAPSHOT_FILENAME
+
+    @property
+    def current_session_path(self) -> Path:
+        return self.home / CURRENT_SESSION_FILENAME
 
     @property
     def worker_log_path(self) -> Path:

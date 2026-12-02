@@ -19,6 +19,7 @@ from ..domain.evaluation import EvalReport
 from ..domain.experience import Experience, ExperienceKind
 from ..domain.knowledge import KnowledgeItem
 from ..domain.memory import MemoryTier
+from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
 from ..retrieval.lexical import tokenize
 from .ports import SEARCH_CANDIDATE_LIMIT
@@ -36,6 +37,7 @@ class _Tables:
     approvals: dict[str, ApprovalDecision] = field(default_factory=dict)
     reflections: dict[str, Reflection] = field(default_factory=dict)
     evaluations: dict[str, EvalReport] = field(default_factory=dict)
+    phase_reviews: dict[str, PhaseReview] = field(default_factory=dict)
 
     def copy(self) -> _Tables:
         return _Tables(**{name: dict(table) for name, table in vars(self).items()})
@@ -68,6 +70,10 @@ class _Experiences:
         for key in doomed:
             del self._t.experiences[key]
         return len(doomed)
+
+    def between(self, start: datetime, end: datetime) -> list[Experience]:
+        rows = [e for e in self._t.experiences.values() if start <= e.occurred_at <= end]
+        return sorted(rows, key=lambda e: e.occurred_at)
 
 
 class _Candidates:
@@ -164,6 +170,28 @@ class _Evaluations:
         rows = [r for r in self._t.evaluations.values() if r.dataset == dataset and r.id != (before_id or "")]
         return dict(rows[-1].metrics) if rows else None
 
+    def between(self, start: datetime, end: datetime) -> list[EvalReport]:
+        rows = [r for r in self._t.evaluations.values() if start <= r.created_at <= end]
+        return sorted(rows, key=lambda r: r.created_at)
+
+
+class _PhaseReviews:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, review: PhaseReview) -> PhaseReview:
+        if review.id in self._t.phase_reviews:
+            raise IntegrityError("phase reviews are append-only")
+        self._t.phase_reviews[review.id] = review
+        return review
+
+    def list(self, phase: str | None = None) -> list[PhaseReview]:
+        return [r for r in self._t.phase_reviews.values() if phase is None or r.phase == phase]
+
+    def latest(self, phase: str | None = None) -> PhaseReview | None:
+        rows = self.list(phase)
+        return rows[-1] if rows else None
+
 
 class InMemoryStore:
     def __init__(self) -> None:
@@ -189,6 +217,10 @@ class InMemoryStore:
     def evaluations(self) -> _Evaluations:
         return _Evaluations(self._tables)
 
+    @property
+    def phase_reviews(self) -> _PhaseReviews:
+        return _PhaseReviews(self._tables)
+
     @contextmanager
     def transaction(self) -> Iterator[None]:
         saved = self._tables.copy()
@@ -205,6 +237,7 @@ class InMemoryStore:
             MemoryTier.REFLECTIVE: {"total": len(t.reflections)},
             MemoryTier.CANDIDATE: dict(Counter(c.status.value for c in t.candidates.values())),
             MemoryTier.KNOWLEDGE: dict(Counter(k.status.value for k in t.knowledge.values())),
+            MemoryTier.PHASE: {"reviews": len(t.phase_reviews)} if t.phase_reviews else {},
         }
 
     def describe(self) -> dict[str, object]:

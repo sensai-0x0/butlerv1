@@ -23,6 +23,7 @@ class ExperienceKind(StrEnum):
     COMPACT = "compact"
     STOP = "stop"
     SESSION_END = "session_end"
+    DECISION = "decision"  # fast loop: a structured decision or a status change to one
 
 
 @dataclass(frozen=True, slots=True)

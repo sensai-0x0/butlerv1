@@ -13,6 +13,7 @@ import psycopg
 
 from ...domain.memory import MemoryTier
 from .connection import applied_migrations, connect, migrate, redacted
+from .phase_reviews import PgPhaseReviews
 from .repositories import PgCandidates, PgEvaluations, PgExperiences, PgKnowledge, PgReflections
 
 _TIER_QUERIES: dict[MemoryTier, str] = {
@@ -20,6 +21,7 @@ _TIER_QUERIES: dict[MemoryTier, str] = {
     MemoryTier.REFLECTIVE: "SELECT 'total' AS label, count(*) AS n FROM butler_intel.reflections",
     MemoryTier.CANDIDATE: "SELECT status AS label, count(*) AS n FROM butler_intel.candidates GROUP BY status",
     MemoryTier.KNOWLEDGE: "SELECT status AS label, count(*) AS n FROM butler_intel.knowledge GROUP BY status",
+    MemoryTier.PHASE: "SELECT 'reviews' AS label, count(*) AS n FROM butler_intel.phase_reviews",
 }
 
 
@@ -51,6 +53,10 @@ class PostgresStore:
     @property
     def evaluations(self) -> PgEvaluations:
         return PgEvaluations(self._conn)
+
+    @property
+    def phase_reviews(self) -> PgPhaseReviews:
+        return PgPhaseReviews(self._conn)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

@@ -17,11 +17,14 @@ EVENT = "SessionStart"
 
 def handle(payload: Payload) -> None:
     from butler_intelligence.application.capture_experience import capture_hook_event
+    from butler_intelligence.application.record_decision import set_current_session
     from butler_intelligence.application.retrieve_context import context_from_snapshot
     from butler_intelligence.governance.policy import EXPERIENCE_RETENTION_DAYS
 
     ctx = hook_context()
     capture_hook_event(ctx, payload)
+    # Fast loop: `butler-intel decide` files decisions under this session without being told its id.
+    set_current_session(ctx.config, str(payload.get("session_id") or ""))
     # Working memory is bounded even when no database is configured to flush it.
     ctx.experiences.prune_before(ctx.clock() - timedelta(days=EXPERIENCE_RETENTION_DAYS))
     spawn_flush()

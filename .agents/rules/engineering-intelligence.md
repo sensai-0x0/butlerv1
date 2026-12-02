@@ -2,6 +2,11 @@
 
 Applies to `engineering-intelligence/`, `.claude/hooks/`, and any agent that reads or writes project memory. This is Butler's *development-time* memory for coding agents — it is separate from, and must never share storage with, the product's user-facing learning store in `Butler.app`.
 
+## 0. Three loops (ADR-0013)
+- **Fast (every turn):** record real decisions with `butler-intel decide "<decision>" --reason … [--alt …] [--durable]`; `--ack` when confirmed, `--reverse <id> --reason …` when you change course. The prompt hook shows them back to you; stay consistent or reverse explicitly. Structured text only, never raw model output.
+- **Session (session end):** automatic. Reversed decisions become pitfall candidates; durable decisions that held become decision candidates.
+- **Phase (milestone complete):** run `butler-intel consolidate --phase <milestone>` (skill `butler-phase-review`) and report the insights and candidates to the user. Never approve them.
+
 ## 1. Lifecycle: capture → reflect → propose → approve → retrieve → evaluate
 - **Capture** (hooks): metadata only — event, tool, repo-relative path, redacted command verb, outcome, test counts. Never file contents, diffs, tool output, transcripts, or full prompts.
 - **Reflect** (session end / pre-compact): deterministic heuristics summarize the session and may file **candidates**.

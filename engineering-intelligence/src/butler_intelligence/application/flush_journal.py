@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 
-from ..domain.memory import MemoryTier
+from ..domain.memory import LOOPS, MemoryTier
 from ..governance.policy import EXPERIENCE_RETENTION_DAYS
 from ..storage.journal import SessionJournal
 from ..storage.snapshot import write_snapshot
@@ -80,4 +80,8 @@ def memory_overview(ws: Workspace, journal: SessionJournal) -> dict[str, object]
         "ended_unflushed": sum(1 for j in journals if j.ended),
     }
     tiers = {tier.value: counts for tier, counts in ws.store.tier_counts().items()}
-    return {"backend": ws.store.describe(), "tiers": {MemoryTier.WORKING.value: working, **tiers}}
+    loops = {
+        loop.value: {"cadence": spec.cadence, "trigger": spec.trigger, "purpose": spec.purpose}
+        for loop, spec in LOOPS.items()
+    }
+    return {"backend": ws.store.describe(), "loops": loops, "tiers": {MemoryTier.WORKING.value: working, **tiers}}

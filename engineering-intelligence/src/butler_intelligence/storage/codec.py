@@ -13,6 +13,7 @@ from ..domain._common import iso, parse_iso
 from ..domain.evidence import Evidence, EvidenceKind
 from ..domain.experience import Experience, ExperienceKind
 from ..domain.knowledge import KnowledgeItem, KnowledgeKind, KnowledgeStatus, Provenance
+from ..domain.phase_review import Insight, InsightKind
 
 PROVENANCE_FIELDS = ("proposed_by", "approved_by", "source_session", "candidate_id", "content_hash")
 
@@ -135,3 +136,33 @@ def knowledge_from_json(data: Any) -> KnowledgeItem:
         )
     except ValueError as exc:
         raise CodecError(f"invalid knowledge item: {exc}") from exc
+
+
+def insight_to_json(i: Insight) -> dict[str, Any]:
+    return {
+        "kind": i.kind.value,
+        "title": i.title,
+        "detail": i.detail,
+        "sessions": i.sessions,
+        "evidence": evidence_to_json(i.evidence),
+        "proposes": i.proposes.value if i.proposes else None,
+        "key": i.key,
+    }
+
+
+def insight_from_json(data: Any) -> Insight:
+    if not isinstance(data, Mapping):
+        raise CodecError("insight must be an object")
+    try:
+        proposes = data.get("proposes")
+        return Insight(
+            kind=InsightKind(_require(data, "kind", str)),
+            title=_require(data, "title", str),
+            detail=_require(data, "detail", str),
+            sessions=int(data.get("sessions") or 0),
+            evidence=evidence_from_json(data.get("evidence", [])),
+            proposes=KnowledgeKind(proposes) if proposes else None,
+            key=data.get("key"),
+        )
+    except (TypeError, ValueError) as exc:
+        raise CodecError(f"invalid insight: {exc}") from exc

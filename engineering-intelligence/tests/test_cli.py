@@ -180,4 +180,17 @@ def test_an_agent_os_account_is_refused(capsys: pytest.CaptureFixture[str], monk
     monkeypatch.setattr(cli.getpass, "getuser", lambda: "claude")
     _, proposed = run_json(capsys, *PROPOSE)
     code, _ = run_json(capsys, "approve", proposed["candidate"], "--rationale", "self approval")
+
+
+def test_phase_loop_commands(capsys: pytest.CaptureFixture[str]) -> None:
+    code, review = run_json(capsys, "consolidate", "--phase", "M3", "--by", "alex", "--verbose")
+    assert code == 0 and review["phase"] == "M3" and review["by"] == "alex"
+    assert review["metrics"]["sessions"] == 0.0 and review["candidates"] == []
+    _, reviews = run_json(capsys, "phase-reviews", "--phase", "M3")
+    assert [r["id"] for r in reviews] == [review["id"]]
+    _, memory = run_json(capsys, "memory")
+    assert set(memory["loops"]) == {"fast", "session", "phase"} and memory["tiers"]["phase"] == {"reviews": 1}
+    code, _ = run_json(capsys, "consolidate", "--phase", "not a phase")
+    assert code == cli.EXIT_ERROR
+    code, _ = run_json(capsys, "consolidate", "--phase", "M4", "--since", "2999-01-01T00:00:00+00:00")
     assert code == cli.EXIT_ERROR

@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
-from .application import StorageUnavailable, Workspace, open_workspace
+from .application import HookContext, StorageUnavailable, Workspace, open_workspace
 from .application.approve_knowledge import approve, reject
 from .application.capture_experience import capture, prune
 from .application.evaluate_agent import evaluate_retrieval, session_health
@@ -27,6 +27,7 @@ from .application.propose_knowledge import propose
 from .application.reflect_session import reflect
 from .application.retrieve_context import context_for, retrieve
 from .application.supersede_knowledge import history, propose_supersession, retire
+from .cli_loops import register_local, register_phase
 from .config import load_config
 from .domain.candidate import CandidateStatus, KnowledgeCandidate
 from .domain.evidence import Evidence
@@ -41,7 +42,7 @@ EXIT_OK, EXIT_ERROR, EXIT_GATE_FAILED = 0, 1, 2
 CLI_SESSION = "cli"
 FLUSH_LOCK_FILENAME = "flush.lock"
 # Commands that change governed memory refresh the hook-readable snapshot when they succeed.
-SNAPSHOT_AFTER = frozenset({"propose", "approve", "reject", "supersede", "retire", "import-sqlite"})
+SNAPSHOT_AFTER = frozenset({"propose", "approve", "reject", "supersede", "retire", "import-sqlite", "consolidate"})
 
 
 def _emit(data: object, as_json: bool) -> None:
@@ -344,6 +345,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--session")
     p = add("prune", cmd_prune, "delete experiences older than the retention window")
     p.add_argument("--days", type=int, default=30)
+    register_phase(add, _emit)
+    register_local(sub)
     return parser
 
 
@@ -361,12 +364,26 @@ def _run(ws: Workspace, args: argparse.Namespace) -> int:
     return code
 
 
+def _run_local(args: argparse.Namespace) -> int:
+    """Fast-loop commands: session journal only, never the database (and never imports psycopg)."""
+    config = load_config()
+    ctx = HookContext(config=config, experiences=SessionJournal(config.journal_dir))
+    try:
+        return args.local_handler(ctx, args, _emit)
+    except ValueError as exc:  # DecisionError, UsageError and invalid input
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if getattr(args, "local_handler", None) is not None:
+        return _run_local(args)
+
     import psycopg
 
     from .storage.postgres.connection import MigrationError
 
-    args = build_parser().parse_args(argv)
     config = load_config()
     try:
         with open_workspace(config) as ws:

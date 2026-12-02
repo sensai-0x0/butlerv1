@@ -19,7 +19,7 @@ Instructions for AI coding and research agents working in the **Butler / Workflo
 - [plans/chrome/](file:///Users/nullzero/Metacogna/butler/plans/chrome) — Phased implementation plan (`README.md` + `phase-1`–`phase-4`) for the Chrome MV3 extension.
 - [.agents/rules/](file:///Users/nullzero/Metacogna/butler/.agents/rules) & [.agents/hooks.json](file:///Users/nullzero/Metacogna/butler/.agents/hooks.json) — Separated macOS and Chrome workspace rules and `PreToolUse`/CLI guardrail scripts.
 - [.agents/skills/](file:///Users/nullzero/Metacogna/butler/.agents/skills) — Modular, composable agent skills and executable verification tools (`butler-contracts`, `butler-tool-registry`, `butler-bridge-dev`, `butler-macos-dev`, `butler-chrome-dev`, `butler-verify-gate`).
-- [.agents/rules/bridge.md](.agents/rules/bridge.md) & [.agents/rules/engineering-intelligence.md](.agents/rules/engineering-intelligence.md) — `butler-bridge` transport/contract rules and agent-memory governance. Additional skills: `butler-context-retrieval`, `butler-session-reflection`, `butler-memory-curation`, `butler-adr-lifecycle`, `butler-regression-learning`, `butler-agent-evaluation`, `butler-security-audit`, `butler-task-planning`.
+- [.agents/rules/bridge.md](.agents/rules/bridge.md) & [.agents/rules/engineering-intelligence.md](.agents/rules/engineering-intelligence.md) — `butler-bridge` transport/contract rules and agent-memory governance. Additional skills: `butler-context-retrieval`, `butler-session-reflection`, `butler-memory-curation`, `butler-adr-lifecycle`, `butler-regression-learning`, `butler-agent-evaluation`, `butler-security-audit`, `butler-task-planning`, `butler-phase-review`.
 - [.claude/](.claude) — Claude Code wiring: `settings.json` hooks (`.claude/hooks/*.py`, fail-open, reuse the `.agents/hooks` guards), domain subagents (`.claude/agents/`), and always-loaded rules (`.claude/rules/`).
 - [docs/engineering-intelligence/memory-hierarchy/](docs/engineering-intelligence/memory-hierarchy/README.md) — The engineering memory hierarchy (working → episodic → reflective → candidate → knowledge) and the rules agents follow when reading or proposing memory.
 - [engineering-intelligence/](engineering-intelligence/README.md) — Python package for dev-time agent memory on PostgreSQL (hooks stay stdlib-only): capture → reflect → propose → **human approve** → retrieve → evaluate. Separate from the product's learning store.
@@ -38,6 +38,7 @@ After a workblock all agents MUST amend the ***plans/STATE.md*** file
   - `[YYYY-MM-DDTHH:MM:SS+HH:MM]` **Short summary (`M#`):** What was built, changed, or verified, referencing relevant file paths.
   ```
 - **Append chronologically** (oldest at top, newest at bottom). Never delete or rewrite prior timestamped entries except to fix an obvious typo in your own entry from the same session.
+- **Run the phase loop when a milestone completes:** after checking off a milestone, run `uv run --project engineering-intelligence butler-intel consolidate --phase <milestone>` (skill `butler-phase-review`) and report its insights and candidates; never approve them yourself.
 - **Check off completed items** in [plans/MILESTONES.md](file:///Users/nullzero/Metacogna/butler/plans/MILESTONES.md) when a checklist item is genuinely verified and complete.
 
 ## 3. Git Branching Rule

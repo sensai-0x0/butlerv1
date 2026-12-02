@@ -21,6 +21,9 @@ One governed model with typed memories and separate scopes (`domain/memory.py`).
 | reflective | episodic (derived) | engineering_session | `butler_intel.reflections` | append-only |
 | candidate | hypothesis | engineering_shared | `butler_intel.candidates` | human approve or reject |
 | knowledge | semantic / procedural / normative | engineering_shared | `butler_intel.knowledge` | superseded or retired, never deleted |
+| phase | semantic (consolidated) | engineering_shared | `butler_intel.phase_reviews` | append-only |
+
+Three loops move memory through the tiers ([ADR-0013](../docs/engineering-intelligence/adr/0013-three-memory-loops-fast-decisions-session-lessons-phase-insi.md)): **fast** (every turn: the model's structured decisions, shown back in-session), **session** (session end: flush, reflect, propose) and **phase** (milestone complete: `consolidate` finds cross-session insights).
 
 Only the knowledge tier is retrieved into context. The database enforces the rules too: knowledge and candidate content is immutable, approvals and audit rows are append-only, agent-named reviewers are refused, product scopes are refused, and the roles `butler_intel_agent` / `butler_intel_reviewer` separate proposing from approving.
 
@@ -69,6 +72,10 @@ uv run butler-intel import-sqlite   # once, if you have a pre-Postgres store
 | `flush [--session S] [--checkpoint]` | hooks (detached) and humans | Journal → Postgres, reflect, prune, refresh snapshot |
 | `snapshot` | anyone | Re-export approved knowledge for hooks |
 | `import-sqlite [path]` | humans | One-shot, idempotent import of the legacy SQLite store |
+| `decide "<decision>" [--reason R] [--alt A] [--durable]` · `decide --ack ID` · `decide --reverse ID --reason R` | agents | Fast loop; session journal only, no database needed |
+| `decisions [--session S]` | anyone | This session's decisions and their status |
+| `consolidate --phase P [--since ISO] [--by NAME]` | agents and humans, at milestone completion | Phase loop: cross-session insights and candidates |
+| `phase-reviews [--phase P] [--verbose]` | anyone | Past phase reviews |
 
 ## Configuration
 

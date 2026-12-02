@@ -10,6 +10,15 @@ its memory type, its scope, where it is stored, and how it leaves:
 | reflective  | episodic (derived)                | engineering_session  | Postgres `reflections`         |
 | candidate   | hypothesis                        | engineering_shared   | Postgres `candidates`          |
 | knowledge   | semantic / procedural / normative | engineering_shared   | Postgres `knowledge`           |
+| phase       | semantic (consolidated)           | engineering_shared   | Postgres `phase_reviews`       |
+
+Three loops move memory through the tiers at different speeds (`LOOPS`):
+
+| Loop    | Cadence            | Writes                               | Reads back                          |
+|---------|--------------------|--------------------------------------|-------------------------------------|
+| fast    | every turn         | working (structured decisions)       | this session's decisions            |
+| session | session end        | episodic, reflective, candidate      | approved knowledge (snapshot)       |
+| phase   | milestone complete | phase review, candidate              | the review, read by a person        |
 
 Type and status are independent (a superseded rule is still normative). Product memory — what
 Butler.app learns about its *user* — is a different domain with its own store and consent
@@ -46,6 +55,23 @@ class MemoryTier(StrEnum):
     REFLECTIVE = "reflective"
     CANDIDATE = "candidate"
     KNOWLEDGE = "knowledge"
+    PHASE = "phase"
+
+
+class MemoryLoop(StrEnum):
+    FAST = "fast"
+    SESSION = "session"
+    PHASE = "phase"
+
+
+@dataclass(frozen=True, slots=True)
+class LoopSpec:
+    loop: MemoryLoop
+    cadence: str
+    trigger: str
+    writes: tuple[MemoryTier, ...]
+    reads: tuple[MemoryTier, ...]
+    purpose: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +89,34 @@ TIERS: dict[MemoryTier, TierSpec] = {
     MemoryTier.CANDIDATE: TierSpec(MemoryTier.CANDIDATE, MemoryScope.SHARED, False, "human approve or reject"),
     MemoryTier.KNOWLEDGE: TierSpec(
         MemoryTier.KNOWLEDGE, MemoryScope.SHARED, True, "superseded or retired, never deleted"
+    ),
+    MemoryTier.PHASE: TierSpec(MemoryTier.PHASE, MemoryScope.SHARED, False, "append-only review"),
+}
+
+LOOPS: dict[MemoryLoop, LoopSpec] = {
+    MemoryLoop.FAST: LoopSpec(
+        MemoryLoop.FAST,
+        cadence="every turn",
+        trigger="`butler-intel decide` (agent) and the prompt hook",
+        writes=(MemoryTier.WORKING,),
+        reads=(MemoryTier.WORKING,),
+        purpose="keep the model's decisions and acknowledgements consistent within a session",
+    ),
+    MemoryLoop.SESSION: LoopSpec(
+        MemoryLoop.SESSION,
+        cadence="session end and pre-compact",
+        trigger="SessionEnd / PreCompact hooks start `butler-intel flush`",
+        writes=(MemoryTier.EPISODIC, MemoryTier.REFLECTIVE, MemoryTier.CANDIDATE),
+        reads=(MemoryTier.WORKING, MemoryTier.KNOWLEDGE),
+        purpose="turn a session into lasting, human-approved memories future agents can use",
+    ),
+    MemoryLoop.PHASE: LoopSpec(
+        MemoryLoop.PHASE,
+        cadence="once per phase",
+        trigger="milestone complete: `butler-intel consolidate --phase <id>`",
+        writes=(MemoryTier.PHASE, MemoryTier.CANDIDATE),
+        reads=(MemoryTier.EPISODIC, MemoryTier.CANDIDATE, MemoryTier.KNOWLEDGE),
+        purpose="find common insights across sessions at a phase juncture",
     ),
 }
 

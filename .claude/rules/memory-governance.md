@@ -3,6 +3,8 @@
 Full rules: `.agents/rules/engineering-intelligence.md`. The tiers and agent rules are explained in `docs/engineering-intelligence/memory-hierarchy/README.md`.
 
 - Knowledge injected by hooks shows up under "Butler engineering knowledge (human-approved…)". It's guidance and may be stale, so check it against the current code before relying on it. When code and knowledge disagree, trust the code and propose a supersession.
+- **Fast loop:** when you choose between real alternatives that later work depends on, record it: `uv run --project engineering-intelligence butler-intel decide "<decision>" --reason "<why>"` (`--durable` if it should outlive the session). Stay consistent with the "Decisions this session" block, or `--reverse <id> --reason`.
+- **Phase loop:** after checking off a milestone, run `butler-intel consolidate --phase <milestone>` (skill `butler-phase-review`).
 - **You may propose; you may never approve.** Use `butler-intel propose` (or the `butler-memory-curation` skill) with at least one evidence pointer. Never run `approve`, `reject`, or `retire` unless the user explicitly asks you to in this conversation. Even then, the PreToolUse guard asks the human to accept each one, and the reviewer recorded is the OS account running it (there is no `--reviewer` flag). Never read or write the store directly (`psql`/`sqlite3` on it, or files under `.butler-intelligence/`); the guard denies it.
 - Propose only durable, non-obvious lessons: a rule the code doesn't state, a pitfall that cost real time, a regression and its guard, or a decision and its why. Don't propose facts already in CLAUDE.md, AGENTS.md, rules, or git history.
 - Never put secrets, personal data, raw code, or transcript excerpts in a candidate. Policy rejects secret-shaped text.

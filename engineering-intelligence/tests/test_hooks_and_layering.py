@@ -25,6 +25,8 @@ HOOK_MODULES = (
     "butler_intelligence.storage.snapshot",
     "butler_intelligence.governance.policy",
     "butler_intelligence.ingestion.redaction",
+    "butler_intelligence.application.record_decision",
+    "butler_intelligence.retrieval.decision_context",
 )
 
 
@@ -125,3 +127,53 @@ def test_hooks_fail_open_and_respect_kill_switch(hook_env: dict[str, str], tmp_p
     assert off.returncode == 0
     kinds = [e.kind.value for e in SessionJournal(tmp_path / "intel" / "journal").for_session("s")]
     assert kinds == ["prompt"]  # the prompt was journalled; the tool call under the kill switch was not
+
+
+def _decide(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+    """`decide` through a bare interpreter with no site-packages: the fast loop needs no driver."""
+    return subprocess.run(
+        [sys.executable, "-S", "-m", "butler_intelligence", "--json", *args],
+        capture_output=True,
+        text=True,
+        env={**env, "PYTHONPATH": str(SRC)},
+        check=False,
+        timeout=30,
+    )
+
+
+def test_fast_loop_round_trip_through_hooks(hook_env: dict[str, str], tmp_path: Path) -> None:
+    session = {"session_id": "sess-fast", "cwd": str(REPO_ROOT)}
+    _run_hook("session_start.py", {**session, "hook_event_name": "SessionStart", "source": "startup"}, hook_env)
+    assert (tmp_path / "intel" / "current-session").read_text() == "sess-fast"
+
+    made = _decide(hook_env, "decide", "Keep hooks stdlib-only", "--reason", "no venv in hooks", "--durable")
+    assert made.returncode == 0, made.stderr
+    decision = json.loads(made.stdout)
+    assert decision["session"] == "sess-fast" and decision["durable"] is True
+
+    prompt = _run_hook(
+        "prompt_context.py", {**session, "hook_event_name": "UserPromptSubmit", "prompt": "next step?"}, hook_env
+    )
+    injected = json.loads(prompt.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert "Decisions this session" in injected and f"Keep hooks stdlib-only ({decision['id']})" in injected
+
+    assert _decide(hook_env, "decide", "--reverse", decision["id"], "--reason", "superseded").returncode == 0
+    prompt = _run_hook(
+        "prompt_context.py", {**session, "hook_event_name": "UserPromptSubmit", "prompt": "and now?"}, hook_env
+    )
+    injected = json.loads(prompt.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert "[reversed] Keep hooks stdlib-only — superseded" in injected
+
+
+def test_stop_check_reminds_to_consolidate_after_a_milestone_edit(hook_env: dict[str, str]) -> None:
+    session = {"session_id": "sess-ms", "cwd": str(REPO_ROOT)}
+    edit = {
+        **session,
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Edit",
+        "tool_input": {"file_path": str(REPO_ROOT / "plans/MILESTONES.md")},
+        "tool_response": {},
+    }
+    _run_hook("post_tool_capture.py", edit, hook_env)
+    stop = _run_hook("stop_check.py", {**session, "hook_event_name": "Stop"}, hook_env)
+    assert "butler-intel consolidate --phase" in json.loads(stop.stdout)["systemMessage"]

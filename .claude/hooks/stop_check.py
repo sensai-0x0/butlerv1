@@ -14,6 +14,13 @@ import sys
 from common import Payload, emit, hook_context, run
 
 ENV_ENFORCE = "BUTLER_STOP_ENFORCE"
+WRITE_TOOLS = frozenset({"Write", "Edit", "MultiEdit"})
+MILESTONES_PATH = "plans/MILESTONES.md"
+CONSOLIDATE_HINT = (
+    "Butler: plans/MILESTONES.md changed. If a milestone is complete, run the phase loop: "
+    "`uv run --project engineering-intelligence butler-intel consolidate --phase <milestone>` "
+    "(see the butler-phase-review skill)."
+)
 VERIFY_HINTS: dict[str, str] = {
     "core/chrome/": "cd core/chrome/workflow-mirror && bun run lint && bun run typecheck && bun run test",
     "core/macos/": "python3 .agents/skills/butler-macos-dev/scripts/verify_macos.py --run-tests",
@@ -39,14 +46,26 @@ def unverified_areas(experiences: list) -> list[str]:
     return list(areas)
 
 
+def milestone_edited(experiences: list) -> bool:
+    """Phase loop trigger: this session changed the milestone checklist."""
+    return any(
+        exp.kind.value == "tool_use" and exp.attr("tool") in WRITE_TOOLS and exp.attr("path") == MILESTONES_PATH
+        for exp in experiences
+    )
+
+
 def handle(payload: Payload) -> None:
     from butler_intelligence.application.capture_experience import capture_hook_event
 
     ctx = hook_context()
     captured = capture_hook_event(ctx, payload)
     session = captured[0].session_id if captured else str(payload.get("session_id") or "")
-    areas = unverified_areas(ctx.experiences.for_session(session)) if session else []
+    experiences = ctx.experiences.for_session(session) if session else []
+    areas = unverified_areas(experiences)
+    reminder = CONSOLIDATE_HINT if milestone_edited(experiences) else ""
     if not areas:
+        if reminder:
+            emit({"systemMessage": reminder})  # advisory only: never blocks
         return
     hints = "; ".join(f"{a} → `{VERIFY_HINTS[a]}`" for a in areas)
     message = f"Butler: edits in {', '.join(areas)} have no test run since. Verify: {hints}"
@@ -54,7 +73,7 @@ def handle(payload: Payload) -> None:
     if enforce and not payload.get("stop_hook_active"):
         emit({"decision": "block", "reason": message})
     else:
-        emit({"systemMessage": message})
+        emit({"systemMessage": " ".join(part for part in (message, reminder) if part)})
 
 
 if __name__ == "__main__":

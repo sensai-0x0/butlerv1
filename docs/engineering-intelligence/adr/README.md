@@ -24,3 +24,4 @@ Agents create ADRs as **Proposed**; only a person moves one to Accepted, Rejecte
 | [0010](0010-goal-memory-is-a-product-store-isolated-from-engineering-int.md) | Goal memory is a product store isolated from engineering intelligence | Accepted |
 | [0011](0011-memory-domain-separation-and-a-governed-engineering-memory-h.md) | Product and engineering memory are separate domains; engineering memory is a governed, typed hierarchy on PostgreSQL | Proposed |
 | [0012](0012-agent-autonomy-grows-by-capability-behind-explicit-approval-.md) | Agent autonomy grows per capability behind explicit approval boundaries | Proposed |
+| [0013](0013-three-memory-loops-fast-decisions-session-lessons-phase-insi.md) | Three memory loops: fast decisions, session lessons, phase insights at milestone completion | Proposed |
