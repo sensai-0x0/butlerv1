@@ -25,6 +25,10 @@ export default defineBackground({
       return true;
     });
 
+    browser.contextMenus.onClicked.addListener((info, tab) => {
+      void ready.then(() => controller.handleSelectionMenu(info.menuItemId, info.selectionText, tab?.url));
+    });
+
     browser.permissions.onAdded.addListener(() => void ready.then(() => controller.handlePermissionsChanged()));
     browser.permissions.onRemoved.addListener(() => void ready.then(() => controller.handlePermissionsChanged()));
   },

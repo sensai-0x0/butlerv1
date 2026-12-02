@@ -20,6 +20,7 @@ import { BridgeClient } from './bridge';
 import { decisionPayload, isActive, parseOffer, type CandidateOffer } from './candidate';
 import { broadcastCursor, grantedOrigins, syncCursorRegistration } from './cursor';
 import { Store, type StoreSnapshot } from './store';
+import { SELECTION_MENU_ID, SELECTION_MENU_TITLE, selectionContextEvent } from './selection';
 import { MacSync, type ActivityInput } from './sync';
 import { EMPTY_CONTEXT, WindowTracker } from './windows';
 
@@ -54,8 +55,33 @@ export class Controller {
     this.store.subscribe((snapshot) => this.onStoreChange(snapshot));
     this.windows.start();
     this.bridge.connect();
+    await this.registerSelectionMenu();
     await syncCursorRegistration(this.store.current.settings.enabled);
     await this.updateBadge(this.store.current);
+  }
+
+  /** Registers "Turn selection into workflow" for selected text only. Safe to call on every start. */
+  async registerSelectionMenu(): Promise<void> {
+    try {
+      await browser.contextMenus.removeAll();
+      browser.contextMenus.create({ id: SELECTION_MENU_ID, title: SELECTION_MENU_TITLE, contexts: ['selection'] });
+    } catch (error) {
+      log.warn('context menu registration failed', error);
+    }
+  }
+
+  /**
+   * The user explicitly asked Butler about their selection: send it once as a `context_event`.
+   * The Mac replies with a candidate offer (shown by the existing card) or a clear.
+   */
+  handleSelectionMenu(menuItemId: string | number, selectionText: string | undefined, tabUrl: string | undefined): void {
+    if (menuItemId !== SELECTION_MENU_ID || !this.store.current.settings.enabled) return;
+    const payload = selectionContextEvent(tabUrl, selectionText);
+    if (!payload) {
+      log.warn('selection not sent: empty, unsupported page, or sensitive path');
+      return;
+    }
+    this.bridge.send('context_event', payload);
   }
 
   /** Popup views subscribe here; returns an unsubscribe function. */
