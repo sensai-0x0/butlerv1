@@ -55,7 +55,11 @@ def _emit(data: object, as_json: bool) -> None:
 
 
 def _reviewer(args: argparse.Namespace) -> str:
-    return args.reviewer or getpass.getuser()
+    """The reviewer is the OS account running the command, never a name passed as data.
+
+    Agents can run a decision only after the human accepts the PreToolUse permission prompt.
+    """
+    return getpass.getuser()
 
 
 def _journal(ws: Workspace) -> SessionJournal:
@@ -261,7 +265,6 @@ def cmd_prune(ws: Workspace, args: argparse.Namespace) -> int:
 
 
 def _add_review_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--reviewer", help="human reviewer name (defaults to the OS user)")
     p.add_argument("--rationale", required=True)
 
 

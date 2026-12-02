@@ -6,7 +6,7 @@ Applies to `engineering-intelligence/`, `.claude/hooks/`, and any agent that rea
 - **Capture** (hooks): metadata only — event, tool, repo-relative path, redacted command verb, outcome, test counts. Never file contents, diffs, tool output, transcripts, or full prompts.
 - **Reflect** (session end / pre-compact): deterministic heuristics summarize the session and may file **candidates**.
 - **Propose**: agents may propose candidates with ≥1 evidence pointer (`experience:`, `test:`, `commit:`, `file:`, `doc:`, `human:`).
-- **Approve**: only a named human. Identities starting with `agent:`, `subagent:`, `claude`, or `hook:` are refused by policy. An agent must never run `butler-intel approve|reject|retire` on its own initiative.
+- **Approve**: only a named human. Identities starting with `agent:`, `subagent:`, `claude`, or `hook:` are refused by policy. An agent must never run `butler-intel approve|reject|retire` on its own initiative. When the user asks, the PreToolUse guard still makes them accept each decision, and the reviewer is always the OS account running the CLI (there is no `--reviewer` flag). The guard denies direct access to the store (`psql`/`sqlite3` on it, or writing `.butler-intelligence/`, whose knowledge snapshot is injected as approved knowledge).
 - **Retrieve**: only `active`, approved knowledge with confidence ≥ 0.3 is ever injected into context, labelled as guidance, bounded by `BUTLER_INTEL_MAX_CONTEXT_CHARS` (default 2000).
 - **Evaluate**: retrieval quality is gated by JSONL datasets in `engineering-intelligence/evals/` (recall@k, MRR) with regression detection across runs.
 

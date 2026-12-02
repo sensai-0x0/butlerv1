@@ -124,7 +124,7 @@ Evidence kinds: `experience:`, `test:`, `commit:`, `file:`, `doc:`, `human:`.
 
 ### What you must never do
 
-- **Never approve, reject or retire** knowledge, unless the user explicitly asks you to in this conversation. Then use their name as `--reviewer`, never an agent identity. Names starting `agent:`, `subagent:`, `claude` or `hook:` are refused anyway.
+- **Never approve, reject or retire** knowledge, unless the user explicitly asks you to in this conversation. Even then Claude Code asks them to accept each decision, and the reviewer recorded is the OS account running the CLI (there is no `--reviewer` flag). OS accounts named `agent:`, `subagent:`, `claude…` or `hook:` are refused anyway.
 - **Never work around a refusal.** If the database says history is immutable, append-only, or a reviewer is invalid, that is governance working. Propose a supersession instead.
 - **Never store product or customer data** (user workflows, page text, URLs with identifiers, note contents) in engineering memory.
 - **Never put secrets, personal data, raw code, or transcript excerpts** in a candidate. Policy rejects secret-shaped text.
