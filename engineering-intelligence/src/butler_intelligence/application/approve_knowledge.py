@@ -18,7 +18,7 @@ def _load_pending(ws: Workspace, candidate_id: str):
 
 
 def approve(ws: Workspace, candidate_id: str, reviewer: str, rationale: str) -> KnowledgeItem:
-    with ws.db.transaction():
+    with ws.store.transaction():
         candidate = _load_pending(ws, candidate_id)
         decision, updated = decide(candidate, Verdict.APPROVE, reviewer, rationale, now=ws.clock())
         history = ws.knowledge.history(candidate.key)
@@ -35,7 +35,7 @@ def approve(ws: Workspace, candidate_id: str, reviewer: str, rationale: str) -> 
 
 
 def reject(ws: Workspace, candidate_id: str, reviewer: str, rationale: str) -> ApprovalDecision:
-    with ws.db.transaction():
+    with ws.store.transaction():
         candidate = _load_pending(ws, candidate_id)
         decision, updated = decide(candidate, Verdict.REJECT, reviewer, rationale, now=ws.clock())
         ws.candidates.set_status(updated)

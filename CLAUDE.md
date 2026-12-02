@@ -46,7 +46,10 @@ Agent tooling (see `.agents/rules/engineering-intelligence.md`):
 ```sh
 # .claude/settings.json hooks inject human-approved knowledge, guard writes/commands, and capture metadata.
 # Kill switches: BUTLER_INTEL_DISABLED=1 (memory off, guards on), BUTLER_HOOKS_DISABLED=1 (all hooks off).
-PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --help    # retrieve / propose / candidates / eval / health
+# Memory hierarchy (read before touching agent memory): docs/engineering-intelligence/memory-hierarchy/README.md
+# Engineering memory is PostgreSQL (ADR-0011): set BUTLER_INTEL_DATABASE_URL, then `uv run butler-intel init`.
+# Runbook: docs/engineering-intelligence/operations/intelligence-postgres.md. Hooks only journal + read the snapshot.
+cd engineering-intelligence && uv run butler-intel --help    # retrieve / propose / candidates / eval / health / memory / flush / import-sqlite
 cd engineering-intelligence && uv run --group dev pytest --cov                   # package tests (80% gate)
 uv run --group dev pytest tests/test_cli.py -k full_review_flow                 # single test
 python3 .agents/skills/butler-security-audit/scripts/security_audit.py           # guards + secret scan + hook wiring

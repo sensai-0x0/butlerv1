@@ -1,0 +1,214 @@
+"""In-process `MemoryStore` adapter for unit tests and dry runs.
+
+It enforces the same invariants the Postgres schema does (unique ids, unique key+version, one
+active version per key, append-only approvals, idempotent experience inserts) so the shared
+repository contract tests pass against both adapters. It is not persistent.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+
+from ..domain.approval import ApprovalDecision
+from ..domain.candidate import CandidateStatus, KnowledgeCandidate
+from ..domain.evaluation import EvalReport
+from ..domain.experience import Experience, ExperienceKind
+from ..domain.knowledge import KnowledgeItem
+from ..domain.memory import MemoryTier
+from ..domain.reflection import Reflection
+from ..retrieval.lexical import tokenize
+from .ports import SEARCH_CANDIDATE_LIMIT
+
+
+class IntegrityError(ValueError):
+    """Raised where Postgres would raise a constraint violation."""
+
+
+@dataclass
+class _Tables:
+    experiences: dict[str, Experience] = field(default_factory=dict)
+    candidates: dict[str, KnowledgeCandidate] = field(default_factory=dict)
+    knowledge: dict[str, KnowledgeItem] = field(default_factory=dict)
+    approvals: dict[str, ApprovalDecision] = field(default_factory=dict)
+    reflections: dict[str, Reflection] = field(default_factory=dict)
+    evaluations: dict[str, EvalReport] = field(default_factory=dict)
+
+    def copy(self) -> _Tables:
+        return _Tables(**{name: dict(table) for name, table in vars(self).items()})
+
+
+class _Experiences:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, experience: Experience) -> Experience:
+        self._t.experiences.setdefault(experience.id, experience)  # idempotent, like ON CONFLICT DO NOTHING
+        return experience
+
+    def add_many(self, experiences: Sequence[Experience]) -> int:
+        before = len(self._t.experiences)
+        for exp in experiences:
+            self.add(exp)
+        return len(self._t.experiences) - before
+
+    def for_session(self, session_id: str) -> list[Experience]:
+        return [e for e in self._t.experiences.values() if e.session_id == session_id]
+
+    def recent(self, limit: int = 100, kind: ExperienceKind | None = None) -> list[Experience]:
+        rows = [e for e in self._t.experiences.values() if kind is None or e.kind is kind]
+        ordered = sorted(enumerate(rows), key=lambda p: (p[1].occurred_at, p[0]), reverse=True)
+        return [e for _, e in ordered][:limit]
+
+    def prune_before(self, cutoff: datetime) -> int:
+        doomed = [k for k, e in self._t.experiences.items() if e.occurred_at < cutoff]
+        for key in doomed:
+            del self._t.experiences[key]
+        return len(doomed)
+
+
+class _Candidates:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate:
+        if candidate.id in self._t.candidates:
+            raise IntegrityError(f"duplicate candidate id {candidate.id}")
+        self._t.candidates[candidate.id] = candidate
+        return candidate
+
+    def get(self, candidate_id: str) -> KnowledgeCandidate | None:
+        return self._t.candidates.get(candidate_id)
+
+    def list(self, status: CandidateStatus | None = CandidateStatus.PENDING) -> list[KnowledgeCandidate]:
+        rows = [c for c in self._t.candidates.values() if status is None or c.status is status]
+        return sorted(rows, key=lambda c: c.created_at)
+
+    def pending_for_key(self, key: str) -> list[KnowledgeCandidate]:
+        return [c for c in self._t.candidates.values() if c.key == key and c.is_pending]
+
+    def set_status(self, candidate: KnowledgeCandidate) -> None:
+        current = self._t.candidates[candidate.id]
+        self._t.candidates[candidate.id] = replace(current, status=candidate.status)
+
+    def record_decision(self, decision: ApprovalDecision) -> None:
+        if decision.candidate_id not in self._t.candidates:
+            raise IntegrityError("approval references an unknown candidate")
+        if decision.id in self._t.approvals:
+            raise IntegrityError("approvals are append-only")
+        self._t.approvals[decision.id] = decision
+
+
+class _Knowledge:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, item: KnowledgeItem) -> KnowledgeItem:
+        if item.id in self._t.knowledge:
+            raise IntegrityError(f"duplicate knowledge id {item.id}")
+        if any(k.key == item.key and k.version == item.version for k in self._t.knowledge.values()):
+            raise IntegrityError(f"duplicate version {item.key} v{item.version}")
+        if item.is_active and any(k.key == item.key and k.is_active for k in self._t.knowledge.values()):
+            raise IntegrityError(f"key {item.key} already has an active version")
+        self._t.knowledge[item.id] = item
+        return item
+
+    def update_status(self, item: KnowledgeItem) -> None:
+        current = self._t.knowledge[item.id]
+        self._t.knowledge[item.id] = replace(current, status=item.status, superseded_by=item.superseded_by)
+
+    def get(self, item_id: str) -> KnowledgeItem | None:
+        return self._t.knowledge.get(item_id)
+
+    def history(self, key: str) -> list[KnowledgeItem]:
+        return sorted((k for k in self._t.knowledge.values() if k.key == key), key=lambda k: k.version)
+
+    def active(self, ids: list[str] | None = None) -> list[KnowledgeItem]:
+        rows = [k for k in self._t.knowledge.values() if k.is_active]
+        if ids is not None:
+            wanted = set(ids)
+            rows = [k for k in rows if k.id in wanted]
+        return sorted(rows, key=lambda k: k.key)
+
+    def search(self, terms: Sequence[str], limit: int = SEARCH_CANDIDATE_LIMIT) -> list[str]:
+        wanted = set(terms)
+        hits = [k.id for k in self.active() if wanted & set(tokenize(f"{k.title} {k.body} {' '.join(k.scope)}"))]
+        return hits[:limit]
+
+
+class _Reflections:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, reflection: Reflection) -> Reflection:
+        self._t.reflections.setdefault(reflection.id, reflection)
+        return reflection
+
+    def latest(self, session_id: str | None = None) -> Reflection | None:
+        rows = [r for r in self._t.reflections.values() if session_id is None or r.session_id == session_id]
+        return rows[-1] if rows else None
+
+
+class _Evaluations:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, report: EvalReport) -> EvalReport:
+        self._t.evaluations.setdefault(report.id, report)
+        return report
+
+    def previous_metrics(self, dataset: str, before_id: str | None = None) -> dict[str, float] | None:
+        rows = [r for r in self._t.evaluations.values() if r.dataset == dataset and r.id != (before_id or "")]
+        return dict(rows[-1].metrics) if rows else None
+
+
+class InMemoryStore:
+    def __init__(self) -> None:
+        self._tables = _Tables()
+
+    @property
+    def experiences(self) -> _Experiences:
+        return _Experiences(self._tables)
+
+    @property
+    def candidates(self) -> _Candidates:
+        return _Candidates(self._tables)
+
+    @property
+    def knowledge(self) -> _Knowledge:
+        return _Knowledge(self._tables)
+
+    @property
+    def reflections(self) -> _Reflections:
+        return _Reflections(self._tables)
+
+    @property
+    def evaluations(self) -> _Evaluations:
+        return _Evaluations(self._tables)
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        saved = self._tables.copy()
+        try:
+            yield
+        except BaseException:
+            self._tables = saved
+            raise
+
+    def tier_counts(self) -> dict[MemoryTier, dict[str, int]]:
+        t = self._tables
+        return {
+            MemoryTier.EPISODIC: dict(Counter(e.kind.value for e in t.experiences.values())),
+            MemoryTier.REFLECTIVE: {"total": len(t.reflections)},
+            MemoryTier.CANDIDATE: dict(Counter(c.status.value for c in t.candidates.values())),
+            MemoryTier.KNOWLEDGE: dict(Counter(k.status.value for k in t.knowledge.values())),
+        }
+
+    def describe(self) -> dict[str, object]:
+        return {"backend": "memory", "persistent": False}
+
+    def close(self) -> None:
+        return None

@@ -14,7 +14,7 @@ import re
 import sys
 from pathlib import Path
 
-from common import Payload, emit, intelligence_enabled, log, run, workspace
+from common import Payload, emit, hook_context, intelligence_enabled, log, run
 
 EVENT = "PreToolUse"
 WRITE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
@@ -107,8 +107,7 @@ def _record(payload: Payload, reason: str) -> None:
             capture_guard_denial,
         )
 
-        with workspace() as ws:
-            capture_guard_denial(ws, payload, reason)
+        capture_guard_denial(hook_context(), payload, reason)
     except Exception as exc:  # noqa: BLE001 — recording is best-effort; the decision still stands
         log(f"could not record guard denial: {exc}")
 

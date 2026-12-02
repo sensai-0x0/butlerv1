@@ -27,11 +27,11 @@ Turns redacted session experiences into a `Reflection`, and optionally into **ca
 1. Find the session id: it's in hook payloads, or run `butler-intel --json health` across recent activity.
 2. Reflect without proposing, to preview:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json reflect <session-id> --no-propose
+   uv run --project engineering-intelligence butler-intel --json reflect <session-id> --no-propose
    ```
 3. Reflect and propose candidates:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json reflect <session-id>
+   uv run --project engineering-intelligence butler-intel --json reflect <session-id>
    ```
 4. Add the judgment the heuristics can't make. If the session revealed a durable rule or decision, propose it explicitly with evidence (see `butler-memory-curation`).
 5. Tell the user how many candidates await review. Don't approve them.

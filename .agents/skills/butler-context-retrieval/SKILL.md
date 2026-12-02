@@ -19,15 +19,15 @@ Queries the local `engineering-intelligence` store. Only **active, human-approve
 ## Steps
 1. Retrieve ranked items for a task, optionally scoped to a path:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json retrieve "bridge frame size limit" --path core/macos/Sources/ButlerBridgeHost/
+   uv run --project engineering-intelligence butler-intel --json retrieve "bridge frame size limit" --path core/macos/Sources/ButlerBridgeHost/
    ```
 2. Print the exact context block that hooks inject:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence retrieve "chrome permissions" --context
+   uv run --project engineering-intelligence butler-intel retrieve "chrome permissions" --context
    ```
 3. Read the full body and lineage of one key:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json knowledge --key rule/mv3-permissions --verbose
+   uv run --project engineering-intelligence butler-intel --json knowledge --key rule/mv3-permissions --verbose
    ```
 4. **Verify before relying on it.** Knowledge is guidance and can be stale. If the current code contradicts it, trust the code and propose a supersession through `butler-memory-curation`.
 

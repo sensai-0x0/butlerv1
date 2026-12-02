@@ -9,7 +9,7 @@ You measure whether Butler's agents and memory actually work.
 
 ## Retrieval evals
 - Datasets live in `engineering-intelligence/evals/*.jsonl`, one case per line: `{"id", "query", "expected": [keys], "path"?}`. A case with `"expected": []` tests abstention, meaning nothing irrelevant should surface.
-- Run `PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence eval engineering-intelligence/evals/<name>.jsonl --k 5`. It exits 2 below threshold (recall@k 0.8, MRR 0.6) or on a drop of more than 0.05 against the previous stored run.
+- Run `uv run --project engineering-intelligence butler-intel eval engineering-intelligence/evals/<name>.jsonl --k 5`. It exits 2 below threshold (recall@k 0.8, MRR 0.6) or on a drop of more than 0.05 against the previous stored run.
 - Write cases from real prompts (redacted), not from the knowledge text itself. Avoid leaking the answer's wording into the query.
 
 ## Agent and session health

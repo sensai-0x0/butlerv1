@@ -24,11 +24,11 @@ A regression is learned only when it's **guarded by a test** and **recorded as k
 2. **Fix (GREEN)** with the minimal change, and re-run the test and its suite.
 3. **Record the result.** Bash test runs are captured automatically by `post_tool_capture.py`. For JUnit output from CI or Xcode, run:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence ingest-tests path/to/junit.xml --suite chrome-unit
+   uv run --project engineering-intelligence butler-intel ingest-tests path/to/junit.xml --suite chrome-unit
    ```
 4. **Propose the lesson** with the guard test as evidence:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence propose --kind regression \
+   uv run --project engineering-intelligence butler-intel propose --kind regression \
      --key regression/<area>-<short-name> --title "<what broke>" \
      --body "<root cause>. Guarded by <test id>. Watch for <trigger>." \
      --scope <area>/ --evidence test:<test-id> --evidence commit:<sha> --proposed-by agent:<name>

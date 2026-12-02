@@ -1,22 +1,28 @@
-"""`butler-intel` command-line interface for humans and skills.
+"""`butler-intel` command-line interface for humans, skills and the flush worker.
 
-Hooks do not use this CLI (they import the application layer directly for speed);
-everything a human reviewer needs — listing, approving, rejecting, evaluating — lives here.
+Hooks do not use this CLI: they write the local session journal and read the knowledge
+snapshot (stdlib only). Everything that touches Postgres — reviewing, approving, evaluating,
+flushing journals, importing the legacy SQLite store — lives here.
 """
 
 from __future__ import annotations
 
 import argparse
+import fcntl
 import getpass
 import json
+import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
-from .application import Workspace, open_workspace
+from .application import StorageUnavailable, Workspace, open_workspace
 from .application.approve_knowledge import approve, reject
 from .application.capture_experience import capture, prune
 from .application.evaluate_agent import evaluate_retrieval, session_health
+from .application.flush_journal import export_snapshot, flush, memory_overview
+from .application.import_legacy import import_sqlite
 from .application.propose_knowledge import propose
 from .application.reflect_session import reflect
 from .application.retrieve_context import context_for, retrieve
@@ -28,9 +34,14 @@ from .domain.knowledge import KnowledgeKind
 from .evaluation.datasets import DatasetError
 from .governance import GovernanceError
 from .ingestion import git_events, test_results
+from .storage.codec import CodecError
+from .storage.journal import SessionJournal
 
 EXIT_OK, EXIT_ERROR, EXIT_GATE_FAILED = 0, 1, 2
 CLI_SESSION = "cli"
+FLUSH_LOCK_FILENAME = "flush.lock"
+# Commands that change governed memory refresh the hook-readable snapshot when they succeed.
+SNAPSHOT_AFTER = frozenset({"propose", "approve", "reject", "supersede", "retire", "import-sqlite"})
 
 
 def _emit(data: object, as_json: bool) -> None:
@@ -47,8 +58,47 @@ def _reviewer(args: argparse.Namespace) -> str:
     return args.reviewer or getpass.getuser()
 
 
+def _journal(ws: Workspace) -> SessionJournal:
+    return SessionJournal(ws.config.journal_dir)
+
+
 def cmd_init(ws: Workspace, args: argparse.Namespace) -> int:
-    _emit({"db": str(ws.config.db_path), "fts5": ws.db.fts5_enabled}, args.json)
+    _emit({**ws.store.describe(), "snapshot_items": export_snapshot(ws)}, args.json)
+    return EXIT_OK
+
+
+def cmd_memory(ws: Workspace, args: argparse.Namespace) -> int:
+    _emit(memory_overview(ws, _journal(ws)), True)
+    return EXIT_OK
+
+
+@contextmanager
+def _flush_lock(home: Path) -> Iterator[None]:
+    """Workers run one at a time (session end and the next session start can overlap)."""
+    home.mkdir(parents=True, exist_ok=True)
+    fd = os.open(home / FLUSH_LOCK_FILENAME, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def cmd_flush(ws: Workspace, args: argparse.Namespace) -> int:
+    with _flush_lock(ws.config.home):
+        result = flush(ws, _journal(ws), session_id=args.session, checkpoint=args.checkpoint)
+    _emit({name: getattr(result, name) for name in result.__slots__}, args.json)
+    return EXIT_OK
+
+
+def cmd_snapshot(ws: Workspace, args: argparse.Namespace) -> int:
+    _emit({"snapshot": str(ws.config.snapshot_path), "items": export_snapshot(ws)}, args.json)
+    return EXIT_OK
+
+
+def cmd_import_sqlite(ws: Workspace, args: argparse.Namespace) -> int:
+    source = Path(args.path).expanduser() if args.path else ws.config.legacy_sqlite_path
+    _emit({"source": str(source), "imported": import_sqlite(ws, source)}, args.json)
     return EXIT_OK
 
 
@@ -235,7 +285,14 @@ def build_parser() -> argparse.ArgumentParser:
         p.set_defaults(handler=handler)
         return p
 
-    add("init", cmd_init, "create or migrate the local database")
+    add("init", cmd_init, "migrate the PostgreSQL database and refresh the knowledge snapshot")
+    add("memory", cmd_memory, "show every tier of the memory hierarchy with counts")
+    p = add("flush", cmd_flush, "move session journals into Postgres, reflect, prune, refresh snapshot")
+    p.add_argument("--session", help="flush only this session")
+    p.add_argument("--checkpoint", action="store_true", help="reflect a live session without proposing")
+    add("snapshot", cmd_snapshot, "re-export approved knowledge for hooks")
+    p = add("import-sqlite", cmd_import_sqlite, "import a legacy SQLite store (idempotent)")
+    p.add_argument("path", nargs="?", help="defaults to $BUTLER_INTEL_HOME/intelligence.sqlite3")
     p = add("retrieve", cmd_retrieve, "rank approved knowledge for a query")
     p.add_argument("query")
     p.add_argument("--path", default="")
@@ -287,15 +344,37 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _database_error(exc: Exception) -> str:
+    """The server's primary message only: never DETAIL (row values) or connection strings."""
+    diag = getattr(exc, "diag", None)
+    primary = getattr(diag, "message_primary", None)
+    return f"database refused the operation: {primary}" if primary else f"database error ({type(exc).__name__})"
+
+
+def _run(ws: Workspace, args: argparse.Namespace) -> int:
+    code = args.handler(ws, args)
+    if code == EXIT_OK and args.command in SNAPSHOT_AFTER:
+        export_snapshot(ws)
+    return code
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    import psycopg
+
+    from .storage.postgres.connection import MigrationError
+
     args = build_parser().parse_args(argv)
     config = load_config()
     try:
         with open_workspace(config) as ws:
-            return args.handler(ws, args)
-    except (GovernanceError, DatasetError, ValueError, FileNotFoundError) as exc:
+            return _run(ws, args)
+    except (GovernanceError, DatasetError, StorageUnavailable, MigrationError, CodecError) as exc:
         print(f"error: {exc}", file=sys.stderr)
-        return EXIT_ERROR
+    except psycopg.Error as exc:
+        print(f"error: {_database_error(exc)}", file=sys.stderr)
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+    return EXIT_ERROR
 
 
 if __name__ == "__main__":

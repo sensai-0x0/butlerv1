@@ -1,6 +1,4 @@
-"""Integration: propose -> approve -> retrieve -> supersede -> retire against real SQLite."""
-
-from pathlib import Path
+"""Integration: propose -> approve -> retrieve -> supersede -> retire, on both store adapters."""
 
 import pytest
 
@@ -13,7 +11,6 @@ from butler_intelligence.domain.candidate import CandidateStatus
 from butler_intelligence.domain.evidence import Evidence, EvidenceKind
 from butler_intelligence.domain.knowledge import KnowledgeKind, KnowledgeStatus
 from butler_intelligence.governance import GovernanceError
-from butler_intelligence.storage.database import open_database
 from conftest import make_candidate
 
 EVIDENCE = (Evidence(EvidenceKind.COMMIT, "abc123"),)
@@ -124,14 +121,3 @@ def test_scope_and_context_rendering(ws: Workspace) -> None:
     assert len(context_for(ws, "permissions", max_chars=150)) <= 150
     queryless = retrieve(ws, "")
     assert {h.item.key for h in queryless} == {"rule/mv3-permissions", "rule/macos-tcc"}
-
-
-def test_file_database_is_private_and_reopens(tmp_path: Path) -> None:
-    path = tmp_path / "home" / "db.sqlite3"
-    with open_database(path) as db:
-        assert db.fts5_enabled in (True, False)
-    assert oct(path.stat().st_mode & 0o777) == "0o600"
-    assert oct(path.parent.stat().st_mode & 0o777) == "0o700"
-    with open_database(path) as db:
-        names = [r[0] for r in db.conn.execute("SELECT name FROM schema_migrations")]
-        assert names[0] == "0001_initial.sql"

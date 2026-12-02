@@ -440,6 +440,44 @@ jobs:
           print(f"MV3 bundle audit passed ({len(bundle_dirs)} bundle dir(s) scanned).")
           PY
 
+  engineering-intelligence:
+    name: Engineering Intelligence (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres  # throwaway CI container, never a real credential
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: engineering-intelligence
+    env:
+      BUTLER_INTEL_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Lint
+        run: uv run --group dev ruff check src tests
+
+      - name: Tests against PostgreSQL (80% coverage gate)
+        run: uv run --group dev pytest --cov
+
   ci-gate-summary:
     name: Develop CI Gate Summary
     runs-on: ubuntu-latest
@@ -447,6 +485,7 @@ jobs:
       - lint-and-guardrails
       - macos-build-and-test
       - chrome-build-and-lint
+      - engineering-intelligence
     if: always()
     steps:
       - name: Publish CI summary and enforce all required gates
@@ -459,11 +498,13 @@ jobs:
             echo "| Linting, Contracts, Guardrails & Hygiene | \`${{ needs.lint-and-guardrails.result }}\` |"
             echo "| macOS Build, Swift Tests, App Bundle & Bridge | \`${{ needs.macos-build-and-test.result }}\` |"
             echo "| Chrome MV3 Lint, Typecheck, Tests & Build | \`${{ needs.chrome-build-and-lint.result }}\` |"
+            echo "| Engineering Intelligence (PostgreSQL) | \`${{ needs.engineering-intelligence.result }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${{ needs.lint-and-guardrails.result }}" != "success" ] || \
              [ "${{ needs.macos-build-and-test.result }}" != "success" ] || \
-             [ "${{ needs.chrome-build-and-lint.result }}" != "success" ]; then
+             [ "${{ needs.chrome-build-and-lint.result }}" != "success" ] || \
+             [ "${{ needs.engineering-intelligence.result }}" != "success" ]; then
             echo "::error::One or more develop CI jobs failed."
             exit 1
           fi

@@ -19,17 +19,17 @@ description: >-
 ## Steps
 1. **Retrieval quality.** Each run is stored, and the next run is compared against it:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json eval engineering-intelligence/evals/retrieval.jsonl --k 5
+   uv run --project engineering-intelligence butler-intel --json eval engineering-intelligence/evals/retrieval.jsonl --k 5
    ```
    Exit `2` means it failed: below recall@k 0.8 or MRR 0.6, or a drop of more than 0.05 against the previous run. The `cases` field lists the queries that missed.
 2. **Dry run** while authoring cases, without persisting a baseline:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json eval engineering-intelligence/evals/retrieval.jsonl --no-persist
+   uv run --project engineering-intelligence butler-intel --json eval engineering-intelligence/evals/retrieval.jsonl --no-persist
    ```
 3. **Session health:**
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json health                 # recent activity
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json health --session <id>
+   uv run --project engineering-intelligence butler-intel --json health                 # recent activity
+   uv run --project engineering-intelligence butler-intel --json health --session <id>
    ```
 4. **Interpret.** A high guard-denial count on one rule means agents lack that knowledge, so propose it. A rising tool failure rate means a broken command or doc, so fix it or record a pitfall. A low test pass rate at session end means unverified work.
 5. **Package quality:** `cd engineering-intelligence && uv run --group dev pytest --cov` (coverage must be 80% or above).

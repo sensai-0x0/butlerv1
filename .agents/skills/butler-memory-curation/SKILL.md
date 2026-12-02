@@ -20,7 +20,7 @@ The governed write path for engineering memory. Policy is enforced in `engineeri
 1. Check that the lesson isn't already captured: `butler-intel retrieve "<topic>"`, plus CLAUDE.md, AGENTS.md, and the rules.
 2. Propose with evidence (`kind:ref`, where kind is one of experience, test, commit, file, doc, or human):
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json propose \
+   uv run --project engineering-intelligence butler-intel --json propose \
      --key pitfall/wxt-runtime-content-scripts --kind pitfall \
      --title "Presence cursor must be registered at runtime" \
      --body "Static content_scripts in the manifest require broad host permissions; register with scripting.registerContentScripts after the user grants an origin." \
@@ -29,15 +29,15 @@ The governed write path for engineering memory. Policy is enforced in `engineeri
    ```
 3. To change active knowledge, propose a new version instead of a near-duplicate key:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence supersede <key> --title "..." --body "..." --evidence commit:<sha> --proposed-by agent:<name>
+   uv run --project engineering-intelligence butler-intel supersede <key> --title "..." --body "..." --evidence commit:<sha> --proposed-by agent:<name>
    ```
 
 ## Human steps (review) — run only when the user asks
 ```bash
-PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence candidates --verbose
-PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence approve <candidate-id> --reviewer "<human name>" --rationale "<why>"
-PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence reject  <candidate-id> --reviewer "<human name>" --rationale "<why>"
-PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence retire  <key> --reviewer "<human name>" --rationale "<why>"
+uv run --project engineering-intelligence butler-intel candidates --verbose
+uv run --project engineering-intelligence butler-intel approve <candidate-id> --reviewer "<human name>" --rationale "<why>"
+uv run --project engineering-intelligence butler-intel reject  <candidate-id> --reviewer "<human name>" --rationale "<why>"
+uv run --project engineering-intelligence butler-intel retire  <key> --reviewer "<human name>" --rationale "<why>"
 ```
 When walking a human through review, present each candidate's title, body, evidence, and your recommendation, then run their decision verbatim.
 

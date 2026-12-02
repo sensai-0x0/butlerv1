@@ -5,14 +5,13 @@ from __future__ import annotations
 
 import sys
 
-from common import Payload, run, workspace
+from common import Payload, hook_context, run
 
 
 def handle(payload: Payload) -> None:
     from butler_intelligence.application.capture_experience import capture_hook_event
 
-    with workspace() as ws:
-        capture_hook_event(ws, payload)
+    capture_hook_event(hook_context(), payload)
 
 
 if __name__ == "__main__":

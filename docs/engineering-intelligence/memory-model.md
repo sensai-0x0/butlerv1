@@ -1,5 +1,7 @@
 # Memory model
 
+This page is about **product memory**: what Butler remembers about its user. The coding agents that build Butler have a separate **engineering memory** with its own store (PostgreSQL), access control and retention; the two never share storage or code ([ADR-0011](adr/0011-memory-domain-separation-and-a-governed-engineering-memory-h.md), [ADR-0006](adr/0006-mac-owns-memory-and-consent.md)). Engineering memory is one governed hierarchy: working (session journal) → episodic (experiences) → reflective → candidate (hypothesis) → knowledge (semantic, procedural, normative), and only approved knowledge is ever put in an agent's context.
+
 Butler remembers six kinds of thing, and keeps them apart because each has a different reason to exist, a different consent rule, and a different way to be forgotten. Mixing them is how an assistant ends up learning from something the user never agreed to share.
 
 | Kind | Example | Consent | Survives "forget"? |

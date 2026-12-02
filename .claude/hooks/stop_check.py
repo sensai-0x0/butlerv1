@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import sys
 
-from common import Payload, emit, run, workspace
+from common import Payload, emit, hook_context, run
 
 ENV_ENFORCE = "BUTLER_STOP_ENFORCE"
 VERIFY_HINTS: dict[str, str] = {
@@ -42,10 +42,10 @@ def unverified_areas(experiences: list) -> list[str]:
 def handle(payload: Payload) -> None:
     from butler_intelligence.application.capture_experience import capture_hook_event
 
-    with workspace() as ws:
-        captured = capture_hook_event(ws, payload)
-        session = captured[0].session_id if captured else str(payload.get("session_id") or "")
-        areas = unverified_areas(ws.experiences.for_session(session)) if session else []
+    ctx = hook_context()
+    captured = capture_hook_event(ctx, payload)
+    session = captured[0].session_id if captured else str(payload.get("session_id") or "")
+    areas = unverified_areas(ctx.experiences.for_session(session)) if session else []
     if not areas:
         return
     hints = "; ".join(f"{a} → `{VERIFY_HINTS[a]}`" for a in areas)

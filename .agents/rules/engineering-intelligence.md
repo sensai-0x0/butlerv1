@@ -14,11 +14,14 @@ Applies to `engineering-intelligence/`, `.claude/hooks/`, and any agent that rea
 - One active version per key. Changing knowledge = propose with `--supersedes` → human approves → old version becomes `superseded` with a back-link. Removal = `retire` (human, with rationale). Nothing is deleted.
 - Every item stores proposer, approver, source session, candidate id, and a content hash.
 
-## 3. Privacy & storage
-- Database: `.butler-intelligence/intelligence.sqlite3` (gitignored, dir `0700`, file `0600`). Override with `BUTLER_INTEL_HOME`.
+## 3. Privacy & storage (ADR-0011)
+- **Memory hierarchy:** working (local session journal) → episodic (`experiences`) → reflective (`reflections`) → candidate (hypothesis) → knowledge (semantic / procedural / normative). Scopes are `engineering_session` and `engineering_shared` only; product memory belongs to Butler.app and must never be written here.
+- **System of record:** PostgreSQL, schema `butler_intel`, selected only by `BUTLER_INTEL_DATABASE_URL`. Never print or log the URL; the CLI reports `user@host:port/db` only. Local files stay in `.butler-intelligence/` (gitignored, dir `0700`, files `0600`; override with `BUTLER_INTEL_HOME`): `journal/`, `knowledge-snapshot.json`, `worker.log`.
+- **Hooks never connect to the database.** They write the journal and read the snapshot; `butler-intel flush` (started detached by hooks) moves data in and refreshes the snapshot.
+- The database enforces governance too: immutable knowledge and candidate content, append-only approvals and audit, agent-named reviewers refused, and roles `butler_intel_agent` / `butler_intel_reviewer`. Never work around a refusal; propose a supersession instead.
 - All text passes `ingestion/redaction.py` (secrets, emails, home paths, URL queries) before persistence; candidates that still contain secret-shaped strings are rejected.
 - Experiences expire after 30 days (pruned at session start). Knowledge does not expire; it is retired.
-- Runtime is **stdlib-only** so hooks run without a virtualenv. Dev tooling (pytest, ruff) lives in the `dev` dependency group.
+- The **hook import path is stdlib-only** (domain, journal, snapshot, retrieval, redaction) so hooks run without a virtualenv; only the CLI and worker import `psycopg`. `tests/test_hooks_and_layering.py` enforces this.
 
 ## 4. Hook contract
 - Hooks fail open: an exception logs to stderr and exits 0. Only `pre_tool_guard.py` denies/asks, and it never emits `allow`.
@@ -29,4 +32,5 @@ Applies to `engineering-intelligence/`, `.claude/hooks/`, and any agent that rea
 ## 5. Verification
 ```bash
 cd engineering-intelligence && uv run --group dev pytest --cov && uv run --group dev ruff check src tests
+# Postgres tests start a private cluster when initdb is installed, or use BUTLER_INTEL_TEST_DATABASE_URL.
 ```

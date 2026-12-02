@@ -46,7 +46,7 @@ def retire(ws: Workspace, key: str, reviewer: str, rationale: str) -> KnowledgeI
         raise GovernanceError("Only a named human reviewer may retire knowledge")
     if len(rationale.strip()) < MIN_RATIONALE_CHARS:
         raise GovernanceError("A rationale is required to retire knowledge")
-    with ws.db.transaction():
+    with ws.store.transaction():
         current = active_item(ws.knowledge.history(key))
         if current is None:
             raise GovernanceError(f"No active knowledge for key {key!r}")

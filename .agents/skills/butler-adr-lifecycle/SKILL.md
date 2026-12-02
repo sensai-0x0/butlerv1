@@ -36,7 +36,7 @@ description: >-
    Accepting an ADR that supersedes another marks the old one `Superseded by ADR-0007` automatically.
 4. **Mirror accepted ADRs into memory** so retrieval finds them:
    ```bash
-   PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence propose --kind decision \
+   uv run --project engineering-intelligence butler-intel propose --kind decision \
      --key decision/adr-0007 --title "ADR-0007: Bridge frames capped at 1 MiB" \
      --body "<decision + the one-line why>" --evidence doc:docs/engineering-intelligence/adr/0007-bridge-frames-capped-at-1-mib.md \
      --proposed-by agent:<name>

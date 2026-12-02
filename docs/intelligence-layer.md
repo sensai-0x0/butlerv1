@@ -53,8 +53,8 @@ The system is not an autonomous self-modifying agent framework. It is a governed
 |  Knowledge promotion  |  Human approval  |
 |  Primary language  |  Python 3.12+  |
 |  Domain validation  |  Pydantic v2  |
-|  Persistence  |  SQLite  |
-|  Search  |  SQLite FTS5  |
+|  Persistence  |  PostgreSQL (superseded SQLite; see ADR-0011)  |
+|  Search  |  Postgres `tsvector` prefilter + BM25 (superseded FTS5)  |
 |  Migrations  |  Alembic or equivalent versioned migration system  |
 |  CLI  |  Typer  |
 |  Testing  |  pytest, Hypothesis  |
@@ -323,6 +323,8 @@ Reject unexpected fields. Validate timestamps, enums, references and required pr
 ---
 
 ## **10. SQLite persistence**
+
+> **Superseded by [ADR-0011](engineering-intelligence/adr/0011-memory-domain-separation-and-a-governed-engineering-memory-h.md).** Engineering memory now lives in PostgreSQL (schema `butler_intel`); hooks write a local session journal and read a validated knowledge snapshot instead of opening a database. This section is kept as the original specification. Runbook: `docs/engineering-intelligence/operations/intelligence-postgres.md`.
 
 Initial database:
 

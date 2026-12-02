@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
-"""SessionStart: record the session, prune expired experiences, inject standing approved knowledge."""
+"""SessionStart: journal the session, bound working memory, inject standing approved knowledge.
+
+Also starts the background flush worker, which recovers journals left by crashed sessions,
+prunes expired experiences, and refreshes the snapshot with knowledge other people approved.
+"""
 
 from __future__ import annotations
 
 import sys
+from datetime import timedelta
 
-from common import Payload, additional_context, run, workspace
+from common import Payload, additional_context, hook_context, knowledge_snapshot, run, spawn_flush
 
 EVENT = "SessionStart"
 
 
 def handle(payload: Payload) -> None:
-    from butler_intelligence.application.capture_experience import (
-        capture_hook_event,
-        prune,
-    )
-    from butler_intelligence.application.retrieve_context import context_for
+    from butler_intelligence.application.capture_experience import capture_hook_event
+    from butler_intelligence.application.retrieve_context import context_from_snapshot
+    from butler_intelligence.governance.policy import EXPERIENCE_RETENTION_DAYS
 
-    with workspace() as ws:
-        capture_hook_event(ws, payload)
-        prune(ws)
-        context = context_for(ws, query="")
-        pending = len(ws.candidates.list())
+    ctx = hook_context()
+    capture_hook_event(ctx, payload)
+    # Working memory is bounded even when no database is configured to flush it.
+    ctx.experiences.prune_before(ctx.clock() - timedelta(days=EXPERIENCE_RETENTION_DAYS))
+    spawn_flush()
+    snapshot = knowledge_snapshot()
+    context = context_from_snapshot(snapshot, ctx.config, "", ctx.clock())
+    pending = snapshot.pending_candidates
     notice = (
         f"{pending} knowledge candidate(s) await human review "
         "(`/butler-memory-curation` or `butler-intel candidates`). Do not approve them yourself."

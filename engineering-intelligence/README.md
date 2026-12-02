@@ -1,6 +1,6 @@
 # butler-intelligence
 
-Local-first, human-governed engineering memory for the coding agents that build Butler. It is development-time tooling and is **separate from the product's learning store** in `Butler.app`.
+Human-governed engineering memory for the coding agents that build Butler, stored in PostgreSQL ([ADR-0011](../docs/engineering-intelligence/adr/0011-memory-domain-separation-and-a-governed-engineering-memory-h.md)). It is development-time tooling and is **a separate domain from the product's user memory** in `Butler.app`: different store, access control and retention.
 
 ```
 capture (hooks) → reflect (session) → propose (candidate) → approve (human) → retrieve (context) → evaluate (metrics)
@@ -8,7 +8,26 @@ capture (hooks) → reflect (session) → propose (candidate) → approve (human
 
 - **Nothing an agent proposes is retrievable until a named human approves it.**
 - Captures metadata only: tool, repo-relative path, redacted command verb, outcome, and test counts. It never stores file contents, diffs, tool output, or transcripts.
-- The runtime is stdlib-only (Python ≥ 3.12, SQLite with optional FTS5), so Claude Code hooks import it straight from `src/` with no install.
+- Hooks stay stdlib-only and offline: they write a local session journal and read a validated knowledge snapshot. Only the CLI and its background flush worker talk to Postgres (`psycopg`).
+
+## Memory hierarchy
+
+One governed model with typed memories and separate scopes (`domain/memory.py`). The full explanation, for people and agents, is [docs/engineering-intelligence/memory-hierarchy/README.md](../docs/engineering-intelligence/memory-hierarchy/README.md).
+
+| Tier | Type | Scope | Store | Leaves by |
+|---|---|---|---|---|
+| working | task_state | engineering_session | `.butler-intelligence/journal/<session>.jsonl` | flushed, then deleted (30-day cap) |
+| episodic | episodic | engineering_session | `butler_intel.experiences` | 30-day retention |
+| reflective | episodic (derived) | engineering_session | `butler_intel.reflections` | append-only |
+| candidate | hypothesis | engineering_shared | `butler_intel.candidates` | human approve or reject |
+| knowledge | semantic / procedural / normative | engineering_shared | `butler_intel.knowledge` | superseded or retired, never deleted |
+
+Only the knowledge tier is retrieved into context. The database enforces the rules too: knowledge and candidate content is immutable, approvals and audit rows are append-only, agent-named reviewers are refused, product scopes are refused, and the roles `butler_intel_agent` / `butler_intel_reviewer` separate proposing from approving.
+
+```
+hooks ── journal (working) ──► butler-intel flush ──► Postgres (episodic → reflective → candidate)
+hooks ◄── knowledge-snapshot.json ◄── export ◄── Postgres (knowledge) ◄── human approve
+```
 
 ## Layout
 
@@ -16,7 +35,7 @@ capture (hooks) → reflect (session) → propose (candidate) → approve (human
 |---|---|
 | `domain/` | Frozen dataclasses: `Experience`, `Reflection`, `KnowledgeCandidate`, `KnowledgeItem`, `Evidence`, `ApprovalDecision`, `EvalCase`/`EvalReport` |
 | `application/` | Use cases: capture, retrieve, reflect, propose, approve/reject, supersede/retire, evaluate |
-| `storage/` | `database.py` (0600 file, WAL, forward-only migrations), `repositories/` (repository pattern), `search.py` (FTS5 prefilter with fallback) |
+| `storage/` | `ports.py` (repository protocols), `postgres/` (psycopg adapter, checksummed migrations, `tsvector` prefilter), `memory.py` (in-process adapter for tests), `journal.py` (working memory), `snapshot.py` (hook-readable approved knowledge), `legacy_sqlite.py` (one-shot import) |
 | `ingestion/` | Claude Code hook payloads, git log, test results (JUnit and runner summaries), `redaction.py` |
 | `retrieval/` | `lexical.py` (BM25), `ranking.py` (lexical, confidence, scope, recency), `context_builder.py` (bounded, labelled block) |
 | `evaluation/` | JSONL datasets, recall@k, precision@k, MRR, threshold and regression gate |
@@ -25,11 +44,10 @@ capture (hooks) → reflect (session) → propose (candidate) → approve (human
 ## Usage
 
 ```bash
-# From the repo root, with no install:
-PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --help
-
-# Or install the CLI into a venv:
-cd engineering-intelligence && uv sync --group dev && uv run butler-intel --help
+export BUTLER_INTEL_DATABASE_URL="postgresql://$USER@localhost:5432/butler_intel"   # see the runbook
+cd engineering-intelligence && uv sync --group dev
+uv run butler-intel init            # migrate + write the snapshot
+uv run butler-intel import-sqlite   # once, if you have a pre-Postgres store
 ```
 
 | Command | Who | Purpose |
@@ -46,12 +64,18 @@ cd engineering-intelligence && uv sync --group dev && uv run butler-intel --help
 | `health [--session S]` | anyone | Tool failure rate, guard denials, test pass rate |
 | `ingest-tests <junit.xml> --suite S` / `ingest-git` | CI and humans | Record external signals |
 | `prune [--days 30]` | anyone | Experience retention |
+| `init` | anyone | Migrate the database and refresh the snapshot |
+| `memory` | anyone | Every tier of the hierarchy with counts |
+| `flush [--session S] [--checkpoint]` | hooks (detached) and humans | Journal → Postgres, reflect, prune, refresh snapshot |
+| `snapshot` | anyone | Re-export approved knowledge for hooks |
+| `import-sqlite [path]` | humans | One-shot, idempotent import of the legacy SQLite store |
 
 ## Configuration
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `BUTLER_INTEL_HOME` | `<repo>/.butler-intelligence` | Database directory (gitignored, `0700`) |
+| `BUTLER_INTEL_DATABASE_URL` | unset | PostgreSQL URL for the CLI and worker (never printed; prefer `~/.pgpass` for passwords) |
+| `BUTLER_INTEL_HOME` | `<repo>/.butler-intelligence` | Journal, snapshot and worker log (gitignored, `0700`) |
 | `BUTLER_INTEL_DISABLED` | unset | `1` turns capture and retrieval hooks off (guards stay on) |
 | `BUTLER_HOOKS_DISABLED` | unset | `1` turns every Butler Claude Code hook off |
 | `BUTLER_INTEL_MAX_CONTEXT_CHARS` | `2000` | Injected context budget (max 8000) |
@@ -62,7 +86,8 @@ cd engineering-intelligence && uv sync --group dev && uv run butler-intel --help
 
 ```bash
 cd engineering-intelligence
-uv run --group dev pytest --cov            # coverage gate: 80%
+uv run --group dev pytest --cov            # coverage gate: 80%; Postgres tests start a private cluster
+                                           # (needs initdb) or use BUTLER_INTEL_TEST_DATABASE_URL
 uv run --group dev ruff check src tests
 uv run --group dev ruff format src tests
 ```

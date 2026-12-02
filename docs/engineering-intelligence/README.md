@@ -19,6 +19,7 @@ Every arrow has a guard. Observation is structural and explicit (page structure,
 |---|---|
 | [architecture.md](architecture.md) | What runs where, which component owns what, and how data moves. |
 | [memory-model.md](memory-model.md) | What Butler remembers, for how long, where, and how it forgets. |
+| [memory-hierarchy/](memory-hierarchy/README.md) | How the agents that build Butler remember: the five-tier engineering memory, who may change it, and rules for agents. |
 | [governance.md](governance.md) | Who decides: consent, the tool gate, approvals, privacy lines, and model limits. |
 | [retrieval.md](retrieval.md) | How context is fetched when Butler needs it, and what it may never fetch. |
 | [evaluation.md](evaluation.md) | How models, contracts, UI and privacy are tested, and what counts as evidence. |

@@ -14,7 +14,7 @@ One JSON object per line (`//` comment lines and blank lines are ignored):
 Run:
 
 ```bash
-PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --json eval engineering-intelligence/evals/<name>.jsonl --k 5
+uv run --project engineering-intelligence butler-intel --json eval engineering-intelligence/evals/<name>.jsonl --k 5
 ```
 
 Exit code `2` means the run is below threshold (recall@k < 0.8 or MRR < 0.6) or regressed by more than 0.05 against the previous stored run of the same dataset name.

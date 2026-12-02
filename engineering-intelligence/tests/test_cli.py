@@ -1,4 +1,4 @@
-"""CLI integration tests against a temp on-disk database."""
+"""CLI integration tests against a fresh PostgreSQL database per test."""
 
 import json
 from pathlib import Path
@@ -10,9 +10,13 @@ from butler_intelligence.config import load_config
 
 
 @pytest.fixture(autouse=True)
-def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Path:
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
     monkeypatch.setenv("BUTLER_INTEL_HOME", str(tmp_path / "intel"))
+    if request.node.get_closest_marker("no_database") is None:
+        monkeypatch.setenv("BUTLER_INTEL_DATABASE_URL", request.getfixturevalue("pg_url"))
+    else:
+        monkeypatch.delenv("BUTLER_INTEL_DATABASE_URL", raising=False)
     return tmp_path
 
 
@@ -41,7 +45,8 @@ PROPOSE = [
 
 def test_full_review_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     code, init = run_json(capsys, "init")
-    assert code == 0 and init["db"].endswith("intelligence.sqlite3")
+    assert code == 0 and init["backend"] == "postgres" and "@" in init["database"]
+    assert len(init["migrations"]) >= 2 and init["snapshot_items"] == 0
     _, proposed = run_json(capsys, *PROPOSE)
     cid = proposed["candidate"]
     _, pending = run_json(capsys, "candidates", "--verbose")
@@ -115,5 +120,45 @@ def test_config_bounds(tmp_path: Path) -> None:
         }
     )
     assert cfg.top_k == 20 and cfg.max_context_chars == 2000 and cfg.enabled is False
-    assert cfg.db_path == tmp_path.resolve() / ".butler-intelligence" / "intelligence.sqlite3"
+    home = tmp_path.resolve() / ".butler-intelligence"
+    assert cfg.snapshot_path == home / "knowledge-snapshot.json" and cfg.journal_dir == home / "journal"
+    assert cfg.legacy_sqlite_path == home / "intelligence.sqlite3" and not cfg.has_database
     assert load_config(env={}, cwd=tmp_path).enabled is True
+
+
+@pytest.mark.no_database
+def test_missing_database_is_a_clear_error(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["candidates"]) == cli.EXIT_ERROR
+    assert "BUTLER_INTEL_DATABASE_URL is not set" in capsys.readouterr().err
+
+
+def test_memory_flush_snapshot_and_import(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    from butler_intelligence.storage.snapshot import load_snapshot
+
+    _, proposed = run_json(capsys, *PROPOSE)
+    run_json(capsys, "approve", proposed["candidate"], "--reviewer", "alex", "--rationale", "matches spec")
+    snapshot = load_snapshot(tmp_path / "intel" / "knowledge-snapshot.json")
+    assert [i.key for i in snapshot.items] == ["rule/bridge-socket"]  # refreshed after approve
+    _, memory = run_json(capsys, "memory")
+    assert memory["tiers"]["knowledge"] == {"active": 1} and memory["tiers"]["working"]["journals"] == 0
+    _, flushed = run_json(capsys, "flush")
+    assert flushed["sessions"] == 0 and flushed["snapshot_items"] == 1
+    _, snap = run_json(capsys, "snapshot")
+    assert snap["items"] == 1
+    code, _ = run_json(capsys, "import-sqlite", str(tmp_path / "absent.sqlite3"))
+    assert code == cli.EXIT_ERROR
+
+
+def test_database_refusals_are_reported_without_row_detail(capsys: pytest.CaptureFixture[str]) -> None:
+    import psycopg
+
+    from butler_intelligence.config import load_config as cfg
+
+    _, proposed = run_json(capsys, *PROPOSE)
+    with psycopg.connect(cfg().database_url, autocommit=True) as conn:
+        conn.execute("UPDATE butler_intel.candidates SET status = 'rejected' WHERE id = %s", (proposed["candidate"],))
+    # The application sees a non-pending candidate and refuses before the database has to.
+    code = cli.main(["approve", proposed["candidate"], "--reviewer", "alex", "--rationale", "too late"])
+    assert code == cli.EXIT_ERROR and "already rejected" in capsys.readouterr().err
+    err = cli._database_error(psycopg.errors.CheckViolation("boom"))
+    assert err.startswith("database")

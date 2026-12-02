@@ -4,9 +4,11 @@ version = "0.1.0"
 description = "Local-first engineering intelligence for Butler agents: capture, reflect, govern, retrieve, evaluate."
 readme = "README.md"
 requires-python = ">=3.12"
-# Runtime is stdlib-only on purpose: Claude Code hooks import this package
-# directly from src/ without a virtualenv, so it must never need an install.
-dependencies = []
+# PostgreSQL is the system of record (ADR-0011). Only the CLI and the flush worker import
+# psycopg. Claude Code hooks import the stdlib-only modules (domain, journal, snapshot,
+# retrieval, redaction) straight from src/ without a virtualenv; tests/test_layering.py
+# keeps it that way.
+dependencies = ["psycopg[binary]>=3.2,<4"]
 
 [project.scripts]
 butler-intel = "butler_intelligence.cli:main"
@@ -29,6 +31,10 @@ packages = ["src/butler_intelligence"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q --strict-markers"
+markers = [
+    "postgres: needs a PostgreSQL server (BUTLER_INTEL_TEST_DATABASE_URL or local initdb/pg_ctl)",
+    "no_database: run a CLI test with no BUTLER_INTEL_DATABASE_URL",
+]
 
 [tool.coverage.run]
 source = ["butler_intelligence"]

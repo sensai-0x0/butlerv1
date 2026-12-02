@@ -4,6 +4,9 @@ Contract every hook follows:
   * Fail open. A crash in a hook must never block the developer; errors go to stderr and exit 0.
     The only intentional blocks come from pre_tool_guard.py (deny/ask) and opt-in stop enforcement.
   * Capture metadata only, through butler_intelligence's redaction layer.
+  * Stay stdlib-only and offline. Hooks write the local session journal (working memory) and
+    read the validated knowledge snapshot. Postgres is reached only by the detached
+    `butler-intel flush` worker, so a slow or absent database never delays the developer.
   * Respect kill switches: BUTLER_INTEL_DISABLED=1 turns off capture/retrieval (guards stay on);
     BUTLER_HOOKS_DISABLED=1 turns every hook into a no-op.
 """
@@ -13,21 +16,24 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import sys
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 HOOKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or HOOKS_DIR.parent.parent).resolve()
-INTEL_SRC = REPO_ROOT / "engineering-intelligence" / "src"
+INTEL_DIR = REPO_ROOT / "engineering-intelligence"
+INTEL_SRC = INTEL_DIR / "src"
 AGENTS_HOOKS = REPO_ROOT / ".agents" / "hooks"
 
 ENV_HOOKS_DISABLED = "BUTLER_HOOKS_DISABLED"
 ENV_INTEL_DISABLED = "BUTLER_INTEL_DISABLED"
 MAX_STDIN_BYTES = 2_000_000
+WORKER_LOG_MAX_BYTES = 1_000_000
 
 Payload = dict[str, Any]
 
@@ -68,18 +74,56 @@ def additional_context(event: str, text: str) -> None:
         emit({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}})
 
 
-@contextmanager
-def workspace() -> Iterator[Any]:
-    """Open the intelligence workspace for the current project (lazy import keeps guards fast)."""
-    from butler_intelligence.application import open_workspace
+def config() -> Any:
     from butler_intelligence.config import load_config
 
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(REPO_ROOT)}
-    ws = open_workspace(load_config(env=env))
+    return load_config(env={**os.environ, "CLAUDE_PROJECT_DIR": str(REPO_ROOT)})
+
+
+def hook_context() -> Any:
+    """Capture context backed by the local session journal (never the database)."""
+    from butler_intelligence.application import HookContext
+    from butler_intelligence.storage.journal import SessionJournal
+
+    cfg = config()
+    return HookContext(config=cfg, experiences=SessionJournal(cfg.journal_dir))
+
+
+def knowledge_snapshot() -> Any:
+    from butler_intelligence.storage.snapshot import load_snapshot
+
+    return load_snapshot(config().snapshot_path)
+
+
+def _worker_log(path: Path) -> int:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and path.stat().st_size > WORKER_LOG_MAX_BYTES:
+        path.unlink()
+    return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+
+
+def spawn_flush(*args: str) -> bool:
+    """Start `butler-intel flush` detached and return at once. False when it cannot run."""
+    cfg = config()
+    uv = shutil.which("uv")
+    if not cfg.has_database or uv is None:
+        log("flush skipped: set BUTLER_INTEL_DATABASE_URL and install uv; the journal is kept until then.")
+        return False
+    log_fd = _worker_log(cfg.worker_log_path)
     try:
-        yield ws
+        subprocess.Popen(  # fixed argv, no shell
+            [uv, "run", "--quiet", "--project", str(INTEL_DIR), "butler-intel", "flush", *args],
+            cwd=str(INTEL_DIR),
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(REPO_ROOT)},
+            stdin=subprocess.DEVNULL,
+            stdout=log_fd,
+            stderr=log_fd,
+            start_new_session=True,
+            close_fds=True,
+        )
     finally:
-        ws.close()
+        os.close(log_fd)
+    return True
 
 
 def load_agents_guard(filename: str) -> ModuleType | None:
