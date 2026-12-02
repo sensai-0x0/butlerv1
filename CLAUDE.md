@@ -27,6 +27,19 @@ bun run test:e2e       # build + Playwright: loads the unpacked extension, drive
 
 From the repo root, `python3 .agents/hooks/chrome-guard.py --scan core/chrome` enforces the MV3 guardrails.
 
+Agent tooling (see `.agents/rules/engineering-intelligence.md`):
+
+```sh
+# .claude/settings.json hooks inject human-approved knowledge, guard writes/commands, and capture metadata.
+# Kill switches: BUTLER_INTEL_DISABLED=1 (memory off, guards on), BUTLER_HOOKS_DISABLED=1 (all hooks off).
+PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence --help    # retrieve / propose / candidates / eval / health
+cd engineering-intelligence && uv run --group dev pytest --cov                   # package tests (80% gate)
+uv run --group dev pytest tests/test_cli.py -k full_review_flow                 # single test
+python3 .agents/skills/butler-security-audit/scripts/security_audit.py           # guards + secret scan + hook wiring
+```
+
+Agents may **propose** knowledge but never approve, reject, or retire it. Those are human-only and enforced in `governance/`.
+
 Key docs, in reading order:
 1. `butler-your-work-one-step-ahead.md` — product vision and the three generations.
 2. `butler-architecture-guide.md` — the authoritative MVP build spec (modules, data contracts, state machine, thresholds, release gates).

@@ -1,0 +1,10 @@
+# Memory Governance (engineering intelligence)
+
+Full rules: `.agents/rules/engineering-intelligence.md`.
+
+- Knowledge injected by hooks shows up under "Butler engineering knowledge (human-approved…)". It's guidance and may be stale, so check it against the current code before relying on it. When code and knowledge disagree, trust the code and propose a supersession.
+- **You may propose; you may never approve.** Use `butler-intel propose` (or the `butler-memory-curation` skill) with at least one evidence pointer. Never run `approve`, `reject`, or `retire` unless the user explicitly asks you to in this conversation. If they do, use their name as `--reviewer`, never an agent identity.
+- Propose only durable, non-obvious lessons: a rule the code doesn't state, a pitfall that cost real time, a regression and its guard, or a decision and its why. Don't propose facts already in CLAUDE.md, AGENTS.md, rules, or git history.
+- Never put secrets, personal data, raw code, or transcript excerpts in a candidate. Policy rejects secret-shaped text.
+- To change existing knowledge, propose with `--supersedes`. Never create a near-duplicate key.
+- Disable capture with `BUTLER_INTEL_DISABLED=1`, or every hook with `BUTLER_HOOKS_DISABLED=1`.
