@@ -9,13 +9,17 @@ public struct MemoryHit: Sendable, Equatable {
     public let snippet: String
     public let sourceRef: String
     public let sensitive: Bool
+    /// Product memory tier (ADR-0008), labelled by the host; never `.working`.
+    public let memoryTier: MemoryTier
 
-    public init(id: String, title: String, snippet: String, sourceRef: String, sensitive: Bool) {
+    public init(id: String, title: String, snippet: String, sourceRef: String, sensitive: Bool,
+                memoryTier: MemoryTier = .semantic) {
         self.id = id
         self.title = title
         self.snippet = snippet
         self.sourceRef = sourceRef
         self.sensitive = sensitive
+        self.memoryTier = memoryTier.isSearchable ? memoryTier : .semantic
     }
 }
 
@@ -23,6 +27,16 @@ public struct MemoryHit: Sendable, Equatable {
 /// (encrypted store + authorized notes); the runtime never touches storage (ADR-0001).
 public protocol MemoryIndexPort: Sendable {
     func search(query: String, limit: Int) async throws -> [MemoryHit]
+    /// Restricted to `tiers` (nil = all). Indexes that can skip whole sources per tier should implement it.
+    func search(query: String, limit: Int, tiers: Set<MemoryTier>?) async throws -> [MemoryHit]
+}
+
+extension MemoryIndexPort {
+    public func search(query: String, limit: Int, tiers: Set<MemoryTier>?) async throws -> [MemoryHit] {
+        let hits = try await search(query: query, limit: limit)
+        guard let tiers else { return hits }
+        return hits.filter { tiers.contains($0.memoryTier) }
+    }
 }
 
 /// Answers `host.memory.search`: consent-scoped, bounded, and shape-only in the audit trail.
@@ -38,14 +52,15 @@ public struct MemorySearchBroker: Sendable {
 
     public func search(params: [String: JSONValue]) async throws -> [String: JSONValue] {
         guard let query = params["query"]?.stringValue, !query.isEmpty, query.count <= 2000,
-              let limit = params["limit"]?.intValue, (1...Self.maxLimit).contains(limit) else {
+              let limit = params["limit"]?.intValue, (1...Self.maxLimit).contains(limit),
+              case .some(let tiers) = MemoryTierParams.parse(params["memoryTiers"]) else {
             throw RuntimeHostError.runtime(RuntimeErrorPayload(code: .invalidRequest, message: "The memory request was not valid."))
         }
         // Memory leaves the Mac only inside a cloud prompt, so it needs the same consent.
         guard await consent.cloudInferenceConsent().enabled else {
             throw RuntimeHostError.runtime(RuntimeErrorPayload(code: .policyDenied, message: "Cloud inference is turned off in Butler's settings."))
         }
-        let hits = try await index.search(query: query, limit: limit).prefix(limit)
+        let hits = try await index.search(query: query, limit: limit, tiers: tiers).prefix(limit)
         return ["items": .array(hits.map { hit in
             .object([
                 "id": .string(String(hit.id.prefix(128))),
@@ -53,6 +68,7 @@ public struct MemorySearchBroker: Sendable {
                 "snippet": .string(String(hit.snippet.prefix(2000))),
                 "sourceRef": .string(String(hit.sourceRef.prefix(256))),
                 "sensitivity": .string(hit.sensitive ? "sensitive" : "normal"),
+                "memoryTier": .string(hit.memoryTier.rawValue),
             ])
         })]
     }
@@ -77,11 +93,13 @@ public struct ToolProposalBroker: Sendable {
     private let registry: ToolRegistry
     private let memory: MemoryIndexPort
     private let goals: SuggestedGoalProposalSink
+    private let lessons: LessonProposalSink?
     private let store: StorePort?
     private let clock: ClockPort?
 
     public init(permissions: PermissionBroker, registry: ToolRegistry, memory: MemoryIndexPort, goals: SuggestedGoalProposalSink,
-                store: StorePort? = nil, clock: ClockPort? = nil) {
+                lessons: LessonProposalSink? = nil, store: StorePort? = nil, clock: ClockPort? = nil) {
+        self.lessons = lessons
         self.permissions = permissions
         self.registry = registry
         self.memory = memory
@@ -111,7 +129,7 @@ public struct ToolProposalBroker: Sendable {
             let hits = try await memory.search(query: query, limit: limit).filter { !$0.sensitive }
             return Self.result("executed", output: ["items": .array(hits.map {
                 .object(["title": .string($0.title), "snippet": .string(String($0.snippet.prefix(1000))),
-                         "sourceRef": .string($0.sourceRef)])
+                         "sourceRef": .string($0.sourceRef), "memoryTier": .string($0.memoryTier.rawValue)])
             })])
         case "goals.create":
             let blueprint: SuggestedGoalBlueprint
@@ -126,6 +144,11 @@ public struct ToolProposalBroker: Sendable {
             case .queued(let id): return Self.result("awaiting_approval", output: ["proposalId": .string(id)])
             case .duplicate: return Self.result("deduplicated")
             }
+        case Self.lessonTool:
+            guard let lessons else { return Self.result("denied", reason: "no_executor") }
+            guard let proposal = Self.lesson(from: arguments) else { return Self.result("denied", reason: "invalid_lesson") }
+            try await gate(meta: meta, callID: callID, arguments: arguments, approval: .pending)
+            return Self.result(for: await lessons.propose(proposal, proposalID: callID))
         default:
             return Self.result("denied", reason: "no_executor")
         }

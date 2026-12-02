@@ -52,10 +52,12 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private lazy var routineRunner = RoutineRunner(library: routineLibrary, assist: assist, notes: viewModel.notesConnector)
     private lazy var memoryIndex = LocalMemoryIndex(store: viewModel.store, notes: viewModel.notesConnector)
     private lazy var goalCenter: SuggestedGoalCenter = makeGoalCenter()
+    private lazy var lessonCenter = LessonCenter(store: viewModel.store)
     private lazy var intelligenceRuntime = IntelligenceRuntimeController(
         keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store),
         memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store,
-        callObserver: RuntimeTraceRecorder(store: viewModel.store).observer
+        callObserver: RuntimeTraceRecorder(store: viewModel.store).observer,
+        lessons: lessonCenter
     )
     private lazy var conversation: ConversationViewModel = makeConversation()
     private lazy var butlerPanel = ButlerPanelController(
@@ -65,7 +67,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         runner: routineRunner,
         conversation: conversation,
         runtime: intelligenceRuntime,
-        goals: goalCenter
+        goals: goalCenter,
+        lessons: lessonCenter
     )
     private lazy var routineSuggester = RoutineSuggester(library: routineLibrary, assist: assist) { [weak self] routine in
         self?.butlerPanel.showRoutine(routine)
@@ -168,6 +171,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             await viewModel.bootstrap()
             await intelligenceRuntime.refresh()
             await goalCenter.load()
+            await lessonCenter.load()
             await routineLibrary.load()
             routineSuggester.start()
             refreshStatusBadge()

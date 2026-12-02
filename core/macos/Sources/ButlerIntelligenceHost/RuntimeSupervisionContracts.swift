@@ -46,6 +46,11 @@ public struct RuntimeReasoningCard: Codable, Sendable, Equatable {
     public struct Basis: Codable, Sendable, Equatable {
         public let sourceIndex: Int?
         public let memoryTier: MemoryTier
+
+        public init(sourceIndex: Int?, memoryTier: MemoryTier) {
+            self.sourceIndex = sourceIndex
+            self.memoryTier = memoryTier
+        }
     }
 
     public let basedOn: [Basis]

@@ -90,6 +90,7 @@ FAKE_TIERS: dict[Tier, tuple[ModelChoice, ...]] = {t: (ModelChoice("fake", f"fak
 
 DEFAULT_PROFILES: dict[str, AnyProfile] = {
     "chat.default": TieredProfile(16_000),
+    "reflect.card": TieredProfile(800, Tier.FAST),  # per-turn reasoning card (ADR-0008)
     "chat.auto": TieredProfile(16_000),
     "summarize.fast": TieredProfile(2_000, Tier.FAST),
     "classify.fast": TieredProfile(1_000, Tier.FAST),

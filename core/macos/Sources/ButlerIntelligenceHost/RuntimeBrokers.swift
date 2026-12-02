@@ -81,7 +81,7 @@ public struct PermissionBroker: Sendable {
     /// Tools a model may propose: only those with an executor for model proposals (`ToolProposalBroker`).
     /// New tools are not proposable until added here deliberately with an executor. Excluded on purpose:
     /// navigation (`web.open_url`, Gen 3) and human-only `memory.promote` (ADR-0004).
-    public static let modelProposable: Set<String> = ["memory.search", "goals.create"]
+    public static let modelProposable: Set<String> = ["memory.search", "goals.create", "memory.note.propose"]
     /// Defence in depth on top of the allow-list.
     public static let neverProposable: Set<String> = ["memory.promote", "web.open_url"]
     public static let forbiddenPrefixes = ["email.", "browser.", "payment.", "database.delete", "database.drop", "shell."]

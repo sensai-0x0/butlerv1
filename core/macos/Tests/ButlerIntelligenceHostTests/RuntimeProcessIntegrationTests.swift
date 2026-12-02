@@ -39,6 +39,28 @@ struct RuntimeProcessIntegrationTests {
     }
 
     /// End to end from Swift: the runtime routes each task to a tier (fake models are named per tier).
+    /// ADR-0008 end to end: the real runtime streams the answer, then one done carrying a reasoning card and a
+    /// shape-only reflection that Swift decodes strictly; without `card` there is a reflection but no card.
+    @Test func askTurnsCarryAReasoningCardAndReflection() async throws {
+        let supervisor = supervisor()
+        try await supervisor.start()
+        let connection = try await supervisor.activeConnection()
+        var transcript = ConversationTranscript()
+        let request = transcript.ask("What did we decide about pricing?")
+        var sawText = false
+        for try await event in await connection.stream(request, timeout: .seconds(30)) {
+            if case .textDelta = event { sawText = true }
+            transcript.apply(event)
+        }
+        let turn = try #require(transcript.turns.last)
+        #expect(sawText && turn.state == .complete)
+        #expect(turn.card?.confidence == .medium && turn.reflection?.cardStatus == .ok)
+        let plain = try await connection.generate(RuntimeModelRequest(modelProfile: "summarize.fast", messages: [.user("Summarize this")]),
+                                                  timeout: .seconds(30))
+        #expect(plain.card == nil && plain.reflection?.cardStatus == .skipped)
+        await supervisor.shutdown()
+    }
+
     @Test func complexityRoutingPicksTheTierPerTask() async throws {
         let supervisor = supervisor()
         try await supervisor.start()

@@ -21,6 +21,7 @@ struct ButlerPanelView: View {
     @ObservedObject var conversation: ConversationViewModel
     @ObservedObject var runtime: IntelligenceRuntimeController
     @ObservedObject var goals: SuggestedGoalCenter
+    @ObservedObject var lessons: LessonCenter
     let onPlacement: (PanelPlacement) -> Void
     let onClose: () -> Void
 
@@ -99,7 +100,7 @@ struct ButlerPanelView: View {
             }
             .transition(.opacity)
         case .ask:
-            ConversationView(model: conversation, runtime: runtime, goals: goals)
+            ConversationView(model: conversation, runtime: runtime, goals: goals, lessons: lessons)
                 .transition(.opacity)
         case .routines:
             RoutinesView(library: library, runner: runner)

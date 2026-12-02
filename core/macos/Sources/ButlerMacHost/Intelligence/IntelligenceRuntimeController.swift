@@ -34,6 +34,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
     private let audit: RuntimeAuditSink?
     private let memory: MemoryIndexPort?
     private let goals: SuggestedGoalProposalSink?
+    private let lessons: LessonProposalSink?
     private let toolStore: StorePort?
     private let callObserver: RuntimeCallObserver?
     private let registry = ToolRegistry()
@@ -46,7 +47,8 @@ public final class IntelligenceRuntimeController: ObservableObject {
     public init(keychain: KeychainService, audit: RuntimeAuditSink?, launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
                 configuration: @escaping ConfigurationFactory = IntelligenceRuntimeController.developmentConfiguration,
                 defaults: UserDefaults = .standard, memory: MemoryIndexPort? = nil, goals: SuggestedGoalProposalSink? = nil,
-                toolStore: StorePort? = nil, callObserver: RuntimeCallObserver? = nil) {
+                toolStore: StorePort? = nil, callObserver: RuntimeCallObserver? = nil, lessons: LessonProposalSink? = nil) {
+        self.lessons = lessons
         self.callObserver = callObserver
         self.keychain = keychain
         self.audit = audit
@@ -68,7 +70,15 @@ public final class IntelligenceRuntimeController: ObservableObject {
     /// Tools offered to the model for this session (allow-list ∩ registry, nothing without consent).
     public func proposableTools() async -> [RuntimeToolDefinition] {
         guard case .ready = status, memory != nil, goals != nil else { return [] }
-        return await PermissionBroker(registry: registry, consent: keychain).proposableTools()
+        let tools = await PermissionBroker(registry: registry, consent: keychain).proposableTools()
+        // Lessons are learning: offered only with a lesson sink and the separate, off-by-default learning opt-in.
+        let learning = lessons != nil ? await keychain.isLearningEnabled() : false
+        return Self.offered(tools, learning: learning)
+    }
+
+    /// `memory.note.propose` is learning: offered only when the person has turned learning on (ADR-0008).
+    nonisolated static func offered(_ tools: [RuntimeToolDefinition], learning: Bool) -> [RuntimeToolDefinition] {
+        tools.filter { $0.name != "memory.note.propose" || learning }
     }
 
     public func connection() async throws -> RuntimeConnection {
@@ -99,7 +109,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
             memory: memory.map { MemorySearchBroker(index: $0, consent: keychain) },
             tools: memory.flatMap { index in goals.map { sink in
                 ToolProposalBroker(permissions: PermissionBroker(registry: registry, consent: keychain), registry: registry,
-                                   memory: index, goals: sink, store: toolStore, clock: SystemClock())
+                                   memory: index, goals: sink, lessons: lessons, store: toolStore, clock: SystemClock())
             } }
         )
         let next = RuntimeSupervisor(configuration: launch, launcher: launcher, hostHandler: router,

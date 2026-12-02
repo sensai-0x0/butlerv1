@@ -8,6 +8,7 @@ struct ConversationView: View {
     @ObservedObject var model: ConversationViewModel
     @ObservedObject var runtime: IntelligenceRuntimeController
     @ObservedObject var goals: SuggestedGoalCenter
+    @ObservedObject var lessons: LessonCenter
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -33,6 +34,7 @@ struct ConversationView: View {
             composer
             footer
             SuggestedGoalsSection(center: goals)
+            LessonsSection(center: lessons)
         }
     }
 
@@ -56,7 +58,11 @@ struct ConversationView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
                     ForEach(model.transcript.turns) { turn in
-                        TurnRow(turn: turn, onRetry: model.retry, onReveal: { ref in Task { await model.reveal(ref) } })
+                        TurnRow(turn: turn, onRetry: model.retry, onReveal: { ref in Task { await model.reveal(ref) } },
+                                onAsk: { question in
+                                    model.input = question
+                                    inputFocused = true
+                                })
                             .id(turn.id)
                     }
                 }
@@ -127,6 +133,7 @@ private struct TurnRow: View {
     let turn: ConversationTranscript.Turn
     let onRetry: () -> Void
     let onReveal: (String) -> Void
+    let onAsk: (String) -> Void
 
     private var tierLabel: String? {
         switch turn.tier {
@@ -173,6 +180,9 @@ private struct TurnRow: View {
                                 .accessibilityLabel(ButlerCopy.conversationSourceOpen(title: title))
                         }
                     }
+                }
+                if let card = turn.card {
+                    ReasoningCardView(card: card, sources: turn.sources, onReveal: onReveal, onAsk: onAsk)
                 }
                 if let model = turn.model {
                     Text(ButlerCopy.conversationAnsweredBy(model: tierLabel.map { "\(model) · \($0)" } ?? model))

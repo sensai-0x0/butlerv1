@@ -38,6 +38,7 @@ from butler_runtime.api.methods import (
     Ok,
 )
 from butler_runtime.diagnostics import log
+from butler_runtime.orchestration.turn_supervision import TurnSupervision
 from butler_runtime.runtime.intelligence import AdvertisedHost, IntelligenceService
 from butler_runtime.runtime.model_router import ModelRouter
 
@@ -55,7 +56,7 @@ class ServerStats:
 class RuntimeServer:
     def __init__(self, router: ModelRouter, sink: FrameSink, host: HostClient | None = None) -> None:
         self._router = router
-        self._intelligence = IntelligenceService(router)
+        self._intelligence = TurnSupervision(IntelligenceService(router))
         self._sink = sink
         self.host = host or HostClient(sink)
         self._host_view = AdvertisedHost(self.host, frozenset())

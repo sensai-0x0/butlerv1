@@ -21,6 +21,7 @@ from butler_runtime.api.methods import (
     ToolProposeParams,
     ToolProposeResult,
 )
+from butler_runtime.api.supervision import SearchableMemoryTier
 
 R = TypeVar("R", bound=WireModel)
 DEFAULT_HOST_TIMEOUT_S = 10.0
@@ -70,9 +71,10 @@ class HostClient:
             if not future.done():
                 future.set_exception(fault)
 
-    async def memory_search(self, query: str, limit: int) -> MemorySearchResult:
+    async def memory_search(self, query: str, limit: int,
+                            tiers: tuple[SearchableMemoryTier, ...] | None = None) -> MemorySearchResult:
         """Read-only, consent-scoped retrieval from Butler for Mac's store (P5.2). The runtime never opens it."""
-        params = MemorySearchParams(query=query[:2000], limit=max(1, min(limit, 20)))
+        params = MemorySearchParams(query=query[:2000], limit=max(1, min(limit, 20)), memory_tiers=tiers or None)
         return await self.call(Method.MEMORY_SEARCH, params, MemorySearchResult)
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:
