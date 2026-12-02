@@ -6,7 +6,7 @@ Butler's Supervisor provides governed metacognition for Butler's in-app AI. It o
 - Decisions: ADR-0007 to ADR-0010
 - Rules: `.agents/rules/supervisor.md`
 
-Status: **S1 (contracts)**. The domain models in `butler_supervisor.domain` are the source of truth for `shared/schemas/supervisor/*.schema.json`. The storage layer (S2), ingestion (S4), reflection (S5), experiments (S6) and governance (S7) come next.
+Status: **S2**: sovereign store (`butler_supervisor.storage`), OCEL 2.0 process log (`butler_supervisor.processlog`), `butler-supervisor` CLI (status, doctor, audit-verify, backup, restore, ingest, export-ocel). S1: The domain models in `butler_supervisor.domain` are the source of truth for `shared/schemas/supervisor/*.schema.json`. The storage layer (S2), ingestion (S4), reflection (S5), experiments (S6) and governance (S7) come next.
 
 ```sh
 uv sync --group dev

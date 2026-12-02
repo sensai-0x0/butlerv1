@@ -5,10 +5,14 @@ description = "Butler Supervisor: governed metacognition for Butler's in-app AI,
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.14,<2",
+    "cryptography>=43",
     "pydantic>=2.9,<3",
+    "sqlalchemy>=2.0.36,<3",
 ]
 
 [project.scripts]
+butler-supervisor = "butler_supervisor.cli:main"
 butler-supervisor-schemas = "butler_supervisor.schema_export:main"
 
 [dependency-groups]

@@ -1,0 +1,114 @@
+"""Opening the sovereign store: private file permissions, hardened pragmas, migrations, key check."""
+
+from __future__ import annotations
+
+import base64
+import os
+import stat
+from dataclasses import dataclass
+from pathlib import Path
+
+from sqlalchemy import Engine, create_engine, event, select, text
+
+from butler_supervisor.storage import migrator
+from butler_supervisor.storage.crypto import KEY_CHECK_PLAINTEXT, KEY_CHECK_PURPOSE, Sealer, SealError
+from butler_supervisor.storage.schema import TABLES
+
+DB_NAME = "supervisor.sqlite"
+PRAGMAS = (
+    "PRAGMA foreign_keys = ON",
+    "PRAGMA journal_mode = WAL",
+    "PRAGMA synchronous = FULL",
+    "PRAGMA secure_delete = ON",
+    "PRAGMA busy_timeout = 5000",
+    "PRAGMA trusted_schema = OFF",
+)
+
+
+class StoreError(Exception):
+    """The store is unusable: wrong permissions, failed integrity check, wrong key or wrong workspace."""
+
+
+@dataclass(frozen=True)
+class Store:
+    engine: Engine
+    sealer: Sealer
+    workspace_id: str
+    path: Path
+
+    def close(self) -> None:
+        self.engine.dispose()
+
+
+def _private_directory(directory: Path) -> None:
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = directory.stat()
+    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+        raise StoreError("store directory must be owned by this user and not accessible to others")
+
+
+def _tighten(path: Path) -> None:
+    for candidate in (path, path.with_name(path.name + "-wal"), path.with_name(path.name + "-shm")):
+        if candidate.exists():
+            os.chmod(candidate, 0o600)
+
+
+def make_engine(path: Path) -> Engine:
+    engine = create_engine(f"sqlite:///{path}", future=True)
+
+    @event.listens_for(engine, "connect")
+    def _configure(dbapi_connection, _record) -> None:
+        dbapi_connection.isolation_level = None  # let SQLAlchemy issue BEGIN explicitly
+        cursor = dbapi_connection.cursor()
+        for pragma in PRAGMAS:
+            cursor.execute(pragma)
+        cursor.close()
+
+    @event.listens_for(engine, "begin")
+    def _begin(connection) -> None:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+    return engine
+
+
+def open_store(directory: Path, key: bytes, workspace_id: str) -> Store:
+    """Open (creating and migrating if needed) the store, then prove the key and workspace match."""
+    _private_directory(directory)
+    path = directory / DB_NAME
+    previous = os.umask(0o077)
+    try:
+        engine = make_engine(path)
+        with engine.connect() as connection:
+            if connection.exec_driver_sql("PRAGMA integrity_check").scalar() != "ok":
+                raise StoreError("integrity check failed")
+        migrator.upgrade(engine)
+    finally:
+        os.umask(previous)
+    _tighten(path)
+    sealer = Sealer(key)
+    _bind_identity(engine, sealer, workspace_id)
+    return Store(engine, sealer, workspace_id, path)
+
+
+def _bind_identity(engine: Engine, sealer: Sealer, workspace_id: str) -> None:
+    meta = TABLES["store_meta"]
+    with engine.begin() as connection:
+        rows = {key: value for key, value in connection.execute(select(meta.c.key, meta.c.value))}
+        if "key_check" not in rows:
+            check = base64.b64encode(sealer.seal(KEY_CHECK_PLAINTEXT, KEY_CHECK_PURPOSE)).decode()
+            connection.execute(meta.insert(), [{"key": "key_check", "value": check},
+                                               {"key": "workspace_id", "value": workspace_id}])
+            return
+    try:
+        sealer.open(base64.b64decode(rows["key_check"]), KEY_CHECK_PURPOSE)
+    except SealError as error:
+        raise StoreError("store key does not match this store") from error
+    if rows.get("workspace_id") != workspace_id:
+        raise StoreError("store belongs to a different workspace")
+
+
+def integrity_ok(engine: Engine) -> bool:
+    with engine.connect() as connection:
+        if connection.exec_driver_sql("PRAGMA integrity_check").scalar() != "ok":
+            return False
+        return not connection.execute(text("PRAGMA foreign_key_check")).fetchall()

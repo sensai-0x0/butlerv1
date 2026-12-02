@@ -35,9 +35,11 @@ import Testing
 
     @Test func swiftBuiltEventsCarryTheCanonicalHash() throws {
         let payload = GoalDecidedPayload(decision: "approved", stepCount: 4)
-        let event = try SupervisorEvent(occurredAt: Date(timeIntervalSince1970: 0), workspaceId: "ws-local",
-                                        correlationId: "corr-1", payload: .goalDecided(payload))
-        #expect(event.hashIsValid && event.occurredAt == "1970-01-01T00:00:00Z")
+        let event = try SupervisorEvent(occurredAt: Date(timeIntervalSince1970: 0.25), workspaceId: "ws-local",
+                                        correlationId: "corr-1", objects: [.init(.goal, "goal-1")],
+                                        payload: .goalDecided(payload))
+        #expect(event.hashIsValid && event.occurredAt == "1970-01-01T00:00:00.250Z")
+        #expect(event.objects == [.init(.goal, "goal-1")])
         let json = String(decoding: try SupervisorCanonical.encoder().encode(payload), as: UTF8.self)
         #expect(json == #"{"decision":"approved","step_count":4}"#)
     }

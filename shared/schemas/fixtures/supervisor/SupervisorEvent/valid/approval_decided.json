@@ -10,6 +10,16 @@
   "workspace_id": "ws-local",
   "correlation_id": "corr-1",
   "sensitivity": "internal",
+  "objects": [
+    {
+      "object_type": "session",
+      "object_id": "sess-1"
+    },
+    {
+      "object_type": "turn",
+      "object_id": "turn-1"
+    }
+  ],
   "payload": {
     "proposal_id": "prop-1",
     "proposal_version": 1,

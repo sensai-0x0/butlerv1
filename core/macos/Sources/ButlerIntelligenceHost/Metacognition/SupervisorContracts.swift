@@ -27,10 +27,10 @@ public enum SupervisorCanonical {
         SHA256.hash(data: try encoder().encode(value)).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// RFC 3339 UTC with a `Z` suffix and no fractional seconds, as the Supervisor emits.
+    /// RFC 3339 UTC with millisecond precision and a `Z` suffix, so events within one turn order correctly.
     public static func timestamp(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.string(from: date)
     }
 }
@@ -202,6 +202,18 @@ public enum SupervisorEventPayload: Sendable, Equatable {
 
 // MARK: - Event envelope
 
+/// An identity only Butler.app knows, hashed with an installation key; a process-mining case (S2).
+public struct SupervisorObjectRef: Codable, Sendable, Equatable, Hashable {
+    public enum Kind: String, Codable, Sendable { case session, turn, conversation, lesson, goal }
+    public var objectType: Kind
+    public var objectId: String
+
+    public init(_ objectType: Kind, _ objectId: String) {
+        self.objectType = objectType
+        self.objectId = objectId
+    }
+}
+
 public struct SupervisorEvent: Codable, Sendable, Equatable {
     public var eventId: String
     public var schemaVersion: String = "1"
@@ -217,19 +229,22 @@ public struct SupervisorEvent: Codable, Sendable, Equatable {
     public var causationId: String?
     public var sourceVersion: String?
     public var sensitivity: String
+    public var objects: [SupervisorObjectRef] = []
     public var payload: SupervisorEventPayload
     public var payloadHash: String
 
     enum CodingKeys: String, CodingKey {
         case eventId, schemaVersion, eventType, occurredAt, recordedAt, actorType, actorId, subjectType, subjectId,
-             domain, workspaceId, correlationId, causationId, sourceVersion, sensitivity, payload, payloadHash
+             domain, workspaceId, correlationId, causationId, sourceVersion, sensitivity, objects, payload, payloadHash
     }
 
     /// Builds an event whose `payload_hash` is computed here, so producers cannot get it wrong.
     public init(eventId: String = UUID().uuidString.lowercased(), occurredAt: Date, recordedAt: Date = Date(),
                 actorType: String = "butler_app", actorId: String = "butler-app", domain: String = "product_runtime",
                 workspaceId: String, correlationId: String, causationId: String? = nil, sourceVersion: String? = nil,
-                sensitivity: String = "internal", payload: SupervisorEventPayload) throws {
+                sensitivity: String = "internal", objects: [SupervisorObjectRef] = [],
+                payload: SupervisorEventPayload) throws {
+        self.objects = objects
         self.eventId = eventId
         self.occurredAt = SupervisorCanonical.timestamp(occurredAt)
         self.recordedAt = SupervisorCanonical.timestamp(recordedAt)
@@ -261,6 +276,7 @@ public struct SupervisorEvent: Codable, Sendable, Equatable {
         causationId = try c.decodeIfPresent(String.self, forKey: .causationId)
         sourceVersion = try c.decodeIfPresent(String.self, forKey: .sourceVersion)
         sensitivity = try c.decode(String.self, forKey: .sensitivity)
+        objects = try c.decodeIfPresent([SupervisorObjectRef].self, forKey: .objects) ?? []
         payloadHash = try c.decode(String.self, forKey: .payloadHash)
         payload = try Self.decodePayload(try c.decode(String.self, forKey: .eventType), from: c)
     }
@@ -299,6 +315,7 @@ public struct SupervisorEvent: Codable, Sendable, Equatable {
         try c.encodeIfPresent(causationId, forKey: .causationId)
         try c.encodeIfPresent(sourceVersion, forKey: .sourceVersion)
         try c.encode(sensitivity, forKey: .sensitivity)
+        try c.encode(objects, forKey: .objects)
         try payload.encodeValue(to: &c)
         try c.encode(payloadHash, forKey: .payloadHash)
     }

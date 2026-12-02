@@ -114,6 +114,15 @@
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
         },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
           "title": "Payload Hash",
@@ -287,6 +296,15 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
         },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
@@ -495,6 +513,15 @@
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
         },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
           "title": "Payload Hash",
@@ -676,6 +703,15 @@
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
         },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
+        },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
           "title": "Payload Hash",
@@ -831,6 +867,15 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
         },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
@@ -999,6 +1044,15 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
         },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
@@ -1173,6 +1227,15 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
         },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
@@ -1394,6 +1457,34 @@
       "title": "ModelCallPayload",
       "type": "object"
     },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "description": "An identity only Butler.app knows (hashed with an installation key), used as a process-mining case.\n\nIdentities derivable from the payload (profile, model, bundle, prompt, proposal, deployment, suite, tool) are\nadded by the process-log projector and are not repeated here.",
+      "properties": {
+        "object_type": {
+          "enum": [
+            "session",
+            "turn",
+            "conversation",
+            "lesson",
+            "goal"
+          ],
+          "title": "Object Type",
+          "type": "string"
+        },
+        "object_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Object Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_type",
+        "object_id"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
     "Sensitivity": {
       "enum": [
         "public",
@@ -1552,6 +1643,15 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
         },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
@@ -1713,6 +1813,15 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
         },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",
@@ -2007,6 +2116,15 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "maxItems": 8,
+          "title": "Objects",
+          "type": "array"
         },
         "payload_hash": {
           "pattern": "^[0-9a-f]{64}$",

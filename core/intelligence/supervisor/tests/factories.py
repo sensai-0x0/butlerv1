@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 from typing import Any
 
 from butler_supervisor.domain.governance import audit_entry_hash
@@ -25,6 +26,7 @@ def envelope(event_type: str, payload: dict[str, Any], **overrides: Any) -> dict
         "event_id": f"evt-{event_type.replace('.', '-')}-1", "schema_version": "1", "event_type": event_type,
         "occurred_at": T0, "recorded_at": T1, "actor_type": "butler_app", "actor_id": "butler-app",
         "domain": "product_runtime", "workspace_id": WS, "correlation_id": "corr-1", "sensitivity": "internal",
+        "objects": [{"object_type": "session", "object_id": "sess-1"}, {"object_type": "turn", "object_id": "turn-1"}],
         "payload": payload, "payload_hash": sha256_hex(payload),
     }
     return event | overrides
@@ -56,7 +58,8 @@ PAYLOADS: dict[str, dict[str, Any]] = {
 
 
 def event(event_type: str = "model.call", **overrides: Any) -> dict[str, Any]:
-    return envelope(event_type, PAYLOADS[event_type], **overrides)
+    """A fresh copy every call: tests may mutate it without leaking into the shared PAYLOADS."""
+    return envelope(event_type, copy.deepcopy(PAYLOADS[event_type]), **overrides)
 
 
 def evidence(evidence_id: str = "ev-1", source_type: str = "event", source_id: str = "evt-model-call-1") -> dict:

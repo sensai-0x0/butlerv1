@@ -142,6 +142,20 @@ class DeploymentRecordedPayload(StrictModel):
     previous_bundle_version: Sha256 | None = None
 
 
+ObjectRefType = Literal["session", "turn", "conversation", "lesson", "goal"]
+
+
+class ObjectRef(StrictModel):
+    """An identity only Butler.app knows (hashed with an installation key), used as a process-mining case.
+
+    Identities derivable from the payload (profile, model, bundle, prompt, proposal, deployment, suite, tool) are
+    added by the process-log projector and are not repeated here.
+    """
+
+    object_type: ObjectRefType
+    object_id: Id
+
+
 class _EventEnvelope(StrictModel):
     event_id: Id
     schema_version: Literal["1"] = "1"
@@ -157,10 +171,13 @@ class _EventEnvelope(StrictModel):
     causation_id: Id | None = None
     source_version: VersionId | None = None
     sensitivity: Sensitivity
+    objects: tuple[ObjectRef, ...] = Field(default=(), max_length=8)
     payload_hash: Sha256
 
     @model_validator(mode="after")
     def _payload_hash_matches(self) -> _EventEnvelope:
+        if len({(o.object_type, o.object_id) for o in self.objects}) != len(self.objects):
+            raise ValueError("objects must be unique")
         expected = sha256_hex(self.payload.model_dump(mode="json", exclude_none=True))  # type: ignore[attr-defined]
         if self.payload_hash != expected:
             raise ValueError("payload_hash does not match the canonical payload")
