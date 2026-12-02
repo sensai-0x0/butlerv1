@@ -167,6 +167,21 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 
 ---
 
+## P8 — Supervisor: governed metacognition for the in-app AI
+
+Source: `docs/supervisor/TASKS.md` and `DOSSIER.md` (each opens with a Butler mapping). Decisions: ADR-0007 to ADR-0010. Rules: `.agents/rules/supervisor.md`. Built in phases S0–S9 as a vertical slice; the specialist auditors (TASKS P4.1–P4.3, P4.5), blinded evaluators, real-provider replay, dashboard, SLOs and pilot are later waves.
+
+- [x] **S0 Constitution and ADRs:** `CHARTER.md`, `AUTHORITY.md`, `THREAT-MODEL.md`, `DATA-CLASSIFICATION.md`, `OWNERSHIP.md`, `policy.json` (+ `SupervisorPolicy.schema.json`), ADR-0007 to ADR-0010. *Exit gate: human review of the charter and authority matrix before any code.*
+- [ ] **S1 Contracts:** `shared/schemas/supervisor/` (events, evidence, reflection, finding, proposal, experiment, approval, deployment, audit, memory record, behaviour bundle, protocol) and runtime additions (`supervision`, `card`, `reflection`, `bundleVersion`, `memoryTier`), with fixtures, Pydantic export, parity tests and Swift mirrors.
+- [ ] **S2 Sovereign store:** `butler_supervisor` package; SQLite + FTS5, SQLAlchemy 2, Alembic; sealed evidence; append-only hash-chained audit; provenance; backup, restore, doctor.
+- [ ] **S3 Product memory tiers, per-turn supervision, card and lessons:** retrieval plan, tier quota, `reflect.card`, `ReasoningCardView`, `LessonCenter`, migration v7.
+- [ ] **S4 Observation and ingestion:** event taxonomy v1, Swift outbox, `SupervisorProcess`, idempotent ingestion with allow-list redaction, health report.
+- [ ] **S5 Reflection and supervisor memory:** evidence bundles, `supervise.reflect`, epistemic rules, finding lifecycle, memory writer and retrieval, triggers and budget, `supervisor_reflection` eval.
+- [ ] **S6 Proposals and experiments:** proposal state machine, behaviour bundles and `--bundle`, baseline-versus-candidate replay, protected evals manifest.
+- [ ] **S7 Governance:** review sheet, LocalAuthentication, Ed25519 approvals, promotion, guardrail monitoring, pre-authorised rollback.
+- [ ] **S8 Repo review and CLI:** `butler-supervisor` CLI; `audit architecture` from an opt-in pre-push hook and a read-only CI job.
+- [ ] **S9 Slice acceptance:** end-to-end observe → reflect → find → propose → experiment → approve → promote → monitor → roll back → audit → restore; reviews by `security-reviewer`, `ux-reviewer`, `architect`.
+
 ## Later (explicitly out of scope until the pilot asks for it)
 
 - Second cloud adapter and local adapter (Ollama). The `ModelProvider` interface already allows both.

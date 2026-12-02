@@ -58,6 +58,8 @@ Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shel
 
 **Exception (ADR-0001, ADR-0002):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
 
+**Supervisor (ADR-0007 to ADR-0010, Proposed):** the metacognitive Supervisor (`core/intelligence/supervisor/`, package `butler_supervisor`) is in scope, off by default, behind cloud consent. It is the one narrow exception to Swift-only storage: it owns `supervisor.sqlite` for supervisory data only. It never reads product memory, never holds provider keys, and never approves or promotes anything; Swift does that after Touch ID. See `docs/supervisor/` and `.agents/rules/supervisor.md`.
+
 ## MVP architecture (from the architecture guide)
 
 A single TypeScript VS Code extension running in the desktop Extension Host. Two workflows — **Open related test** and **Open your usual next file** — share one two-step contract: **reveal** (`Butler · 1` status-bar chip or `butler.showSuggestion` command → one native Quick Pick) then **decide** (Open / Dismiss; Esc cancels without dismissing or teaching).

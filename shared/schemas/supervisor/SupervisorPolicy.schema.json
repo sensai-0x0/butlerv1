@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.local/schemas/supervisor/SupervisorPolicy.schema.json",
+  "title": "SupervisorPolicy",
+  "description": "Human-owned constitution for the Butler Supervisor (docs/supervisor/AUTHORITY.md). Butler.app pins its sha256; the Supervisor reads a verified mirror and can never write it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "modes", "approvalClasses", "refusedChangeAreas", "budgets", "retentionDays", "autonomyProgression", "protectedPaths"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "modes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observe", "reflect", "experiment", "governed_improvement"],
+      "properties": {
+        "observe": {"$ref": "#/$defs/mode"},
+        "reflect": {"$ref": "#/$defs/mode"},
+        "experiment": {"$ref": "#/$defs/mode"},
+        "governed_improvement": {"$ref": "#/$defs/mode"}
+      }
+    },
+    "approvalClasses": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/approvalClass"}
+    },
+    "refusedChangeAreas": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z_]+$"}
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["superviseCallsPerDay", "reflectionMinIntervalMinutes", "experimentCasesMax", "experimentTimeoutSeconds"],
+      "properties": {
+        "superviseCallsPerDay": {"type": "integer", "minimum": 0, "maximum": 500},
+        "reflectionMinIntervalMinutes": {"type": "integer", "minimum": 1},
+        "experimentCasesMax": {"type": "integer", "minimum": 1, "maximum": 5000},
+        "experimentTimeoutSeconds": {"type": "integer", "minimum": 1, "maximum": 3600}
+      }
+    },
+    "retentionDays": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["events", "reflectionsAfterSupersede", "governance"],
+      "properties": {
+        "events": {"type": "integer", "minimum": 1},
+        "reflectionsAfterSupersede": {"type": "integer", "minimum": 1},
+        "governance": {"type": ["integer", "null"], "minimum": 1, "description": "null = keep indefinitely"}
+      }
+    },
+    "autonomyProgression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["experimentRequiresReflectDays", "experimentRequiresEvidenceCompleteness"],
+      "properties": {
+        "experimentRequiresReflectDays": {"type": "integer", "minimum": 0},
+        "experimentRequiresEvidenceCompleteness": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "protectedPaths": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "string",
+      "enum": [
+        "ingest_events", "read_supervisor_data", "write_reflections", "write_findings", "write_supervisor_memory",
+        "model_call", "create_proposals", "run_experiments", "request_approval", "request_rollback"
+      ]
+    },
+    "mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed"],
+      "properties": {
+        "allowed": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/operation"}}
+      }
+    },
+    "approvalClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["promotableInApp", "approvers", "authentication", "approvalTtlHours", "experimentRequired", "rollback"],
+      "properties": {
+        "promotableInApp": {"type": "boolean"},
+        "approvers": {"type": "integer", "minimum": 1, "maximum": 3},
+        "authentication": {"type": "string", "enum": ["local_authentication"]},
+        "approvalTtlHours": {"type": "integer", "minimum": 1, "maximum": 168},
+        "experimentRequired": {"type": "boolean"},
+        "rollback": {"type": "string", "enum": ["pre_authorised", "restore_previous_row", "repository"]},
+        "guardrails": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["metric", "comparator", "threshold", "windowTurns"],
+            "properties": {
+              "metric": {"type": "string", "enum": ["error_rate", "card_invalid_rate", "low_confidence_rate", "p95_first_event_ms", "retry_rate", "cost_micros_per_turn"]},
+              "comparator": {"type": "string", "enum": ["max_increase_abs", "max_increase_ratio", "max_value"]},
+              "threshold": {"type": "number", "minimum": 0},
+              "windowTurns": {"type": "integer", "minimum": 5, "maximum": 1000}
+            }
+          }
+        }
+      }
+    }
+  }
+}
