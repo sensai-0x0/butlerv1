@@ -27,6 +27,8 @@ Every arrow has a guard. Observation is structural and explicit (page structure,
 
 The bridge protocol itself lives with its schemas in [`shared/bridge/`](../../shared/bridge/README.md).
 
+**Two things share this name.** These docs describe Butler, the product. The [`engineering-intelligence/`](../../engineering-intelligence/README.md) package at the repo root is the memory of the *agents that build Butler*: it captures sessions, proposes knowledge for human approval, and retrieves it for later work (governed by `.agents/rules/engineering-intelligence.md`). Its ADR tooling writes to [adr/](adr/README.md) here, so architecture decisions have one home.
+
 ## Status
 
 | Capability | State |

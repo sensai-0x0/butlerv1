@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Architecture Decision Record lifecycle for Butler: create, list, and transition ADRs
-under docs/adr/. Agents create `Proposed` ADRs; only a human moves one to `Accepted`.
+under docs/engineering-intelligence/adr/. Agents create `Proposed` ADRs; only a human moves one to `Accepted`.
 
 Usage:
   python3 adr.py new --title "..." --context "..." --decision "..." --consequences "..." [--supersedes 3]
@@ -17,7 +17,7 @@ from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-ADR_DIR = REPO_ROOT / "docs" / "adr"
+ADR_DIR = REPO_ROOT / "docs" / "engineering-intelligence" / "adr"
 STATUSES = ("proposed", "accepted", "rejected", "deprecated", "superseded")
 HUMAN_ONLY = {"accepted", "rejected", "deprecated"}
 AGENT_PREFIXES = ("agent:", "subagent:", "claude", "hook:")

@@ -1,6 +1,6 @@
-# 0006. Butler for Mac owns memory and consent; Chrome mirrors
+# ADR-0006: Butler for Mac owns memory and consent; Chrome mirrors
 
-- **Status:** Accepted (recording an existing decision)
+- **Status:** Proposed
 - **Date:** 2026-12-02
 
 ## Context

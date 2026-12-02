@@ -1,6 +1,6 @@
-# 0002. Mac pushes consent; Chrome syncs activity by revision and saved recordings by outbox
+# ADR-0002: Mac pushes consent; Chrome syncs activity by revision and saved recordings by outbox
 
-- **Status:** Accepted
+- **Status:** Proposed
 - **Date:** 2026-12-02
 
 ## Context

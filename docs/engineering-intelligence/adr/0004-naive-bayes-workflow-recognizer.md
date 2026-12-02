@@ -1,6 +1,6 @@
-# 0004. Name runs with an exported naive Bayes table, derived at read time
+# ADR-0004: Name runs with an exported naive Bayes table, derived at read time
 
-- **Status:** Accepted
+- **Status:** Proposed
 - **Date:** 2026-12-02
 
 ## Context

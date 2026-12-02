@@ -1,6 +1,6 @@
-# 0007. Both surfaces use the system font
+# ADR-0007: Both surfaces use the system font
 
-- **Status:** Accepted
+- **Status:** Proposed
 - **Date:** 2026-12-02
 
 ## Context

@@ -1,6 +1,6 @@
-# NNNN. Title in sentence case
+# ADR-NNNN: Title in sentence case
 
-- **Status:** Proposed | Accepted | Superseded by NNNN
+- **Status:** Proposed (only a person sets Accepted, Rejected or Deprecated)
 - **Date:** YYYY-MM-DD
 
 ## Context

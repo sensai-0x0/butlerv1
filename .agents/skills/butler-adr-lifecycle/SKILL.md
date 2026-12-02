@@ -1,7 +1,7 @@
 ---
 name: butler-adr-lifecycle
 description: >-
-  Create, list, accept, and supersede Architecture Decision Records in docs/adr/,
+  Create, list, accept, and supersede Architecture Decision Records in docs/engineering-intelligence/adr/,
   and mirror accepted decisions into engineering knowledge so agents retrieve
   them. Use for architecturally significant choices — new bridge message types,
   storage or schema changes, permissions, cross-surface flows, new dependencies —
@@ -13,7 +13,7 @@ description: >-
 `Proposed → Accepted | Rejected`, then later `Deprecated` or `Superseded by ADR-NNNN`. Agents draft; humans decide.
 
 ## Composed Tools & Relationships
-- **Script:** `scripts/adr.py` (stdlib only), which manages `docs/adr/NNNN-slug.md`.
+- **Script:** `scripts/adr.py` (stdlib only), which manages `docs/engineering-intelligence/adr/NNNN-slug.md`.
 - **Mirrors into:** `butler-memory-curation` as `decision/*` knowledge, so hooks surface accepted ADRs.
 - **Called by:** `butler-task-planning`, `.claude/agents/architect.md`.
 
@@ -38,7 +38,7 @@ description: >-
    ```bash
    PYTHONPATH=engineering-intelligence/src python3 -m butler_intelligence propose --kind decision \
      --key decision/adr-0007 --title "ADR-0007: Bridge frames capped at 1 MiB" \
-     --body "<decision + the one-line why>" --evidence doc:docs/adr/0007-bridge-frames-capped-at-1-mib.md \
+     --body "<decision + the one-line why>" --evidence doc:docs/engineering-intelligence/adr/0007-bridge-frames-capped-at-1-mib.md \
      --proposed-by agent:<name>
    ```
    For a superseding ADR, use `butler-intel supersede decision/adr-<old>` instead, so the lineage is kept.

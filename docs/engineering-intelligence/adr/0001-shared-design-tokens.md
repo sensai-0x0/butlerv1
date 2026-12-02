@@ -1,6 +1,6 @@
-# 0001. One token file generates the Chrome and Mac themes
+# ADR-0001: One token file generates the Chrome and Mac themes
 
-- **Status:** Accepted
+- **Status:** Proposed
 - **Date:** 2026-12-02
 
 ## Context

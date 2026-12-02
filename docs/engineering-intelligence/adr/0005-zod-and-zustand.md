@@ -1,6 +1,6 @@
-# 0005. Zod validates every boundary; Zustand holds extension state
+# ADR-0005: Zod validates every boundary; Zustand holds extension state
 
-- **Status:** Accepted
+- **Status:** Proposed
 - **Date:** 2026-12-02
 
 ## Context

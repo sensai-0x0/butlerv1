@@ -1,6 +1,6 @@
-# 0003. `shared/bridge/` is the protocol source of truth, with closed schemas and shared fixtures
+# ADR-0003: `shared/bridge/` is the protocol source of truth, with closed schemas and shared fixtures
 
-- **Status:** Accepted
+- **Status:** Proposed
 - **Date:** 2026-12-02
 
 ## Context
