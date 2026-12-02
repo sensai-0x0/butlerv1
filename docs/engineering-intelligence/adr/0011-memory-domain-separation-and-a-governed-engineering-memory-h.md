@@ -1,6 +1,6 @@
 # ADR-0011: Memory domain separation and a governed engineering memory hierarchy on PostgreSQL
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-02)
 - **Date:** 2026-12-02
 - **Deciders:** _pending human review_
 - **Related:** ADR-0006 (Mac owns product memory), ADR-0010 (goal memory is a product store)

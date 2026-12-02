@@ -1,6 +1,6 @@
 # ADR-0013: Three memory loops: fast decisions, session lessons, phase insights
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-02)
 - **Date:** 2026-12-02
 - **Deciders:** _pending human review_
 

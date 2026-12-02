@@ -1,6 +1,6 @@
 # ADR-0012: Agent autonomy grows by capability, behind explicit approval boundaries
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-02)
 - **Date:** 2026-12-02
 - **Deciders:** _pending human review_
 - **Related:** ADR-0008 (Guided Goals: blueprints are data, the state machine decides), ADR-0011 (engineering memory roles)
