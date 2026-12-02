@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "modes": {
+    "observe": {"allowed": ["ingest_events", "read_supervisor_data"]},
+    "reflect": {"allowed": ["ingest_events", "read_supervisor_data", "write_reflections", "write_findings", "write_supervisor_memory", "model_call", "create_proposals"]},
+    "experiment": {"allowed": ["ingest_events", "read_supervisor_data", "write_reflections", "write_findings", "write_supervisor_memory", "model_call", "create_proposals", "run_experiments"]},
+    "governed_improvement": {"allowed": ["ingest_events", "read_supervisor_data", "write_reflections", "write_findings", "write_supervisor_memory", "model_call", "create_proposals", "run_experiments", "request_approval", "request_rollback"]}
+  },
+  "approvalClasses": {
+    "bundle.low": {
+      "promotableInApp": true, "approvers": 1, "authentication": "local_authentication", "approvalTtlHours": 24,
+      "experimentRequired": true, "rollback": "pre_authorised",
+      "guardrails": [
+        {"metric": "error_rate", "comparator": "max_increase_abs", "threshold": 0.02, "windowTurns": 50},
+        {"metric": "low_confidence_rate", "comparator": "max_increase_abs", "threshold": 0.10, "windowTurns": 50}
+      ]
+    },
+    "bundle.routing": {
+      "promotableInApp": true, "approvers": 1, "authentication": "local_authentication", "approvalTtlHours": 24,
+      "experimentRequired": true, "rollback": "pre_authorised",
+      "guardrails": [
+        {"metric": "error_rate", "comparator": "max_increase_abs", "threshold": 0.02, "windowTurns": 50},
+        {"metric": "p95_first_event_ms", "comparator": "max_increase_ratio", "threshold": 0.25, "windowTurns": 50},
+        {"metric": "cost_micros_per_turn", "comparator": "max_increase_ratio", "threshold": 0.50, "windowTurns": 50},
+        {"metric": "retry_rate", "comparator": "max_increase_abs", "threshold": 0.05, "windowTurns": 50}
+      ]
+    },
+    "bundle.prompt_select": {
+      "promotableInApp": true, "approvers": 1, "authentication": "local_authentication", "approvalTtlHours": 24,
+      "experimentRequired": true, "rollback": "pre_authorised",
+      "guardrails": [
+        {"metric": "error_rate", "comparator": "max_increase_abs", "threshold": 0.02, "windowTurns": 50},
+        {"metric": "card_invalid_rate", "comparator": "max_increase_abs", "threshold": 0.05, "windowTurns": 50},
+        {"metric": "retry_rate", "comparator": "max_increase_abs", "threshold": 0.05, "windowTurns": 50}
+      ]
+    },
+    "memory.lifecycle": {
+      "promotableInApp": true, "approvers": 1, "authentication": "local_authentication", "approvalTtlHours": 24,
+      "experimentRequired": false, "rollback": "restore_previous_row"
+    },
+    "repo": {
+      "promotableInApp": false, "approvers": 1, "authentication": "local_authentication", "approvalTtlHours": 168,
+      "experimentRequired": true, "rollback": "repository"
+    }
+  },
+  "refusedChangeAreas": [
+    "privacy", "consent", "credentials", "sensitivity_rules", "guardrails", "approval_classes", "audit_retention", "policy"
+  ],
+  "budgets": {
+    "superviseCallsPerDay": 20,
+    "reflectionMinIntervalMinutes": 30,
+    "experimentCasesMax": 500,
+    "experimentTimeoutSeconds": 300
+  },
+  "retentionDays": {"events": 180, "reflectionsAfterSupersede": 365, "governance": null},
+  "autonomyProgression": {"experimentRequiresReflectDays": 14, "experimentRequiresEvidenceCompleteness": 0.9},
+  "protectedPaths": [
+    "docs/supervisor/policy.json",
+    "docs/supervisor/CHARTER.md",
+    "docs/supervisor/AUTHORITY.md",
+    "core/intelligence/evals/",
+    "shared/schemas/supervisor/SupervisorPolicy.schema.json"
+  ]
+}
