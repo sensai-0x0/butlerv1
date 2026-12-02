@@ -75,6 +75,7 @@ public enum GoalPrompts {
     public static let instructions = """
     You help a person draft one section of a planning document. Use only the facts given. \
     When a fact is missing, write "To confirm:" and say what is needed. Do not invent figures, names or sources. \
+    Never write a number, price, date, percentage or count unless it appears in the facts; write "To confirm:" instead. \
     Do not give legal, tax, insurance or financial advice; say where a qualified professional should check. \
     Reply with the section text only: no preamble, no headings.
     """
@@ -98,13 +99,26 @@ public enum GoalPrompts {
         return String(parts.joined(separator: "\n\n").prefix(maxInputCharacters))
     }
 
-    /// Trims model chatter so only the section text remains.
-    public static func clean(_ output: String) -> String {
+    /// Trims model chatter so only the section text remains: a leading "Here is…" line and a
+    /// leading line that only repeats the section heading are dropped.
+    public static func clean(_ output: String, sectionTitle: String? = nil) -> String {
         var text = output.trimmingCharacters(in: .whitespacesAndNewlines)
         for prefix in ["Sure, ", "Sure! ", "Here is ", "Here's "] where text.hasPrefix(prefix) {
             if let newline = text.firstIndex(of: "\n") { text = String(text[text.index(after: newline)...]) }
         }
+        if let sectionTitle {
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            if let first = lines.first, isHeadingEcho(String(first), of: sectionTitle) {
+                text = lines.dropFirst().joined(separator: "\n")
+            }
+        }
         return text.trimmingCharacters(in: CharacterSet(charactersIn: "\"“” \n"))
+    }
+
+    /// "## Constraints:", "**Constraints**", and "Constraints" all echo the heading "Constraints".
+    public static func isHeadingEcho(_ line: String, of title: String) -> Bool {
+        let strip = CharacterSet(charactersIn: "#*_:-").union(.whitespaces)
+        return line.trimmingCharacters(in: strip).lowercased() == title.trimmingCharacters(in: strip).lowercased()
     }
 }
 
@@ -133,7 +147,7 @@ public struct ModelDraftAdapter: CapabilityAdapter {
                     instructions: GoalPrompts.instructions,
                     prompt: GoalPrompts.section(section, of: spec, request: request)
                 )
-                let text = GoalPrompts.clean(output)
+                let text = GoalPrompts.clean(output, sectionTitle: section.title)
                 guard !text.isEmpty else { continue }
                 sections.append(DocumentSection(id: section.id, text: String(text.prefix(DocumentSection.maxTextLength)),
                                                 provenance: .modelEstimate))

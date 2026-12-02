@@ -38,6 +38,20 @@ struct DraftRubricTests {
         #expect(score.overall < DraftRubric.passMark)
     }
 
+    @Test("a section that only echoes its heading or dangles is not complete (found in the live eval)")
+    func headingEchoIsIncomplete() throws {
+        let bp = try GoalFixtures.blueprint()
+        let req = try request(bp)
+        let echoed = [DocumentSection(id: "summary", text: "Summary", provenance: .modelEstimate),
+                      DocumentSection(id: "objectives", text: "The founder objectives include:", provenance: .modelEstimate)]
+        #expect(DraftRubric.score(echoed, spec: req.targets[0], request: req).completeness == 0)
+        #expect(GoalPrompts.isHeadingEcho("## Constraints:", of: "Constraints"))
+        #expect(GoalPrompts.isHeadingEcho("**constraints**", of: "Constraints"))
+        #expect(!GoalPrompts.isHeadingEcho("Constraints are tight", of: "Constraints"))
+        #expect(GoalPrompts.clean("## Summary\nWe help small firms.", sectionTitle: "Summary") == "We help small firms.")
+        #expect(GoalPrompts.clean("Summary", sectionTitle: "Summary").isEmpty, "a bare heading is dropped, not kept")
+    }
+
     @Test("a drop beyond the tolerance is a regression")
     func regression() {
         #expect(DraftRubric.isRegression(current: 0.84, previous: 0.9))

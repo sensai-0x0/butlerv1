@@ -25,7 +25,7 @@ public enum DraftRubric {
         _ sections: [DocumentSection], spec: GoalBlueprint.DocumentSpec, request: CapabilityRequest
     ) -> DraftScore {
         let byID = Dictionary(sections.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let present = spec.sections.filter { !(byID[$0.id]?.text.trimmingCharacters(in: .whitespaces).isEmpty ?? true) }
+        let present = spec.sections.filter { isSubstantive(byID[$0.id]?.text, title: $0.title) }
         let completeness = spec.sections.isEmpty ? 1 : Double(present.count) / Double(spec.sections.count)
         let drafted = sections.filter { $0.provenance == .modelEstimate || $0.provenance == .recommendation }
         let provenance = sections.isEmpty ? 0 : Double(drafted.count) / Double(sections.count)
@@ -37,6 +37,18 @@ public enum DraftRubric {
         let grounded = used.isEmpty ? 1 : Double(used.count - invented.count) / Double(used.count)
         return DraftScore(completeness: completeness, provenanceCoverage: provenance,
                           groundedFigures: grounded, inventedFigures: Array(Set(invented)).sorted())
+    }
+
+    /// Words needed beyond the heading for a section to count as written; a heading echo or a
+    /// dangling "include:" is not a section.
+    public static let minimumWords = 4
+
+    static func isSubstantive(_ text: String?, title: String) -> Bool {
+        guard let text else { return false }
+        let body = text.split(separator: "\n").filter { !GoalPrompts.isHeadingEcho(String($0), of: title) }
+            .joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        guard !body.hasSuffix(":") else { return false } // an introduction with nothing after it
+        return body.split(whereSeparator: \.isWhitespace).count >= minimumWords
     }
 
     /// Numbers with at least two digits (years, prices, counts), normalised ("1,500" → "1500").

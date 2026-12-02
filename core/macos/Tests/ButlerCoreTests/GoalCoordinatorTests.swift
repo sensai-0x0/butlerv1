@@ -208,6 +208,15 @@ struct GoalCoordinatorTests {
         #expect(try await repository.listDocuments(goalID: "goal-1").isEmpty)
     }
 
+    @Test("figures the user never gave are flagged when a draft lands")
+    func inventedFigureWarning() async throws {
+        let model = FakeGoalModel(reply: { _ in "Serves firms with fewer than 25 staff." })
+        let c = coordinator(adapters: [ModelDraftAdapter(capability: .draftSection, model: model)])
+        _ = try await activeGoal(c)
+        let (_, notes) = try await c.runTask(goalID: "goal-1", stageID: "discovery", taskID: "draft_brief").get()
+        #expect(notes == ["Check these figures in Business concept brief; they weren't in your answers: 25."])
+    }
+
     @Test("deleting a goal removes its documents")
     func delete() async throws {
         let repository = InMemoryGoalRepository()

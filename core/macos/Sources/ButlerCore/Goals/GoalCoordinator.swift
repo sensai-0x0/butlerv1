@@ -153,6 +153,17 @@ public actor GoalCoordinator {
         return await save(goal, blueprint: ws.blueprint, documents: ws.documents)
     }
 
+    /// Draft figures that appear nowhere in the task's inputs, so the user checks them before
+    /// confirming. On-device models can invent numbers (found in the live eval).
+    static func figureWarnings(_ output: CapabilityResult, request: CapabilityRequest, blueprint: GoalBlueprint) -> [String] {
+        output.drafts.keys.sorted().compactMap { docID in
+            guard let spec = blueprint.document(docID), let sections = output.drafts[docID] else { return nil }
+            let invented = DraftRubric.score(sections, spec: spec, request: request).inventedFigures
+            guard !invented.isEmpty else { return nil }
+            return "Check these figures in \(spec.name); they weren't in your answers: \(invented.joined(separator: ", "))."
+        }
+    }
+
     private func remember(_ goal: GoalInstance) async {
         guard await rememberGoals(), let episode = GoalEpisode.from(goal, nowMs: now()) else { return }
         try? await repository.saveEpisode(episode)
@@ -196,7 +207,8 @@ public actor GoalCoordinator {
         }
         let saved = await save(current.goal, blueprint: current.blueprint, documents: documents,
                                changed: Set(output.drafts.keys))
-        return saved.map { ($0, output.notes) }
+        let warnings = Self.figureWarnings(output, request: request, blueprint: current.blueprint)
+        return saved.map { ($0, output.notes + warnings) }
     }
 
     /// The user edits a section (`text`) or confirms drafted sections (`text == nil`).
