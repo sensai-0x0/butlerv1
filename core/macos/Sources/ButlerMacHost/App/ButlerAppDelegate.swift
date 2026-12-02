@@ -41,6 +41,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var onboardingPanel: ContextCardPanel?
     private var privacyWatch: AnyCancellable?
     private var enabledWatch: AnyCancellable?
+    private var goalCueUpdates: AnyCancellable?
 
     private let permission = AccessibilityPermission()
     private let appPolicy = AppPolicy()
@@ -97,6 +98,16 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         panelSettings.onOpenConsole = { [weak self] in
             self?.butlerPanel.hide()
             self?.openConsoleFromMenu()
+        }
+        panelSettings.onOpenGoal = { [weak self] in
+            guard let self, let cue = viewModel.goals.nextDecisionCue else { return }
+            butlerPanel.hide()
+            viewModel.studioSectionRequest = .goals
+            openConsoleFromMenu()
+            Task { await self.viewModel.goals.open(goalID: cue.goalID) }
+        }
+        goalCueUpdates = viewModel.goals.objectWillChange.sink { [weak self] _ in
+            Task { @MainActor in self?.panelSettings.setGoalCue(self?.viewModel.goals.nextDecisionCue?.text) }
         }
         // AXIsProcessTrusted() never prompts, so starting here keeps launch free of TCC prompts.
         assist.start()

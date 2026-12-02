@@ -201,6 +201,21 @@ struct ButlerPanelView: View {
                 }
             }
 
+            if case .idle = model.phase, model.instruction.isEmpty,
+               PanelGoalCue.isVisible(cue: settings.goalCue, panelIdle: true,
+                                      selectionAssistActive: assist.state != .dormant, paused: settings.paused),
+               let cue = settings.goalCue {
+                Button(action: settings.onOpenGoal) {
+                    Label(cue, systemImage: "flag")
+                        .font(ButlerStyle.caption)
+                        .foregroundStyle(ButlerStyle.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .help("Open this goal in the Studio")
+                .accessibilityHint("Opens the goal's decisions in Butler Studio")
+            }
+
             if case let .planned(plan) = model.phase {
                 PlanView(plan: plan, onConfirm: model.confirm, onCancel: model.reset)
             }

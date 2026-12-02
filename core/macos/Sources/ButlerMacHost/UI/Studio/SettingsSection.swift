@@ -110,6 +110,8 @@ struct SettingsSection: View {
                 }
             }
 
+            GoalsSettingsCard(goals: viewModel.goals)
+
             ButlerCard {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
                     SettingsHeading(title: "Chrome connection", systemName: "link")
@@ -150,6 +152,51 @@ struct SettingsSection: View {
                     .font(ButlerStyle.label)
                 }
             }
+        }
+    }
+}
+
+/// Guided Goals settings (guided-goals G6.8, ADR-0009, ADR-0010).
+struct GoalsSettingsCard: View {
+    @ObservedObject var goals: GoalsViewModel
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        ButlerCard {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
+                SettingsHeading(title: "Guided Goals", systemName: "flag.checkered")
+                Toggle(isOn: $goals.enabled) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
+                        Text("Guided Goals").font(ButlerStyle.title)
+                        Text("Plan multi-stage goals from blueprints. Turning this off hides Goals; nothing is deleted.")
+                            .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .toggleStyle(.switch)
+                HStack {
+                    Label("Drafting uses this Mac's on-device model only. Butler never sends goals to a cloud model.",
+                          systemImage: "cpu")
+                        .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    ButlerStatusPill(title: "On-device", systemName: "lock", tone: .success)
+                }
+                HStack {
+                    Text("\(goals.goals.count) goal\(goals.goals.count == 1 ? "" : "s") stored, encrypted, on this Mac")
+                        .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
+                    Spacer()
+                    Button("Delete all goal data…", role: .destructive) { confirmingDelete = true }
+                        .butlerButton(.destructive)
+                        .disabled(goals.goals.isEmpty)
+                }
+            }
+        }
+        .confirmationDialog("Delete all goal data?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete all goals and documents", role: .destructive) { Task { await goals.deleteAll() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes every goal, answer, and document version from this Mac. Exported files are kept.")
         }
     }
 }

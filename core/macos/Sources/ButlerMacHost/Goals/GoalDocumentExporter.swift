@@ -69,3 +69,14 @@ public actor GoalDocumentExporter {
         }
     }
 }
+
+/// Folders the user picked in the export panel this session. Picking a folder is the grant;
+/// SafeValidator still checks containment, traversal, and symlinks on every write.
+public actor ExportFolderGrants {
+    private var folders: [String] = []
+    public init() {}
+    public func grant(_ folder: String) {
+        if !folders.contains(folder) { folders.append(folder) }
+    }
+    public func list() -> [String] { folders }
+}

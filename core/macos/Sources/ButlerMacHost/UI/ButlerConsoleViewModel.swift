@@ -1,5 +1,6 @@
 import AppKit
 import ButlerCore
+import Combine
 import Foundation
 import SwiftUI
 
@@ -58,6 +59,11 @@ public final class ButlerConsoleViewModel: ObservableObject {
     public let notesConnector: LocalMarkdownNotesConnector
     public let projectsDB: LocalProjectsDatabaseConnector
     public let bridgeServer: BridgeServerActor?
+    /// Guided Goals (ADR-0008..0010): its own view model over the same encrypted store.
+    public let goals: GoalsViewModel
+    /// Lets other surfaces (the panel's goal cue) ask the Studio to show a section.
+    @Published var studioSectionRequest: StudioSection?
+    private var goalsChanges: AnyCancellable?
     private let mockLLM = MockLLMClient()
     private let geminiLLM: GeminiLLMClient
     private let clock = SystemClock()
@@ -80,6 +86,35 @@ public final class ButlerConsoleViewModel: ObservableObject {
         self.projectsDB = projectsDB
         self.bridgeServer = bridgeServer
         self.geminiLLM = GeminiLLMClient(keychain: keychain)
+        self.goals = Self.makeGoals(store: store, notesConnector: notesConnector)
+        // The Studio sidebar badge reads goal state, so goal changes redraw the console.
+        self.goalsChanges = goals.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+
+    private static func makeGoals(store: EncryptedStore, notesConnector: LocalMarkdownNotesConnector) -> GoalsViewModel {
+        let model = OnDeviceGoalModel()
+        let router = CapabilityRouter(adapters: [
+            ModelDraftAdapter(capability: .draftSection, model: model),
+            ModelDraftAdapter(capability: .summariseSources, model: model),
+            TemplateFillAdapter(), ChecklistAdapter(), ReconcileAdapter()
+        ])
+        let coordinator = GoalCoordinator(
+            repository: store, registry: BlueprintRegistry(source: BundleBlueprintSource()), router: router,
+            now: { Int64(Date().timeIntervalSince1970 * 1000) }
+        )
+        let grants = ExportFolderGrants()
+        let exporter = GoalDocumentExporter(authorizedFolders: {
+            await grants.list() + notesConnector.listAuthorizedFolders()
+        })
+        let clock = SystemClock()
+        let goals = GoalsViewModel(coordinator: coordinator, exporter: exporter) { type, summary in
+            try? await store.appendAuditEvent(AuditEvent(
+                eventID: UUID().uuidString, timestamp: clock.iso8601Now(),
+                eventType: type, actor: "user", summary: summary
+            ))
+        }
+        goals.grantFolder = { folder in await grants.grant(folder) }
+        return goals
     }
 
     public func bootstrap() async {
@@ -95,6 +130,8 @@ public final class ButlerConsoleViewModel: ObservableObject {
         }
         await syncNativeMessagingHosts()
         await refreshPersistedViews()
+        goals.didRecordAudit = { [weak self] in await self?.refreshPersistedViews() }
+        await goals.refresh()
     }
 
     private func refreshPersistedViews() async {

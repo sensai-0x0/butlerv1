@@ -19,9 +19,13 @@ public final class GoalsViewModel: ObservableObject {
     }
 
     public let blueprints: [GoalBlueprint]
+    /// Records a folder the user picked in the export panel (the panel pick is the grant).
+    public var grantFolder: (@Sendable (String) async -> Void)?
+    /// Called after an audit event is recorded, so Activity can refresh.
+    public var didRecordAudit: (@MainActor () async -> Void)?
     private let coordinator: GoalCoordinator
     private let exporter: GoalDocumentExporter
-    private let audit: @Sendable (_ type: String, _ summary: String) async -> Void
+    private let recordAudit: @Sendable (_ type: String, _ summary: String) async -> Void
     private let defaults: UserDefaults
 
     public init(
@@ -30,7 +34,7 @@ public final class GoalsViewModel: ObservableObject {
     ) {
         self.coordinator = coordinator
         self.exporter = exporter
-        self.audit = audit
+        self.recordAudit = audit
         self.defaults = defaults
         self.blueprints = coordinator.blueprints
         self.enabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
@@ -53,6 +57,11 @@ public final class GoalsViewModel: ObservableObject {
         }.sorted { ($0.1, $0.0.updatedAtMs) > ($1.1, $1.0.updatedAtMs) }
         guard enabled, let (goal, count) = ranked.first else { return nil }
         return (goal.id, "\(goal.title) · \(count) decision\(count == 1 ? "" : "s") waiting")
+    }
+
+    private func audit(_ type: String, _ summary: String) async {
+        await recordAudit(type, summary)
+        await didRecordAudit?()
     }
 
     public func blueprint(for goal: GoalInstance) -> GoalBlueprint? {
@@ -119,7 +128,8 @@ public final class GoalsViewModel: ObservableObject {
 
     /// Writes the document after the user approved the export preview. Returns the file path.
     @discardableResult
-    public func export(documentID: String, folder: String) async -> String? {
+    public func export(documentID: String, folder: String, pickedByUser: Bool = false) async -> String? {
+        if pickedByUser { await grantFolder?(folder) }
         guard let ws = workspace, let spec = ws.blueprint.document(documentID),
               let version = ws.documents[documentID]?.latest?.number else { return nil }
         let markdown = DocumentExport.markdown(documentID: documentID, documents: ws.documents,

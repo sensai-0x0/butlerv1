@@ -8,11 +8,14 @@ struct LibrarySection: View {
     enum Mode: String, CaseIterable, Identifiable {
         case workflows = "Workflows"
         case projects = "Projects"
+        case blueprints = "Blueprints"
         var id: String { rawValue }
     }
 
     @ObservedObject var viewModel: ButlerConsoleViewModel
     @State private var libraryMode: Mode = .workflows
+    /// Starting a goal from a blueprint opens it in the Goals section.
+    var onStartGoal: (GoalBlueprint) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
@@ -110,6 +113,9 @@ struct LibrarySection: View {
                         }
                     }
                 }
+            case .blueprints:
+                // Reusable goal definitions live here; goals made from them live in Goals (G6.2).
+                BlueprintList(blueprints: viewModel.goals.blueprints, onStart: onStartGoal)
             }
         }
     }

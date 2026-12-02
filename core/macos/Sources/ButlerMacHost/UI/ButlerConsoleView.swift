@@ -47,13 +47,22 @@ public struct ButlerConsoleView: View {
         .onChange(of: viewModel.selectedTab) { _, tab in
             section = StudioNavigation.section(afterTabChange: tab, current: section)
         }
+        .onChange(of: viewModel.studioSectionRequest) { _, requested in
+            guard let requested else { return }
+            section = requested
+            viewModel.studioSectionRequest = nil
+        }
     }
 
     @ViewBuilder private var content: some View {
         switch section {
         case .workflow: WorkflowSection(viewModel: viewModel)
-        case .goals: GoalsSection()
-        case .library: LibrarySection(viewModel: viewModel)
+        case .goals: GoalsSection(goals: viewModel.goals)
+        case .library:
+            LibrarySection(viewModel: viewModel) { blueprint in
+                section = .goals
+                Task { await viewModel.goals.start(blueprintID: blueprint.id, title: blueprint.name) }
+            }
         case .activity: ActivitySection(viewModel: viewModel)
         case .settings: SettingsSection(viewModel: viewModel)
         }
@@ -68,7 +77,8 @@ public struct ButlerConsoleView: View {
         switch item {
         case .workflow: viewModel.activeCandidate == nil ? nil : "1"
         case .activity: viewModel.auditEvents.isEmpty ? nil : String(viewModel.auditEvents.count)
-        case .goals, .library, .settings: nil
+        case .goals: viewModel.goals.enabled && viewModel.goals.decisionCount > 0 ? String(viewModel.goals.decisionCount) : nil
+        case .library, .settings: nil
         }
     }
 }
