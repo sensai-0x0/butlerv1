@@ -6,7 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 # Runtime is stdlib-only on purpose: Claude Code hooks import this package
 # directly from src/ without a virtualenv, so it must never need an install.
-dependencies = []
+dependencies = [
+    "langsmith>=0.16.4",
+]
 
 [project.scripts]
 butler-intel = "butler_intelligence.cli:main"
