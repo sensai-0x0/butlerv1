@@ -35,7 +35,9 @@ public enum RuntimeCredentialAccount {
     public static let langSmithTracing = "langsmith"
 
     public static func account(for name: String) -> String? {
-        guard name.range(of: "^[a-z][a-z0-9_-]{0,31}$", options: .regularExpression) != nil else { return nil }
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789_-")
+        guard let first = name.first, first.isASCII, first.isLowercase, name.count <= 32,
+              name.allSatisfy({ allowed.contains($0) }) else { return nil }
         return name == langSmithTracing ? "butler.dev.langsmith.key" : "butler.provider.\(name).key"
     }
 }

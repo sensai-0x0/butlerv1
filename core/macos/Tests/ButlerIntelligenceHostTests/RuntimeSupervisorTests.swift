@@ -32,7 +32,7 @@ import Testing
             uvExecutable: URL(fileURLWithPath: "/opt/uv"), intelligencePackage: URL(fileURLWithPath: "/repo/core/intelligence"),
             provider: "anthropic", hostVersion: "1", tracing: tracing, inheritedEnvironment: ["LANGSMITH_API_KEY": "nope"]
         )
-        #expect(config.arguments.starts(with: ["run", "--project", "/repo/core/intelligence", "--quiet", "--extra", "tracing"]))
+        #expect(config.arguments.starts(with: ["run", "--project", "/repo/core/intelligence", "--locked", "--quiet", "--extra", "tracing"]))
         #expect(Array(config.arguments.suffix(4)) == [
             "--langsmith-project", "butler-runtime-dev",
             "--langsmith-workspace-id", "564f905b-013c-41a5-861c-fbce2a96eb54",

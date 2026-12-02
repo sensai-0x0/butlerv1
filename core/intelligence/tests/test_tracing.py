@@ -63,8 +63,8 @@ class RecordingSink:
     async def prepare(self) -> bool:
         return self.ready
 
-    def start_llm_span(self, *, name, inputs, metadata, tags):
-        record = {"name": name, "inputs": inputs, "metadata": metadata, "tags": tags}
+    def start_llm_span(self, *, name, inputs, metadata, tags, start_time=None):
+        record = {"name": name, "inputs": inputs, "metadata": metadata, "tags": tags, "start_time": start_time}
         self.spans.append(record)
         return RecordingSpan(record)
 
@@ -92,7 +92,7 @@ async def test_generate_records_one_shape_only_span() -> None:
     usage = response.usage
     assert span["outputs"]["usage_metadata"]["total_tokens"] == usage.input_tokens + usage.output_tokens
     assert span["outputs"]["finish_reason"] == "stop" and "latency_ms" in span["end_metadata"]
-    assert PROMPT not in json.dumps(span) and "You said" not in json.dumps(span)
+    assert PROMPT not in json.dumps(span, default=str) and "You said" not in json.dumps(span, default=str)
 
 
 async def test_include_content_is_explicit_opt_in() -> None:

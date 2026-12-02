@@ -114,7 +114,7 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 - [x] **P3.4 Runtime side**: credentials are held in memory per call and never cached to disk. Add a test asserting the secret never appears in stderr or trace output.
 - [x] **P3.5 `PermissionBroker.swift`**: answers which capabilities this session may propose, derived from `ToolRegistry` + consent (feeds P5).
 - [x] **P3.6 Sandbox the sidecar**: restricted working directory, no inherited fds except stdio, resource limits (memory/CPU time). Document the residual risk in `security.md`.
-- [ ] **P3.7** Run the `butler-security-audit` skill, then `security-reviewer`. Fix CRITICAL/HIGH findings before P4.
+- [x] **P3.7** Run the `butler-security-audit` skill, then `security-reviewer`. Fix CRITICAL/HIGH findings before P4. *(0 critical, 1 high, 3 medium, 11 low; all fixed with regression tests except the data-protection Keychain migration, which is deferred to D2. See security.md.)*
 
 ## P4 — Conversation service and first UI
 

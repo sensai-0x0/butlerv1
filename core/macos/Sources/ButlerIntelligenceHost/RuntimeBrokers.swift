@@ -1,15 +1,16 @@
 import ButlerCore
 import Foundation
 
-/// Answers `host.credentials.get` (P3.3). Grants a key only for the active provider while cloud
-/// consent is on, or the LangSmith tracing key when developer tracing was enabled at launch.
-/// Every decision is audit-logged by shape only; the key itself is never logged.
+/// Answers `host.credentials.get` (P3.3). Every grant requires cloud-inference consent: the active
+/// provider's key, or the LangSmith tracing key when the launch enabled developer tracing (tracing
+/// is egress too, so it never runs while consent is off). Decisions are audit-logged by shape only,
+/// with repeats collapsed; the key itself is never logged.
 public struct CredentialBroker: Sendable {
     public let activeProvider: String
     public let devTracingEnabled: Bool
     private let store: RuntimeSecretStore
     private let consent: CloudInferenceConsentStore
-    private let audit: RuntimeAuditSink?
+    private let audit: AuditThrottle?
 
     public init(activeProvider: String, devTracingEnabled: Bool = false, store: RuntimeSecretStore,
                 consent: CloudInferenceConsentStore, audit: RuntimeAuditSink? = nil) {
@@ -17,7 +18,14 @@ public struct CredentialBroker: Sendable {
         self.devTracingEnabled = devTracingEnabled
         self.store = store
         self.consent = consent
-        self.audit = audit
+        self.audit = audit.map { AuditThrottle(sink: $0) }
+    }
+
+    /// The tracing grant follows the launch configuration, so it cannot be enabled independently.
+    public init(activeProvider: String, launch: RuntimeLaunchConfiguration, store: RuntimeSecretStore,
+                consent: CloudInferenceConsentStore, audit: RuntimeAuditSink? = nil) {
+        self.init(activeProvider: activeProvider, devTracingEnabled: launch.tracing != nil, store: store,
+                  consent: consent, audit: audit)
     }
 
     public func credentials(params: [String: JSONValue]) async throws -> [String: JSONValue] {
@@ -29,13 +37,11 @@ public struct CredentialBroker: Sendable {
             guard devTracingEnabled else {
                 throw await refusal(.policyDenied, "Tracing is not enabled for this session.", name: name)
             }
-        } else {
-            guard name == activeProvider else {
-                throw await refusal(.policyDenied, "That provider is not active.", name: name)
-            }
-            guard await consent.cloudInferenceConsent().enabled else {
-                throw await refusal(.policyDenied, "Cloud inference is turned off in Butler's settings.", name: name)
-            }
+        } else if name != activeProvider {
+            throw await refusal(.policyDenied, "That provider is not active.", name: name)
+        }
+        guard await consent.cloudInferenceConsent().enabled else {
+            throw await refusal(.policyDenied, "Cloud inference is turned off in Butler's settings.", name: name)
         }
         let keyValue: String?
         do {
@@ -56,12 +62,22 @@ public struct CredentialBroker: Sendable {
     }
 }
 
-/// Which tools a runtime session may *propose* (P3.5). Derived from `ToolRegistry` + consent.
-/// Proposals still go through the full gate; this only limits what the model is offered.
+/// Which tools a runtime session may *propose* (P3.5). An explicit allow-list (fail closed)
+/// intersected with `ToolRegistry`, and nothing while consent is off. Proposals still go through
+/// the full gate; this only limits what the model is offered.
 public struct PermissionBroker: Sendable {
-    /// Human-only or out-of-scope capabilities that are never offered to a model (ADR-0004).
-    public static let neverProposable: Set<String> = ["memory.promote"]
-    public static let forbiddenPrefixes = ["email.send", "browser.navigate", "payment.", "database.delete", "shell.exec"]
+    /// Tools a model may propose. New tools are not proposable until added here deliberately.
+    /// Excluded on purpose: navigation (`web.open_url`, Gen 3) and human-only `memory.promote` (ADR-0004).
+    public static let modelProposable: Set<String> = [
+        "llm.extract_structured_data", "llm.summarize", "llm.draft_document", "llm.critique_draft", "llm.map_fields",
+        "notes.read_note", "notes.search_notes", "notes.create_note", "notes.append_to_note",
+        "database.describe_schema", "database.query_records", "database.read_page",
+        "database.create_page", "database.update_page_properties", "database.append_page_content",
+        "web.capture_selection", "web.read_page_context", "web.draft_content",
+    ]
+    /// Defence in depth on top of the allow-list.
+    public static let neverProposable: Set<String> = ["memory.promote", "web.open_url"]
+    public static let forbiddenPrefixes = ["email.", "browser.", "payment.", "database.delete", "database.drop", "shell."]
 
     private let registry: ToolRegistry
     private let consent: CloudInferenceConsentStore
@@ -75,7 +91,8 @@ public struct PermissionBroker: Sendable {
         guard await consent.cloudInferenceConsent().enabled else { return [] }
         return registry.toolsByName.values
             .filter { tool in
-                !Self.neverProposable.contains(tool.name)
+                Self.modelProposable.contains(tool.name)
+                    && !Self.neverProposable.contains(tool.name)
                     && !Self.forbiddenPrefixes.contains { tool.name.hasPrefix($0) }
             }
             .sorted { $0.name < $1.name }
@@ -117,5 +134,31 @@ public struct CloudInferenceRevocation: Sendable {
     public func consentChanged(to state: CloudInferenceConsentState) async {
         guard !state.enabled else { return }
         await supervisor.bumpGeneration()
+    }
+}
+
+/// Collapses repeated identical audit records (e.g. a runtime retry-storming credentials) so the
+/// audit store cannot be flooded; the first occurrence in each window is always recorded.
+actor AuditThrottle {
+    private let sink: RuntimeAuditSink
+    private let window: Duration
+    private var lastRecorded: [String: ContinuousClock.Instant] = [:]
+    private var suppressed: [String: Int] = [:]
+
+    init(sink: RuntimeAuditSink, window: Duration = .seconds(60)) {
+        self.sink = sink
+        self.window = window
+    }
+
+    func record(eventType: String, summary: String) async {
+        let key = eventType + "|" + summary
+        let now = ContinuousClock.now
+        if let last = lastRecorded[key], now - last < window {
+            suppressed[key, default: 0] += 1
+            return
+        }
+        let repeats = suppressed.removeValue(forKey: key) ?? 0
+        lastRecorded[key] = now
+        await sink.record(eventType: eventType, summary: repeats > 0 ? "\(summary) repeats=\(repeats)" : summary)
     }
 }

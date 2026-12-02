@@ -92,11 +92,15 @@ private func code(of error: Error) -> RuntimeErrorCode? {
         #expect(await store.reads.isEmpty)
     }
 
-    @Test func tracingKeyOnlyWhenDevTracingWasEnabledAndIndependentOfCloudConsent() async throws {
+    @Test func tracingKeyNeedsDevTracingAtLaunchAndCloudConsent() async throws {
         let (off, _, _, _) = broker(tracing: false)
         do { _ = try await off.credentials(params: ["provider": .string("langsmith")]); Issue.record("expected refusal") }
         catch { #expect(code(of: error) == .policyDenied) }
-        let (on, store, _, _) = broker(consent: false, tracing: true)
+        let (noConsent, noConsentStore, _, _) = broker(consent: false, tracing: true)
+        do { _ = try await noConsent.credentials(params: ["provider": .string("langsmith")]); Issue.record("expected refusal") }
+        catch { #expect(code(of: error) == .policyDenied) }
+        #expect(await noConsentStore.reads.isEmpty)
+        let (on, store, _, _) = broker(consent: true, tracing: true)
         let result = try await on.credentials(params: ["provider": .string("langsmith")])
         #expect(result["secret"] == .string(placeholder))
         #expect(await store.reads == ["butler.dev.langsmith.key"])

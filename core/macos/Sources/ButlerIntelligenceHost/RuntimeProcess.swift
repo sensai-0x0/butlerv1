@@ -14,6 +14,8 @@ public struct RuntimeLaunchConfiguration: Sendable {
     public var helloTimeout: Duration
     public var shutdownTimeout: Duration
     public var restart: RestartPolicy
+    /// Developer-only tracing this launch enables. `CredentialBroker` derives its tracing grant from it.
+    public private(set) var tracing: LangSmithTracingOptions?
 
     public init(
         executableURL: URL,
@@ -51,16 +53,23 @@ public struct RuntimeLaunchConfiguration: Sendable {
         tracing: LangSmithTracingOptions? = nil,
         inheritedEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) -> RuntimeLaunchConfiguration {
+        #if DEBUG
+        let tracing = tracing
+        #else
+        let tracing: LangSmithTracingOptions? = nil  // release builds never trace (ADR-0005)
+        #endif
         let extras = tracing == nil ? [] : ["--extra", "tracing"]
-        return RuntimeLaunchConfiguration(
+        var configuration = RuntimeLaunchConfiguration(
             executableURL: uvExecutable,
-            arguments: ["run", "--project", intelligencePackage.path, "--quiet"] + extras
+            arguments: ["run", "--project", intelligencePackage.path, "--locked", "--quiet"] + extras
                 + ["python", "-m", "butler_runtime", "--provider", provider]
                 + (tracing?.arguments ?? []) + extraArguments,
             workingDirectory: privateWorkingDirectory(),
             inheritedEnvironment: inheritedEnvironment,
             hostVersion: hostVersion
         )
+        configuration.tracing = tracing
+        return configuration
     }
 
     /// An owner-only (0700) scratch directory the runtime runs in (P3.6); created by the launcher.
@@ -144,6 +153,8 @@ public struct FoundationRuntimeLauncher: RuntimeLauncher {
             throw CocoaError(.fileWriteNoPermission)
         }
         try manager.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let owner = try manager.attributesOfItem(atPath: url.path)[.ownerAccountID] as? Int
+        guard owner == Int(getuid()) else { throw CocoaError(.fileWriteNoPermission) }
         try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
     }
 

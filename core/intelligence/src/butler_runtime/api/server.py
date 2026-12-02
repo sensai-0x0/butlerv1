@@ -84,7 +84,7 @@ class RuntimeServer:
     async def handle_frame(self, body: bytes) -> None:
         try:
             raw: Any = json.loads(body)
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
             await self._send_error(RuntimeFault(ErrorCode.INVALID_REQUEST, "Frame was not valid JSON."), None)
             return
         try:

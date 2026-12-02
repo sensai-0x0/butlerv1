@@ -29,8 +29,12 @@ Outputs carry `usage_metadata`, so LangSmith shows token counts. Inputs and outp
 
 ```sh
 # store the keys once, in your own terminal (macOS Keychain, never plaintext)
-security add-generic-password -U -s com.metacogna.butler -a butler.provider.anthropic.key -w
-security add-generic-password -U -s com.metacogna.butler -a butler.dev.langsmith.key -w   # prompts; not echoed
+# Butler for Mac's own items (production service). Prefer Settings → Cloud model for the Anthropic key.
+# -T "" trusts no app, so Butler asks you once ("Always Allow") and other processes can't read it silently.
+security add-generic-password -U -T "" -s com.metacogna.butler -a butler.dev.langsmith.key -w
+# The CLI harness uses its own service, so dev keys never share the production items.
+security add-generic-password -U -T "" -s com.metacogna.butler.dev -a butler.provider.anthropic.key -w
+security add-generic-password -U -T "" -s com.metacogna.butler.dev -a butler.dev.langsmith.key -w
 
 # runtime spawned by a dev build (Swift: LangSmithTracingOptions → developmentUV(tracing:)); the runtime
 # asks Butler for Mac for the tracing key over host.credentials.get (CredentialBroker, devTracingEnabled)

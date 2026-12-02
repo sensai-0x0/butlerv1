@@ -1,9 +1,11 @@
 """Developer-only Keychain access for the CLI harness (never used by the supervised runtime).
 
-Keys live in the login Keychain under the same service/account names Butler for Mac uses, so
-nothing is ever stored in plaintext. Store one (you are prompted for the value; it is not echoed):
+Developer keys live in the login Keychain under their own service, `com.metacogna.butler.dev`, so
+they never share an item with Butler for Mac's production keys. Nothing is stored in plaintext.
+Store one with an empty trusted-app list (`-T ""`), so every read prompts you instead of being
+silently readable by any process that can run /usr/bin/security; prefer a key with spend limits:
 
-    security add-generic-password -U -s com.metacogna.butler -a butler.provider.anthropic.key -w
+    security add-generic-password -U -T "" -s com.metacogna.butler.dev -a butler.provider.anthropic.key -w
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 
-SERVICE = "com.metacogna.butler"
+SERVICE = "com.metacogna.butler.dev"
 ACCOUNTS = {
     "anthropic": "butler.provider.anthropic.key",
     "langsmith": "butler.dev.langsmith.key",
@@ -36,7 +38,7 @@ def keychain_secret(name: str, *, runner=subprocess.run) -> str:
     if result.returncode != 0 or not value:
         raise KeychainLookupError(
             f"no Keychain item for service '{SERVICE}' account '{account}'. Store it with:\n"
-            f"  security add-generic-password -U -s {SERVICE} -a {account} -w"
+            f'  security add-generic-password -U -T "" -s {SERVICE} -a {account} -w'
         )
     return value
 

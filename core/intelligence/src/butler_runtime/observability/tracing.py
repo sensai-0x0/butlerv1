@@ -13,6 +13,7 @@ import re
 import uuid
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
@@ -62,7 +63,7 @@ class TraceSink(Protocol):
         ...
 
     def start_llm_span(self, *, name: str, inputs: dict[str, Any], metadata: dict[str, Any],
-                       tags: list[str]) -> TraceSpan: ...
+                       tags: list[str], start_time: datetime | None = None) -> TraceSpan: ...
 
     def flush(self) -> None: ...
 

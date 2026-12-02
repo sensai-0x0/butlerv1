@@ -8,6 +8,7 @@ This is Butler's **product** runtime, the LLM layer Butler uses with its users. 
 - **Swift is the authority.** `Butler.app` owns OS access, consent, Keychain credentials, `EncryptedStore`, and tool execution. The runtime proposes; Swift disposes.
 - The runtime **never** opens the database, reads files outside its package, spawns processes, or executes tools. It reaches the host only through these RPC methods: `host.credentials.get`, `host.memory.search`, `host.tool.propose`.
 - Tool authority stays in the Swift `ToolRegistry` → `SafeValidator` → `ActionRunner` gate. There is no tool registry in Python. `memory.promote` is human-only and never model-proposable.
+- The runtime is untrusted too. Butler for Mac validates every result against the request it sent (request id, offered tools, structured output), refuses `host.*` calls before the handshake, caps them, and grants credentials only while a model call it started is pending.
 - Model output is untrusted. Structured output is schema-validated. On failure, return `schema_violation` and never pass unvalidated JSON through.
 
 ## 2. Transport
@@ -24,7 +25,7 @@ This is Butler's **product** runtime, the LLM layer Butler uses with its users. 
 - Conversations are ephemeral by default (D3). Only Butler-side metadata persists unless the user saves the conversation.
 
 ## 4. Developer tracing (ADR-0005)
-- LangSmith tracing is **developer-only and off by default**. It turns on only with `--langsmith-project`. The key is never on disk in plaintext: the runtime asks for it over `host.credentials.get`, and `CredentialBroker` reads it from the Keychain only when the launch enabled dev tracing. Release builds never pass these flags.
+- LangSmith tracing is **developer-only and off by default**, compiled out of release builds, and requires cloud-inference consent like any other egress. It turns on only with `--langsmith-project`. The key is never on disk in plaintext: the runtime asks for it over `host.credentials.get`, and `CredentialBroker` reads it from the Keychain only when the launch enabled dev tracing. Release builds never pass these flags.
 - Traces are **shape-only by default**: counts, Butler tool names, finish reason, token usage, and latency. Prompts, completions, tool arguments, and context are sent only with `--langsmith-include-content`.
 - Tracing must never affect a model call. Sink errors are logged by class name and swallowed. Use only the explicit `langsmith.Client`; never configure tracing from `LANGSMITH_*` environment variables.
 - `EncryptedStore` trace records (P7.1) remain the source of truth, and LangSmith is a convenience view.

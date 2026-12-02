@@ -19,6 +19,7 @@ from typing import Any
 from butler_runtime.api.errors import ErrorCode, RuntimeFault
 from butler_runtime.api.events import DoneEvent, ModelEvent, StructuredDelta, TextDelta, ToolCallDelta, UsageEvent
 from butler_runtime.api.messages import ModelCapabilities, ModelRequest, ModelResponse
+from butler_runtime.diagnostics import log
 from butler_runtime.providers.anthropic_mapping import (
     PROVIDER,
     build_params,
@@ -114,6 +115,14 @@ class AnthropicProvider:
             kwargs["base_url"] = self._base_url
         return anthropic.AsyncAnthropic(**kwargs)
 
+    async def _release(self, client: Any) -> None:
+        """Close per-call clients (sockets and the key in their headers). Injected HTTP clients stay open."""
+        if self._http_client is None:
+            try:
+                await client.close()
+            except Exception as exc:
+                log("client_close_error", error_class=type(exc).__name__)
+
     def _retry_kwargs(self) -> dict[str, Any]:
         return {"sleep": self._sleep} if self._sleep is not None else {}
 
@@ -126,6 +135,8 @@ class AnthropicProvider:
                 message = await client.beta.messages.create(**wire.params)
             except Exception as exc:
                 raise map_sdk_error(exc) from exc
+            finally:
+                await self._release(client)
             return map_response(message, request, wire)
 
         return await with_retries(attempt, self._retry, **self._retry_kwargs())
@@ -135,12 +146,13 @@ class AnthropicProvider:
         structured = request.response_schema is not None
         for attempt in range(self._retry.attempts):
             emitted = False
+            client = None
             try:
                 client = await self._client(ctx)
                 async with client.beta.messages.stream(**wire.params) as stream:
                     tool_ids: dict[int, str] = {}
                     async for event in stream:
-                        mapped = _map_stream_event(event, tool_ids, structured=structured)
+                        mapped = _map_stream_event(event, tool_ids, structured=structured, offered=wire.tool_names)
                         if mapped is not None:
                             emitted = True
                             yield mapped
@@ -153,16 +165,23 @@ class AnthropicProvider:
                 fault = map_sdk_error(exc)
                 if emitted or not fault.retryable or attempt == self._retry.attempts - 1:
                     raise fault from exc
-                await (self._sleep or asyncio.sleep)(self._retry.delay_for(attempt, fault, random.Random()))
+            finally:
+                if client is not None:
+                    await self._release(client)
+            await (self._sleep or asyncio.sleep)(self._retry.delay_for(attempt, fault, random.Random()))
 
 
-def _map_stream_event(event: Any, tool_ids: dict[int, str], *, structured: bool) -> ModelEvent | None:
+def _map_stream_event(event: Any, tool_ids: dict[int, str], *, structured: bool,
+                      offered: frozenset[str] = frozenset()) -> ModelEvent | None:
     kind = getattr(event, "type", None)
     if kind == "content_block_start":
         block = event.content_block
         if getattr(block, "type", None) == "tool_use":
+            name = decode_tool_name(block.name)
+            if name not in offered:
+                return None  # never surface an unoffered tool; the final response is rejected anyway
             tool_ids[event.index] = block.id
-            return ToolCallDelta(tool_call_id=block.id, name=decode_tool_name(block.name), arguments_delta="")
+            return ToolCallDelta(tool_call_id=block.id, name=name, arguments_delta="")
         return None
     if kind != "content_block_delta":
         return None

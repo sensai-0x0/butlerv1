@@ -52,6 +52,7 @@ actor ScriptedRuntime {
     private(set) var received: [(method: RuntimeMethod, params: [String: JSONValue])] = []
     private(set) var hostReplies: [RuntimeInboundFrame] = []
     private var streams: [String: Task<Void, Never>] = [:]
+    private(set) var lastID: String?
 
     init(transport: InMemoryTransport, script: Script = Script()) {
         self.transport = transport
@@ -64,6 +65,7 @@ actor ScriptedRuntime {
             switch frame {
             case let .request(id, method, params):
                 received.append((method, params))
+                if method == .stream || method == .generate { lastID = id }
                 await handle(id: id, method: method, params: params)
             default:
                 hostReplies.append(frame)
@@ -100,10 +102,12 @@ actor ScriptedRuntime {
             if script.credentialProbe {
                 try? transport.deliver(RuntimeEnvelopeCodec.request(id: "probe-1", method: .credentialsGet,
                                                                      params: ["provider": .string("anthropic")]))
+                try? await Task.sleep(for: .milliseconds(50))  // keep the call pending while the host answers
             }
-            reply(id, ["response": Self.response(text: script.streamWords.joined())])
+            reply(id, ["response": Self.response(text: script.streamWords.joined(), requestId: Self.requestId(params))])
         case .stream:
-            streams[id] = Task { await self.emitStream(id) }
+            let requestId = Self.requestId(params)
+            streams[id] = Task { await self.emitStream(id, requestId: requestId) }
         case .cancel:
             let target = params["targetId"]?.stringValue ?? ""
             let found = streams.removeValue(forKey: target)
@@ -115,7 +119,7 @@ actor ScriptedRuntime {
         }
     }
 
-    private func emitStream(_ id: String) async {
+    private func emitStream(_ id: String, requestId: String) async {
         for word in script.streamWords {
             if script.eventDelay > .zero { try? await Task.sleep(for: script.eventDelay) }
             if Task.isCancelled { return }
@@ -126,24 +130,30 @@ actor ScriptedRuntime {
         }
         guard !Task.isCancelled else { return }
         streams[id] = nil
-        reply(id, ["response": Self.response(text: script.streamWords.joined())])
+        reply(id, ["response": Self.response(text: script.streamWords.joined(), requestId: requestId)])
     }
 
-    static func response(text: String) -> JSONValue {
+    static func requestId(_ params: [String: JSONValue]) -> String {
+        if case .object(let request)? = params["request"], let id = request["requestId"]?.stringValue { return id }
+        return "unknown"
+    }
+
+    static func response(text: String, requestId: String) -> JSONValue {
         .object([
-            "requestId": .string("r"), "content": .string(text), "structuredOutput": .null, "toolCalls": .array([]),
+            "requestId": .string(requestId), "content": .string(text), "structuredOutput": .null, "toolCalls": .array([]),
             "finishReason": .string("stop"), "usage": .object(["inputTokens": .int(1), "outputTokens": .int(2)]),
             "provider": .string("fake"), "model": .string("fake-1"),
         ])
     }
 }
 
-func makeConnection(_ script: ScriptedRuntime.Script = .init(), host: RuntimeHostHandler = DenyAllHostHandler())
+func makeConnection(_ script: ScriptedRuntime.Script = .init(), host: RuntimeHostHandler = DenyAllHostHandler(),
+                    eventLimit: Int = RuntimeConnection.maxEventsPerStream)
     async -> (RuntimeConnection, ScriptedRuntime, InMemoryTransport) {
     let transport = InMemoryTransport()
     let runtime = ScriptedRuntime(transport: transport, script: script)
     Task { await runtime.run() }
-    let connection = RuntimeConnection(transport: transport, hostHandler: host)
+    let connection = RuntimeConnection(transport: transport, hostHandler: host, eventLimit: eventLimit)
     await connection.start()
     return (connection, runtime, transport)
 }

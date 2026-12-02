@@ -1,10 +1,12 @@
 """Developer-only harness: one real model call outside Butler for Mac.
 
-Keys come from the login Keychain (service com.metacogna.butler), never from files or argv.
-Store them once in your own terminal; `-w` with no value prompts without echoing:
+Keys come from the login Keychain (developer service com.metacogna.butler.dev), never from files
+or argv.
+Store them once in your own terminal; `-w` with no value prompts without echoing, and `-T ""`
+makes every read ask you first:
 
-    security add-generic-password -U -s com.metacogna.butler -a butler.provider.anthropic.key -w
-    security add-generic-password -U -s com.metacogna.butler -a butler.dev.langsmith.key -w
+    security add-generic-password -U -T "" -s com.metacogna.butler.dev -a butler.provider.anthropic.key -w
+    security add-generic-password -U -T "" -s com.metacogna.butler.dev -a butler.dev.langsmith.key -w
 
 Then:
 

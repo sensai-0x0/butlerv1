@@ -53,6 +53,11 @@ class FdFrameSink:
 
     async def send(self, frame: dict[str, Any]) -> None:
         data = encode_frame(frame)
+        # The write runs in its own task that holds the lock until the bytes are out; cancelling the
+        # caller cannot release the lock mid-frame and let another frame interleave.
+        await asyncio.shield(asyncio.ensure_future(self._locked_write(data)))
+
+    async def _locked_write(self, data: bytes) -> None:
         async with self._lock:
             await asyncio.to_thread(_write_all, self._fd, data)
 

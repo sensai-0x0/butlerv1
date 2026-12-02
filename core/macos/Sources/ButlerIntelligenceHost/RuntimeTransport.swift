@@ -1,4 +1,5 @@
 import ButlerCore
+import Darwin
 import Foundation
 
 /// A bidirectional frame channel to the runtime. `inbound` yields complete frame bodies,
@@ -26,6 +27,8 @@ public final class PipeRuntimeTransport: RuntimeTransport, @unchecked Sendable {
     public init(reading reader: FileHandle, writing writer: FileHandle) {
         self.reader = reader
         self.writer = writer
+        // A write after the runtime exits must fail with EPIPE, never SIGPIPE-kill Butler.app.
+        _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
         let (stream, continuation) = AsyncThrowingStream<Data, Error>.makeStream()
         self.inbound = stream
         let decoder = DecoderBox()

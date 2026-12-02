@@ -34,8 +34,12 @@ public struct DenyAllHostHandler: RuntimeHostHandler {
 public actor RuntimeConnection {
     private enum Pending {
         case unary(CheckedContinuation<[String: JSONValue], Error>, generation: Int?)
-        case stream(AsyncThrowingStream<RuntimeModelEvent, Error>.Continuation, generation: Int)
+        case stream(AsyncThrowingStream<RuntimeModelEvent, Error>.Continuation, generation: Int, request: RuntimeModelRequest)
     }
+
+    /// Bounds on runtime-initiated traffic (security review M2).
+    public static let maxConcurrentHostRequests = 4
+    public static let maxEventsPerStream = 20_000
 
     private let transport: RuntimeTransport
     private let hostHandler: RuntimeHostHandler
@@ -46,10 +50,17 @@ public actor RuntimeConnection {
     public private(set) var generation = 0
     public private(set) var droppedFrames = 0
     public private(set) var isOpen = true
+    private var handshakeComplete = false
+    private var activeHostRequests = 0
+    private var streamEventCounts: [String: Int] = [:]
 
-    public init(transport: RuntimeTransport, hostHandler: RuntimeHostHandler = DenyAllHostHandler()) {
+    private let eventLimit: Int
+
+    public init(transport: RuntimeTransport, hostHandler: RuntimeHostHandler = DenyAllHostHandler(),
+                eventLimit: Int = RuntimeConnection.maxEventsPerStream) {
         self.transport = transport
         self.hostHandler = hostHandler
+        self.eventLimit = eventLimit
     }
 
     public func start() {
@@ -79,7 +90,9 @@ public actor RuntimeConnection {
             "host": .object(["app": .string("butler-macos"), "version": .string(hostVersion)]),
         ]
         let result = try await request(.hello, params: params, timeout: timeout)
-        return try RuntimeEnvelopeCodec.decodeResult(RuntimeHelloResult.self, from: result)
+        let hello = try RuntimeEnvelopeCodec.decodeResult(RuntimeHelloResult.self, from: result)
+        handshakeComplete = true
+        return hello
     }
 
     public func ping(timeout: Duration) async throws {
@@ -96,7 +109,9 @@ public actor RuntimeConnection {
         guard case .object(let response)? = result["response"] else {
             throw RuntimeHostError.protocolViolation("missing response")
         }
-        return try RuntimeEnvelopeCodec.decodeResult(RuntimeModelResponse.self, from: response)
+        let decoded = try RuntimeEnvelopeCodec.decodeResult(RuntimeModelResponse.self, from: response)
+        try RuntimeResponseValidator.validate(decoded, for: modelRequest)
+        return decoded
     }
 
     /// Streams deltas and ends with `.done(response)`. Terminating the consumer cancels the request.
@@ -107,7 +122,7 @@ public actor RuntimeConnection {
             continuation.finish(throwing: RuntimeHostError.connectionLost)
             return stream
         }
-        pending[id] = .stream(continuation, generation: generation)
+        pending[id] = .stream(continuation, generation: generation, request: modelRequest)
         continuation.onTermination = { [weak self] termination in
             if case .cancelled = termination { Task { await self?.cancel(requestId: id) } }
         }
@@ -137,7 +152,7 @@ public actor RuntimeConnection {
         generation += 1
         let stale = pending.compactMap { id, entry -> String? in
             switch entry {
-            case .stream(_, let g) where g < generation: return id
+            case .stream(_, let g, _) where g < generation: return id
             case .unary(_, let g?) where g < generation: return id
             default: return nil
             }
@@ -207,9 +222,10 @@ public actor RuntimeConnection {
 
     private func fail(_ id: String, with error: Error) {
         timers.removeValue(forKey: id)?.cancel()
+        streamEventCounts.removeValue(forKey: id)
         switch pending.removeValue(forKey: id) {
         case .unary(let continuation, _): continuation.resume(throwing: error)
-        case .stream(let continuation, _): continuation.finish(throwing: error)
+        case .stream(let continuation, _, _): continuation.finish(throwing: error)
         case nil: break
         }
     }
@@ -227,34 +243,86 @@ public actor RuntimeConnection {
         }
         switch frame {
         case let .request(id, method, params):
-            Task { await self.serveHostRequest(id: id, method: method, params: params) }
+            if let refusal = hostRequestRefusal(for: method) {
+                try? await send((try? RuntimeEnvelopeCodec.error(inReplyTo: id, error: refusal)) ?? .null)
+                return
+            }
+            activeHostRequests += 1
+            Task {
+                await self.serveHostRequest(id: id, method: method, params: params)
+                await self.hostRequestFinished()
+            }
         case let .response(_, inReplyTo, result):
             deliverResult(inReplyTo, result)
         case let .error(_, inReplyTo, error):
             guard let inReplyTo, pending[inReplyTo] != nil else { droppedFrames += 1; return }
             fail(inReplyTo, with: RuntimeHostError.runtime(error))
         case let .event(_, inReplyTo, event):
-            guard case .stream(let continuation, _) = pending[inReplyTo] else { droppedFrames += 1; return }
+            guard case .stream(let continuation, _, let request) = pending[inReplyTo] else { droppedFrames += 1; return }
+            let count = (streamEventCounts[inReplyTo] ?? 0) + 1
+            streamEventCounts[inReplyTo] = count
+            do {
+                guard count <= eventLimit else { throw RuntimeHostError.protocolViolation("too many stream events") }
+                try RuntimeResponseValidator.validate(event, for: request)
+            } catch {
+                fail(inReplyTo, with: error)
+                await sendCancel(targetId: inReplyTo)
+                return
+            }
             continuation.yield(event)
         }
     }
 
     private func deliverResult(_ id: String, _ result: [String: JSONValue]) {
         timers.removeValue(forKey: id)?.cancel()
+        streamEventCounts.removeValue(forKey: id)
         switch pending.removeValue(forKey: id) {
         case .unary(let continuation, _):
             continuation.resume(returning: result)
-        case .stream(let continuation, _):
-            if case .object(let raw)? = result["response"],
-               let response = try? RuntimeEnvelopeCodec.decodeResult(RuntimeModelResponse.self, from: raw) {
+        case .stream(let continuation, _, let request):
+            guard case .object(let raw)? = result["response"],
+                  let response = try? RuntimeEnvelopeCodec.decodeResult(RuntimeModelResponse.self, from: raw) else {
+                continuation.finish(throwing: RuntimeHostError.protocolViolation("stream result has no response"))
+                return
+            }
+            do {
+                try RuntimeResponseValidator.validate(response, for: request)
                 continuation.yield(.done(response))
                 continuation.finish()
-            } else {
-                continuation.finish(throwing: RuntimeHostError.protocolViolation("stream result has no response"))
+            } catch {
+                continuation.finish(throwing: error)
             }
         case nil:
             droppedFrames += 1
         }
+    }
+
+    /// Runtime-initiated calls are bounded: none before the handshake, at most a few at once, and
+    /// credentials only while a host-initiated model call is in flight (security review M2).
+    private func hostRequestRefusal(for method: RuntimeMethod) -> RuntimeErrorPayload? {
+        guard handshakeComplete else {
+            return RuntimeErrorPayload(code: .invalidRequest, message: "Send runtime.hello first.")
+        }
+        guard activeHostRequests < Self.maxConcurrentHostRequests else {
+            return RuntimeErrorPayload(code: .providerRateLimited, message: "Too many requests to Butler for Mac.", retryable: true)
+        }
+        if method == .credentialsGet, !hasPendingModelCall {
+            return RuntimeErrorPayload(code: .policyDenied, message: "No model call is in progress.")
+        }
+        return nil
+    }
+
+    private var hasPendingModelCall: Bool {
+        pending.values.contains { entry in
+            switch entry {
+            case .stream: return true
+            case .unary(_, let generation): return generation != nil
+            }
+        }
+    }
+
+    private func hostRequestFinished() {
+        activeHostRequests -= 1
     }
 
     private func serveHostRequest(id: String, method: RuntimeMethod, params: [String: JSONValue]) async {

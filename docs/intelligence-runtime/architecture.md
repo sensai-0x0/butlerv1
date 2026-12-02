@@ -49,7 +49,7 @@ Butler for Mac (Swift, authority)                 butler_runtime (Python sidecar
 ## Invariants
 
 1. **Recommender proposes; action runner disposes.** No effect happens in Python.
-2. **The runtime never opens the database** and never holds a key beyond one call.
+2. **The runtime never opens the database** and never holds a provider key beyond one call. The dev-only tracing key is held for the life of the process.
 3. **Stdout carries frames only.** Diagnostics go to stderr and carry shape only.
 4. **Generations invalidate stale work.** A context or consent change bumps the generation. Stale streams are cancelled and can't render.
 5. **Fail closed** on malformed frames, schema violations, unknown methods, and version mismatches.

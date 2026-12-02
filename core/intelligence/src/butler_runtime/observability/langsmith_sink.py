@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from butler_runtime import __version__
@@ -97,13 +98,15 @@ class LangSmithSink:
         return self._client is not None
 
     def start_llm_span(self, *, name: str, inputs: dict[str, Any], metadata: dict[str, Any],
-                       tags: list[str]) -> _LangSmithSpan | _NoSpan:
+                       tags: list[str], start_time: datetime | None = None) -> _LangSmithSpan | _NoSpan:
         if self._client is None:
             return _NoSpan()
         try:
             from langsmith.run_trees import RunTree
 
+            extra_fields: dict[str, Any] = {"start_time": start_time} if start_time is not None else {}
             run = RunTree(
+                **extra_fields,
                 name=name,
                 run_type="llm",
                 inputs=inputs,

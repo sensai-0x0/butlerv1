@@ -217,6 +217,7 @@ import Testing
         script.credentialProbe = true
         for (handler, expectResult) in [(Credentials() as RuntimeHostHandler, true), (DenyAllHostHandler(), false)] {
             let (connection, runtime, _) = await makeConnection(script, host: handler)
+            _ = try await connection.hello(hostVersion: "t", timeout: .seconds(2))
             _ = try await connection.generate(sampleRequest, timeout: .seconds(2))
             #expect(await eventually { await !runtime.hostReplies.isEmpty })
             let reply = await runtime.hostReplies.first

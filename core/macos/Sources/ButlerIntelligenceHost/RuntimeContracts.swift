@@ -48,6 +48,21 @@ public struct RuntimeErrorPayload: Codable, Sendable, Equatable {
         self.retryable = retryable
         self.retryAfterMs = retryAfterMs
     }
+
+    private enum CodingKeys: String, CodingKey { case code, message, retryable, retryAfterMs }
+
+    /// Runtime-supplied text is untrusted: clamp it and strip control characters before any UI sees it.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let raw = try c.decode(String.self, forKey: .message)
+        let cleaned = String(raw.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }.prefix(500))
+        self.init(
+            code: try c.decode(RuntimeErrorCode.self, forKey: .code),
+            message: cleaned.isEmpty ? "Something went wrong in the assistant runtime." : cleaned,
+            retryable: try c.decode(Bool.self, forKey: .retryable),
+            retryAfterMs: try c.decodeIfPresent(Int.self, forKey: .retryAfterMs).map { min(max($0, 0), 3_600_000) }
+        )
+    }
 }
 
 public struct RuntimeUsage: Codable, Sendable, Equatable {

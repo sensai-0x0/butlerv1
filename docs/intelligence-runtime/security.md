@@ -18,8 +18,8 @@ updated: 2026-12-02
 
 - Keys live only in the Keychain (`kSecAttrSynchronizable = false`), service `com.metacogna.butler`, accounts `butler.provider.<name>.key` and `butler.dev.langsmith.key`, owned by `KeychainService`. No key is ever written in plaintext, including in developer tooling.
 - `CredentialBroker` answers `host.credentials.get` only for the active provider while cloud consent is on (or the tracing key when dev tracing was enabled at launch), and audit-logs every decision as `provider=<name> outcome=<granted|denied|missing|keychain_error>`.
-- The runtime holds a key for the duration of one provider call and never caches it, writes it to disk, or logs it.
-- The supervisor launches the runtime with a **scrubbed environment**: an allow-list of `PATH`, `HOME`, `TMPDIR`, `LANG`, `PYTHONUNBUFFERED`, and `PYTHONDONTWRITEBYTECODE`. No `*_API_KEY` is inherited.
+- The runtime holds a provider key for the duration of one call. The LangSmith tracing key (developer builds only) is held in memory for the life of the process. Neither is ever written to disk or logged.
+- The supervisor launches the runtime with a **scrubbed environment**: an allow-list of `PATH`, `HOME`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE`, `USER`, and `LOGNAME`, plus `PYTHONUNBUFFERED=1` and `PYTHONDONTWRITEBYTECODE=1`. Proxy, `ANTHROPIC_*`, and `LANGSMITH_*` variables are stripped. No `*_API_KEY` is inherited.
 
 ## Consent
 
@@ -32,14 +32,29 @@ The runtime and supervisor log shape only: request id, method, model profile, pr
 
 ## Developer tracing (ADR-0005)
 
-LangSmith tracing is the runtime's only egress besides the provider call. It is off by default, needs an explicit project, gets its key from the Keychain through `CredentialBroker` (only when the launch enabled dev tracing), and sends shape and usage only unless `--langsmith-include-content` is passed. The runtime pins `LANGSMITH_REVISION_ID` so the SDK never runs `git`. Release builds never enable tracing.
+LangSmith tracing is the runtime's only egress besides the provider call, and it also requires cloud-inference consent. Spans open only after the provider call starts, so a call refused for lack of consent sends nothing. Tracing is off by default, compiled out of release builds, needs an explicit project, gets its key from the Keychain through `CredentialBroker` (only when the launch enabled dev tracing), and sends shape and usage only unless `--langsmith-include-content` is passed. The runtime pins `LANGSMITH_REVISION_ID` so the SDK never runs `git`. Release builds never enable tracing.
 
 ## Process hardening (P3.6)
 
 - The runtime closes every inherited file descriptor except stdio, disables core dumps (`RLIMIT_CORE = 0`), caps open files at 256, and sets umask `077` before it opens anything (`butler_runtime/hardening.py`).
 - The supervisor launches it in an owner-only (`0700`) scratch directory and refuses a symlinked one.
 
+## Security review (P3.7)
+
+`security-reviewer` found 0 critical, 1 high, 3 medium, and 11 low findings. All except the Keychain migration below are fixed, and each has a regression test (`RuntimeHardeningTests`, `RuntimeUntrustedPeerTests`, `tests/test_security_review.py`):
+
+- **H1:** a write to an exited runtime no longer SIGPIPE-kills Butler.app (`F_SETNOSIGPIPE` on the child's stdin).
+- **M1:** the host validates every result against the request it sent: request id, offered tool names, tool-name pattern, structured output against the schema (in Swift), and clamped and stripped error text.
+- **M2:** host calls are refused before the handshake, capped at 4 concurrent, and credentials are granted only while a model call is pending. Stream events are capped, and repeated audit records are collapsed.
+- **M3:** developer keys live under a separate Keychain service (`com.metacogna.butler.dev`) and are stored with `-T ""`, so every read prompts.
+- **Lows:**
+  - deep-JSON hardening and frame writes that a cancellation can't interleave
+  - tracing gated on consent, and tracing tied to the launch configuration in DEBUG builds only
+  - the tool allow-list, filtered tool deltas, closed SDK clients, exact name validation, the owner check on the working directory, and `uv run --locked`
+
 ## Residual risks (P7.5 and later)
+
+- `KeychainService` still uses the legacy login keychain. A same-user process could pre-create the consent marker before Butler writes it, though Butler gets a read prompt. Moving to the data-protection keychain with an access group is planned for the signed build (D2).
 
 - The runtime is still an unsandboxed child process and inherits the user's file access. An App Sandbox or `sandbox-exec` profile is a packaging-time decision (D2).
 - macOS does not enforce `RLIMIT_AS`, so memory is not capped. The supervisor's health ping and restart are the mitigation.
