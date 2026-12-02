@@ -46,6 +46,16 @@ def unverified_areas(experiences: list) -> list[str]:
     return list(areas)
 
 
+def hotfix_reminder(cwd: str) -> str:
+    """Hotfixes go to main and are merged straight back into develop; remind until they are."""
+    from common import REPO_ROOT, load_agents_guard
+
+    policy = load_agents_guard("branch_policy.py")
+    if policy is None:
+        return ""
+    return policy.hotfix_backmerge_reminder(policy.run_git(cwd or REPO_ROOT))
+
+
 def milestone_edited(experiences: list) -> bool:
     """Phase loop trigger: this session changed the milestone checklist."""
     return any(
@@ -62,7 +72,11 @@ def handle(payload: Payload) -> None:
     session = captured[0].session_id if captured else str(payload.get("session_id") or "")
     experiences = ctx.experiences.for_session(session) if session else []
     areas = unverified_areas(experiences)
-    reminder = CONSOLIDATE_HINT if milestone_edited(experiences) else ""
+    reminders = (
+        CONSOLIDATE_HINT if milestone_edited(experiences) else "",
+        hotfix_reminder(str(payload.get("cwd") or "")),
+    )
+    reminder = " ".join(r for r in reminders if r)
     if not areas:
         if reminder:
             emit({"systemMessage": reminder})  # advisory only: never blocks
