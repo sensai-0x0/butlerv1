@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "goal-1",
+  "blueprintID": "fixture-business",
+  "blueprintVersion": "1.0.0",
+  "title": "My consultancy",
+  "createdAtMs": 1000,
+  "updatedAtMs": 2000,
+  "phase": "active",
+  "generation": 2,
+  "answers": {
+    "business_idea": {
+      "text": "Tech consultancy",
+      "provenance": "userProvided",
+      "updatedAtMs": 1001
+    },
+    "structure": {
+      "text": "Sole trader",
+      "provenance": "assumed",
+      "updatedAtMs": 1002
+    },
+    "budget": {
+      "provenance": "deferred",
+      "updatedAtMs": 1003
+    }
+  },
+  "plan": {
+    "included": [
+      "discovery",
+      "financials",
+      "review"
+    ],
+    "excluded": {
+      "registration": "hidden"
+    }
+  },
+  "stages": {
+    "discovery": {
+      "state": "approved",
+      "revisions": 1,
+      "professionalReviewAcknowledged": false,
+      "startedAtGeneration": 2
+    },
+    "financials": {
+      "state": "notStarted",
+      "revisions": 0,
+      "professionalReviewAcknowledged": false
+    },
+    "registration": {
+      "state": "skipped",
+      "revisions": 0,
+      "professionalReviewAcknowledged": false
+    },
+    "review": {
+      "state": "notStarted",
+      "revisions": 0,
+      "professionalReviewAcknowledged": false
+    }
+  }
+}

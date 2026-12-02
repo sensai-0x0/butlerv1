@@ -259,6 +259,15 @@ public actor EncryptedStore: StorePort {
             }
         }
 
+        migrator.registerMigration("v5_goals") { db in
+            // Guided Goals (ADR-0010): user content, sealed like every other table.
+            try db.create(table: "goals", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("updated_at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+        }
+
         try migrator.migrate(dbPool)
     }
 

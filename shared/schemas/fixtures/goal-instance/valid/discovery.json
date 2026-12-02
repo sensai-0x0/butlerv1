@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "goal-2",
+  "blueprintID": "minimal",
+  "blueprintVersion": "0.1.0",
+  "title": "Plan",
+  "createdAtMs": 0,
+  "updatedAtMs": 0,
+  "phase": "discovery",
+  "generation": 0,
+  "answers": {},
+  "stages": {}
+}

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/GoalInstance.schema.json",
+  "title": "GoalInstance",
+  "description": "One user's run of a Goal Blueprint. Stored only in the Mac's EncryptedStore (ADR-0010); never sent over butler-bridge. Stage readiness is not stored: it is computed from the plan graph.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "blueprintID", "blueprintVersion", "title", "createdAtMs", "updatedAtMs", "phase", "generation", "answers", "stages"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "blueprintID": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "blueprintVersion": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "createdAtMs": { "type": "integer", "minimum": 0 },
+    "updatedAtMs": { "type": "integer", "minimum": 0 },
+    "phase": { "type": "string", "enum": ["discovery", "planProposed", "active", "completed"] },
+    "generation": { "type": "integer", "minimum": 0 },
+    "answers": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/Identifier" },
+      "additionalProperties": { "$ref": "#/$defs/GoalValue" }
+    },
+    "plan": { "$ref": "#/$defs/GoalPlan" },
+    "stages": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/Identifier" },
+      "additionalProperties": { "$ref": "#/$defs/StageProgress" }
+    }
+  },
+  "$defs": {
+    "Identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 48 },
+    "Provenance": { "type": "string", "enum": ["userProvided", "userUpload", "assumed", "modelEstimate", "recommendation", "deferred"] },
+    "GoalValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provenance", "updatedAtMs"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "provenance": { "$ref": "#/$defs/Provenance" },
+        "updatedAtMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "GoalPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["included", "excluded"],
+      "properties": {
+        "included": { "type": "array", "uniqueItems": true, "maxItems": 20, "items": { "$ref": "#/$defs/Identifier" } },
+        "excluded": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Identifier" },
+          "additionalProperties": { "type": "string", "enum": ["conditionNotMet", "removedByUser"] }
+        }
+      }
+    },
+    "StageProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "revisions", "professionalReviewAcknowledged"],
+      "properties": {
+        "state": { "type": "string", "enum": ["notStarted", "inProgress", "awaitingReview", "approved", "stale", "skipped"] },
+        "revisions": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "professionalReviewAcknowledged": { "type": "boolean" },
+        "startedAtGeneration": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
