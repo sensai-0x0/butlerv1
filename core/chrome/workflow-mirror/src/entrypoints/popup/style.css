@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../ui/tokens.generated.css';
+@import '../../ui/primitives.css';
 
 /* Popup aliases over the generated tokens (shared/design/tokens.json).
    Enso green = listening (accent), seal red = recording. */

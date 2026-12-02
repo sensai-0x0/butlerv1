@@ -40,6 +40,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeyManager: CarbonHotkeyManager?
     private var onboardingPanel: ContextCardPanel?
     private var privacyWatch: AnyCancellable?
+    private var enabledWatch: AnyCancellable?
 
     private let permission = AccessibilityPermission()
     private let appPolicy = AppPolicy()
@@ -104,6 +105,14 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         }
         privacyWatch = assist.$privacy.removeDuplicates().sink { [weak self] _ in
             Task { @MainActor in self?.refreshStatusBadge() }
+        }
+        // Keep the menu bar, compact panel, browser, and console on one consent state regardless
+        // of which surface initiated the pause or resume.
+        enabledWatch = viewModel.$butlerEnabled.removeDuplicates().sink { [weak self] enabled in
+            guard let self else { return }
+            self.assist.setPaused(!enabled)
+            self.panelSettings.setPaused(!enabled)
+            self.refreshStatusBadge()
         }
 
         Task {
@@ -194,8 +203,13 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupPanel() {
-        let rect = NSRect(x: 0, y: 0, width: 960, height: 680)
+        let rect = NSRect(x: 0, y: 0, width: 1120, height: 760)
         let panel = NonStealingCapturePanel(contentRect: rect)
+        panel.title = "Butler"
+        panel.minSize = NSSize(
+            width: DesignTokens.Size.consoleMinWidth,
+            height: DesignTokens.Size.consoleMinHeight
+        )
         panel.center()
         panel.contentView = NSHostingView(rootView: ButlerConsoleView(viewModel: viewModel))
         panel.onEscapePressed = { [weak self] in

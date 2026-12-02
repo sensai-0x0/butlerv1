@@ -5,12 +5,14 @@ export const TOKENS = {
     "s2": 8,
     "s3": 12,
     "s4": 16,
-    "s5": 24
+    "s5": 24,
+    "s6": 32
   },
   "radius": {
     "sm": 6,
     "md": 10,
-    "lg": 14
+    "lg": 14,
+    "xl": 20
   },
   "motion": {
     "fast": 0.12,
@@ -25,7 +27,12 @@ export const TOKENS = {
     "cardMaxWidth": 360,
     "panelWidth": 360,
     "panelMaxWidth": 480,
-    "minTarget": 28
+    "minTarget": 28,
+    "controlHeight": 32,
+    "sidebarWidth": 216,
+    "contentMaxWidth": 920,
+    "consoleMinWidth": 980,
+    "consoleMinHeight": 680
   },
   "color": {
     "accent": {

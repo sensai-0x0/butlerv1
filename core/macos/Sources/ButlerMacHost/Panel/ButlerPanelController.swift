@@ -17,6 +17,7 @@ final class ButlerPanel: NSPanel {
         )
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
+        standardWindowButton(.closeButton)?.isHidden = true
         isMovableByWindowBackground = true
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]

@@ -4,6 +4,7 @@ import type { PresenceView } from '@/contracts/messages';
 import type { SettingsPatch } from '@/core/settings';
 import { COPY } from '@/ui/copy.generated';
 import { TRANSITION } from '@/ui/tokens';
+import { Button, IconButton } from '@/ui/primitives';
 import { BrandMark } from './BrandMark';
 import { CandidateCard } from './CandidateCard';
 import { BuildingPanel } from './BuildingPanel';
@@ -61,14 +62,15 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
           disabled={paused}
           onChange={(mode) => send({ type: 'set-mode', mode })}
         />
-        <button
+        <IconButton
           type="button"
           onClick={() => setSettingsOpen(true)}
-          aria-label="Settings"
-          className="ml-auto grid size-7 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+          label="Settings"
+          tooltipAlign="end"
+          className="ml-auto"
         >
           <GearIcon />
-        </button>
+        </IconButton>
       </header>
 
       <p className="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-3 text-[11.5px] text-muted">
@@ -126,9 +128,9 @@ function Paused({ onResume }: { onResume: () => void }) {
   return (
     <div className="space-y-2">
       <p className="text-[12.5px]">{COPY.pausedMessage}</p>
-      <button type="button" onClick={onResume} className="h-8 rounded-lg bg-ink px-3 text-[12.5px] font-medium text-surface">
+      <Button type="button" onClick={onResume} variant="primary">
         {COPY.pausedResume}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -4,7 +4,7 @@ Instructions for AI coding and research agents working in the **Butler / Workflo
 
 ## 1. Repository Map
 
-- [docs/processed/](file:///Users/nullzero/Metacogna/butler/docs/processed) — Canonical source product vision, UX research, build report, and VS Code MVP architecture specs.
+- [docs/processed/](file:///Users/nullzero/Metacogna/butler/docs/processed) — Canonical source product vision, UX research, build report, and VS Code MVP architecture specs; [docs/marketing-guide.md](file:///Users/nullzero/Metacogna/butler/docs/marketing-guide.md) — Developer/EA go-to-market, community, PMF, and open-source strategy.
 - [analysis/](file:///Users/nullzero/Metacogna/butler/analysis) — Synthesized MVP goals, positioning, extension steps, macOS startup requirements, and architectures for macOS, Chrome MV3, and `butler-bridge`.
 - [plans/GOALS.md](file:///Users/nullzero/Metacogna/butler/plans/GOALS.md) — Concise end-state product goals.
 - [plans/ROADMAP.md](file:///Users/nullzero/Metacogna/butler/plans/ROADMAP.md) — Parent/child delivery roadmap synthesizing all milestones (`M0`–`M6`).

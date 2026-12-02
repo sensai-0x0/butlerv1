@@ -8,15 +8,20 @@ public enum DesignTokens {
         public static let s3: CGFloat = 12
         public static let s4: CGFloat = 16
         public static let s5: CGFloat = 24
+        public static let s6: CGFloat = 32
     }
     public enum Radius {
         public static let sm: CGFloat = 6
         public static let md: CGFloat = 10
         public static let lg: CGFloat = 14
+        public static let xl: CGFloat = 20
     }
     public enum TypeSize {
+        public static let display: CGFloat = 24
+        public static let heading: CGFloat = 17
         public static let title: CGFloat = 15
         public static let body: CGFloat = 13
+        public static let label: CGFloat = 12
         public static let caption: CGFloat = 11
         public static let mono: CGFloat = 12
     }
@@ -35,6 +40,11 @@ public enum DesignTokens {
         public static let panelWidth: CGFloat = 360
         public static let panelMaxWidth: CGFloat = 480
         public static let minTarget: CGFloat = 28
+        public static let controlHeight: CGFloat = 32
+        public static let sidebarWidth: CGFloat = 216
+        public static let contentMaxWidth: CGFloat = 920
+        public static let consoleMinWidth: CGFloat = 980
+        public static let consoleMinHeight: CGFloat = 680
     }
     public enum Palette {
         /// Butler identity and primary action (enso green)

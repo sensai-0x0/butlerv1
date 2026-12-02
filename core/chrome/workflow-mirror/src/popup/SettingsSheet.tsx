@@ -4,6 +4,7 @@ import { SITE_PRESETS } from '@/core/sites';
 import type { Settings, SettingsPatch } from '@/core/settings';
 import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
 import { TRANSITION } from '@/ui/tokens';
+import { IconButton } from '@/ui/primitives';
 import { Switch } from './Switch';
 import { SyncNote } from './SyncNote';
 import { releaseSites, requestSites } from './permissions';
@@ -43,17 +44,11 @@ export function SettingsSheet({ settings, bridge, bridgeOffline, onPatch, onSite
       className="flex flex-col"
     >
       <header className="flex items-center gap-1 px-2 pt-2">
-        <button
-          ref={backRef}
-          type="button"
-          onClick={onClose}
-          aria-label="Back"
-          className="grid size-7 place-items-center rounded-lg hover:bg-raised"
-        >
+        <IconButton ref={backRef} type="button" onClick={onClose} label="Back">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M9 2 L4 7 L9 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
-        </button>
+        </IconButton>
         <h1 id="settings-title" className="text-[13px] font-semibold">
           Settings
         </h1>

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Step } from '@/core/presence';
 import { stepLabel } from './labels';
+import { Button } from '@/ui/primitives';
+import { TRANSITION } from '@/ui/tokens';
 
 const VISIBLE_STEPS = 5;
 
@@ -43,6 +45,7 @@ export function BuildingPanel({ recording, onSave, onDiscard }: Props) {
                 layout
                 initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
+                transition={TRANSITION.fast}
                 className="relative truncate text-[12.5px]"
               >
                 <Stitch />
@@ -65,20 +68,12 @@ export function BuildingPanel({ recording, onSave, onDiscard }: Props) {
           />
         </label>
         <div className="flex gap-2">
-          <button
-            type="submit"
-            disabled={!canSave}
-            className="h-8 flex-1 rounded-lg bg-record text-[12.5px] font-medium text-on-accent disabled:opacity-40"
-          >
+          <Button type="submit" disabled={!canSave} variant="record" className="flex-1">
             Save workflow
-          </button>
-          <button
-            type="button"
-            onClick={onDiscard}
-            className="h-8 rounded-lg px-3 text-[12.5px] text-muted ring-1 ring-line hover:bg-raised"
-          >
+          </Button>
+          <Button type="button" onClick={onDiscard} variant="secondary">
             Discard
-          </button>
+          </Button>
         </div>
       </form>
     </div>
