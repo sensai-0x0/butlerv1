@@ -1,5 +1,6 @@
 import AppKit
 import ButlerCore
+import ButlerIntelligenceHost
 import Foundation
 import SwiftUI
 
@@ -41,6 +42,12 @@ public final class ButlerConsoleViewModel: ObservableObject {
     @Published public var consentGeneration: Int = 0
     @Published public var hasGeminiCredential: Bool = false
     @Published public var geminiInput: String = ""
+    @Published public var cloudInferenceEnabled: Bool = false
+    @Published public var cloudConsentGeneration: Int = 0
+    @Published public var hasAnthropicCredential: Bool = false
+    @Published public var anthropicKeyInput: String = ""
+    /// Set once the intelligence runtime runs (P4): revoking cloud consent cancels its in-flight work.
+    public var cloudRevocation: CloudInferenceRevocation?
     @Published public var chromeExtensionID: String = ""
     @Published public var nativeMessagingStatus: String = "Chrome connection not checked yet"
     @Published public var bridgeListening: Bool = false
@@ -85,6 +92,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
         learningEnabled = await keychain.isLearningEnabled()
         consentGeneration = await keychain.currentConsentGeneration()
         hasGeminiCredential = ((try? await keychain.loadGeminiSecret())?.isEmpty == false)
+        await refreshCloudInferenceState()
         authorizedFolders = await notesConnector.listAuthorizedFolders()
         if let bridgeServer {
             bridgeListening = await bridgeServer.isListening

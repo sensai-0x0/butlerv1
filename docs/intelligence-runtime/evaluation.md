@@ -28,14 +28,17 @@ Product evals live in `core/intelligence/evals/`. They are separate from `engine
 Outputs carry `usage_metadata`, so LangSmith shows token counts. Inputs and outputs are shape-only unless `--langsmith-include-content` is passed.
 
 ```sh
-# runtime spawned by a dev build (Swift: LangSmithTracingOptions → developmentUV(tracing:))
-uv run --project core/intelligence --extra tracing python -m butler_runtime --provider anthropic \
-  --langsmith-project butler-runtime-dev --langsmith-key-file ~/.config/butler/langsmith.key \
-  [--langsmith-workspace-id <uuid>] [--langsmith-endpoint https://...] [--langsmith-include-content]
+# store the keys once, in your own terminal (macOS Keychain, never plaintext)
+security add-generic-password -U -s com.metacogna.butler -a butler.provider.anthropic.key -w
+security add-generic-password -U -s com.metacogna.butler -a butler.dev.langsmith.key -w   # prompts; not echoed
 
-# one traced call from the CLI harness
-BUTLER_RUNTIME_DEV_KEY_FILE=~/.config/butler/anthropic.key \
-BUTLER_RUNTIME_LANGSMITH_PROJECT=butler-runtime-dev BUTLER_RUNTIME_LANGSMITH_KEY_FILE=~/.config/butler/langsmith.key \
+# runtime spawned by a dev build (Swift: LangSmithTracingOptions → developmentUV(tracing:)); the runtime
+# asks Butler for Mac for the tracing key over host.credentials.get (CredentialBroker, devTracingEnabled)
+uv run --project core/intelligence --extra tracing python -m butler_runtime --provider anthropic \
+  --langsmith-project butler-runtime-dev [--langsmith-workspace-id <uuid>] [--langsmith-endpoint https://...]
+
+# one traced call from the CLI harness (reads both keys from the Keychain via /usr/bin/security)
+BUTLER_RUNTIME_LANGSMITH_PROJECT=butler-runtime-dev \
   uv run --project core/intelligence --extra tracing python -m butler_runtime.dev_call "Say hello"
 ```
 

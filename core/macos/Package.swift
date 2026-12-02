@@ -26,6 +26,7 @@ let package = Package(
             name: "ButlerMacHostKit",
             dependencies: [
                 "ButlerCore",
+                "ButlerIntelligenceHost",
                 .product(name: "GRDB", package: "GRDB.swift")
             ],
             path: "Sources/ButlerMacHost"
@@ -61,7 +62,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ButlerMacHostTests",
-            dependencies: ["ButlerCore", "ButlerMacHostKit"],
+            dependencies: ["ButlerCore", "ButlerMacHostKit", "ButlerIntelligenceHost"],
             path: "Tests/ButlerMacHostTests"
         )
     ]

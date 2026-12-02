@@ -57,10 +57,15 @@ public struct RuntimeLaunchConfiguration: Sendable {
             arguments: ["run", "--project", intelligencePackage.path, "--quiet"] + extras
                 + ["python", "-m", "butler_runtime", "--provider", provider]
                 + (tracing?.arguments ?? []) + extraArguments,
-            workingDirectory: intelligencePackage,
+            workingDirectory: privateWorkingDirectory(),
             inheritedEnvironment: inheritedEnvironment,
             hostVersion: hostVersion
         )
+    }
+
+    /// An owner-only (0700) scratch directory the runtime runs in (P3.6); created by the launcher.
+    public static func privateWorkingDirectory(base: URL = FileManager.default.temporaryDirectory) -> URL {
+        base.appendingPathComponent("butler-runtime-\(getuid())", isDirectory: true)
     }
 
     /// Common uv install locations; nil when uv is not installed.
@@ -71,25 +76,24 @@ public struct RuntimeLaunchConfiguration: Sendable {
     }
 }
 
-/// Developer-only LangSmith tracing of model calls (ADR-0005). The key stays in an owner-only file;
-/// only its path is passed. Content (prompts, completions) is excluded unless `includeContent`.
+/// Developer-only LangSmith tracing of model calls (ADR-0005). No key is passed at all: the runtime
+/// asks for it over `host.credentials.get`, and `CredentialBroker` (with `devTracingEnabled`) reads it
+/// from the Keychain. Content (prompts, completions) is excluded unless `includeContent`.
 public struct LangSmithTracingOptions: Sendable, Equatable {
     public var project: String
-    public var keyFile: URL
     public var endpoint: URL?
     public var workspaceID: UUID?
     public var includeContent: Bool
 
-    public init(project: String, keyFile: URL, endpoint: URL? = nil, workspaceID: UUID? = nil, includeContent: Bool = false) {
+    public init(project: String, endpoint: URL? = nil, workspaceID: UUID? = nil, includeContent: Bool = false) {
         self.project = project
-        self.keyFile = keyFile
         self.endpoint = endpoint
         self.workspaceID = workspaceID
         self.includeContent = includeContent
     }
 
     public var arguments: [String] {
-        var args = ["--langsmith-project", project, "--langsmith-key-file", keyFile.path]
+        var args = ["--langsmith-project", project]
         if let endpoint { args += ["--langsmith-endpoint", endpoint.absoluteString] }
         if let workspaceID { args += ["--langsmith-workspace-id", workspaceID.uuidString.lowercased()] }
         if includeContent { args.append("--langsmith-include-content") }
@@ -133,12 +137,25 @@ public protocol RuntimeLauncher: Sendable {
 public struct FoundationRuntimeLauncher: RuntimeLauncher {
     public init() {}
 
+    /// Creates the directory if needed and forces owner-only permissions; refuses a symlink.
+    static func preparePrivateDirectory(_ url: URL) throws {
+        let manager = FileManager.default
+        if let type = try? manager.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType, type == .typeSymbolicLink {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        try manager.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+    }
+
     public func launch(_ configuration: RuntimeLaunchConfiguration) throws -> RuntimeProcessHandle {
         let process = Process()
         process.executableURL = configuration.executableURL
         process.arguments = configuration.arguments
         process.environment = configuration.environment
-        if let cwd = configuration.workingDirectory { process.currentDirectoryURL = cwd }
+        if let cwd = configuration.workingDirectory {
+            try Self.preparePrivateDirectory(cwd)
+            process.currentDirectoryURL = cwd
+        }
         let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         process.standardInput = stdin
         process.standardOutput = stdout

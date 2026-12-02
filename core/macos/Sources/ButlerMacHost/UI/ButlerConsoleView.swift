@@ -767,6 +767,8 @@ public struct ButlerConsoleView: View {
                 }
             }
 
+            CloudModelSettingsCard(viewModel: viewModel)
+
             ButlerCard {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
                     SettingsHeading(title: "Model access", systemName: "key")
@@ -946,7 +948,7 @@ private struct WorkflowStepper: View {
     }
 }
 
-private struct SettingsHeading: View {
+struct SettingsHeading: View {
     let title: String
     let systemName: String
 

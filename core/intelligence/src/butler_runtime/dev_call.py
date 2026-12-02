@@ -1,15 +1,16 @@
 """Developer-only harness: one real model call outside Butler for Mac.
 
-    BUTLER_RUNTIME_DEV_KEY_FILE=~/.config/butler/anthropic.key \
-        uv run python -m butler_runtime.dev_call "Say hello"
+Keys come from the login Keychain (service com.metacogna.butler), never from files or argv.
+Store them once in your own terminal; `-w` with no value prompts without echoing:
 
-The key is read from a file that must be mode 0600 and owned by you. It is never taken from argv.
+    security add-generic-password -U -s com.metacogna.butler -a butler.provider.anthropic.key -w
+    security add-generic-password -U -s com.metacogna.butler -a butler.dev.langsmith.key -w
 
-Optional LangSmith tracing of the call (shape and usage only):
+Then:
 
+    uv run python -m butler_runtime.dev_call "Say hello"
     BUTLER_RUNTIME_LANGSMITH_PROJECT=butler-runtime-dev \
-    BUTLER_RUNTIME_LANGSMITH_KEY_FILE=~/.config/butler/langsmith.key \
-    [BUTLER_RUNTIME_LANGSMITH_WORKSPACE_ID=<uuid>] [BUTLER_RUNTIME_LANGSMITH_ENDPOINT=https://...] \
+        [BUTLER_RUNTIME_LANGSMITH_WORKSPACE_ID=<uuid>] [BUTLER_RUNTIME_LANGSMITH_ENDPOINT=https://...] \
         uv run --extra tracing python -m butler_runtime.dev_call "Say hello"
 """
 
@@ -18,44 +19,39 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
-from pathlib import Path
 
 from butler_runtime.api.errors import RuntimeFault
 from butler_runtime.api.events import DoneEvent, TextDelta
 from butler_runtime.api.messages import ModelRequest
+from butler_runtime.dev_keychain import KeychainLookupError, keychain_credentials, keychain_secret
 from butler_runtime.observability.tracing import LangSmithSettings, TraceSink
 from butler_runtime.providers.anthropic import AnthropicProvider
-from butler_runtime.providers.base import CapabilityRegistry, ModelProvider
+from butler_runtime.providers.base import CapabilityRegistry, CredentialSupplier, ModelProvider
 from butler_runtime.providers.traced import TracedProvider
 from butler_runtime.runtime.model_router import ANTHROPIC_PROFILES, ModelRouter
-from butler_runtime.secret_files import read_secret_file as read_key_file
 
-KEY_FILE_ENV = "BUTLER_RUNTIME_DEV_KEY_FILE"
 TRACE_PROJECT_ENV = "BUTLER_RUNTIME_LANGSMITH_PROJECT"
-TRACE_KEY_FILE_ENV = "BUTLER_RUNTIME_LANGSMITH_KEY_FILE"
 
 
-def tracing_sink_from_env(environ: dict[str, str]) -> TraceSink | None:
-    project, key_file = environ.get(TRACE_PROJECT_ENV), environ.get(TRACE_KEY_FILE_ENV)
-    if not project and not key_file:
+def tracing_sink_from_env(environ: dict[str, str], credentials: CredentialSupplier = keychain_credentials
+                          ) -> TraceSink | None:
+    project = environ.get(TRACE_PROJECT_ENV)
+    if not project:
         return None
-    if not project or not key_file:
-        raise ValueError(f"set both {TRACE_PROJECT_ENV} and {TRACE_KEY_FILE_ENV}")
-    settings = LangSmithSettings.from_key_file(
+    settings = LangSmithSettings.create(
         project,
-        Path(key_file),
         endpoint=environ.get("BUTLER_RUNTIME_LANGSMITH_ENDPOINT"),
         workspace_id=environ.get("BUTLER_RUNTIME_LANGSMITH_WORKSPACE_ID"),
     )
     from butler_runtime.observability.langsmith_sink import LangSmithSink
 
-    return LangSmithSink.from_settings(settings)
+    sink = LangSmithSink(settings)
+    sink.attach_credentials(credentials)
+    return sink
 
 
-async def call(prompt: str, key_path: Path, sink: TraceSink | None = None) -> int:
-    async def credentials(_: str) -> str:
-        return read_key_file(key_path)
-
+async def call(prompt: str, sink: TraceSink | None = None,
+               credentials: CredentialSupplier = keychain_credentials) -> int:
     provider: ModelProvider = AnthropicProvider()
     if sink is not None:
         provider = TracedProvider(provider, sink)
@@ -80,22 +76,26 @@ async def call(prompt: str, key_path: Path, sink: TraceSink | None = None) -> in
     finally:
         if sink is not None:
             await asyncio.to_thread(sink.flush)
-            print("[trace sent to LangSmith]", file=sys.stderr)
+            print("[tracing] flushed to LangSmith (if the key was found)", file=sys.stderr)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    key_file = os.environ.get(KEY_FILE_ENV)
-    if not args or not key_file:
+    if not args:
         print(__doc__, file=sys.stderr)
         return 2
     try:
+        keychain_secret("anthropic")  # pre-flight so a missing key prints how to store it
+    except KeychainLookupError as exc:
+        print(f"[keychain] {exc}", file=sys.stderr)
+        return 2
+    try:
         sink = tracing_sink_from_env(dict(os.environ))
-    except (OSError, ValueError) as exc:
+    except ValueError as exc:
         print(f"[tracing] {exc}", file=sys.stderr)
         return 2
-    return asyncio.run(call(" ".join(args), Path(key_file).expanduser(), sink))
+    return asyncio.run(call(" ".join(args), sink))
 
 
 if __name__ == "__main__":

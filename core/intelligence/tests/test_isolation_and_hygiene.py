@@ -36,7 +36,8 @@ def test_engineering_intelligence_never_imports_runtime() -> None:
 
 
 def test_no_print_or_raw_stdout_writes_in_runtime() -> None:
-    allowed = {RUNTIME_SRC / "dev_call.py"}  # developer CLI, never spawned by Butler for Mac
+    # developer CLI and its Keychain helper (subprocess result.stdout), never spawned by Butler for Mac
+    allowed = {RUNTIME_SRC / "dev_call.py", RUNTIME_SRC / "dev_keychain.py"}
     offenders: list[str] = []
     for path in RUNTIME_SRC.rglob("*.py"):
         if path in allowed:
@@ -63,3 +64,10 @@ def test_langsmith_sink_only_pins_the_revision_id() -> None:
     text = (RUNTIME_SRC / "observability" / "langsmith_sink.py").read_text(encoding="utf-8")
     uses = [line.strip() for line in text.splitlines() if "os.environ" in line]
     assert uses == ['os.environ.setdefault("LANGSMITH_REVISION_ID", f"butler-runtime-{__version__}")']
+
+
+def test_only_the_dev_keychain_helper_may_spawn_processes() -> None:
+    """The supervised runtime never spawns processes; the developer CLI may call /usr/bin/security."""
+    offenders = [p.name for p, names in imported_roots(RUNTIME_SRC).items()
+                 if "subprocess" in names and p.name != "dev_keychain.py"]
+    assert offenders == []

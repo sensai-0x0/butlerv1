@@ -124,5 +124,17 @@
   "chromeDrafts.steps": "{count} steps",
   "chromeDrafts.delete": "Delete recording",
   "chromeDrafts.pending": "{count} recordings waiting for Butler for Mac",
-  "chromeDrafts.rejected": "Butler for Mac couldn't accept {count} recordings."
+  "chromeDrafts.rejected": "Butler for Mac couldn't accept {count} recordings.",
+  "cloud.heading": "Cloud model",
+  "cloud.toggle": "Use a cloud model",
+  "cloud.explainer": "When this is on, the text you ask about and the context Butler selects are sent to Anthropic to write a reply. Nothing is sent while it is off. Turning it off stops requests that are in progress.",
+  "cloud.status.on": "Cloud on",
+  "cloud.status.off": "Cloud off",
+  "cloud.key.placeholder": "Anthropic API key",
+  "cloud.key.saved": "Anthropic key saved in your Keychain",
+  "cloud.key.missing": "No Anthropic key saved",
+  "cloud.key.storage": "Keys are stored only in your non-synced macOS Keychain.",
+  "cloud.key.save": "Save in Keychain",
+  "cloud.key.remove": "Remove key",
+  "cloud.key.accessibility": "Anthropic API key"
 }

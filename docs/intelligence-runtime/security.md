@@ -16,7 +16,8 @@ updated: 2026-12-02
 
 ## Credentials
 
-- Keys live in the Keychain (`kSecAttrSynchronizable = false`), owned by `KeychainService`. `CredentialBroker` (P3) answers `host.credentials.get` only for the active provider, only while consent is on, and audit-logs each access by shape.
+- Keys live only in the Keychain (`kSecAttrSynchronizable = false`), service `com.metacogna.butler`, accounts `butler.provider.<name>.key` and `butler.dev.langsmith.key`, owned by `KeychainService`. No key is ever written in plaintext, including in developer tooling.
+- `CredentialBroker` answers `host.credentials.get` only for the active provider while cloud consent is on (or the tracing key when dev tracing was enabled at launch), and audit-logs every decision as `provider=<name> outcome=<granted|denied|missing|keychain_error>`.
 - The runtime holds a key for the duration of one provider call and never caches it, writes it to disk, or logs it.
 - The supervisor launches the runtime with a **scrubbed environment**: an allow-list of `PATH`, `HOME`, `TMPDIR`, `LANG`, `PYTHONUNBUFFERED`, and `PYTHONDONTWRITEBYTECODE`. No `*_API_KEY` is inherited.
 
@@ -31,10 +32,16 @@ The runtime and supervisor log shape only: request id, method, model profile, pr
 
 ## Developer tracing (ADR-0005)
 
-LangSmith tracing is the runtime's only egress besides the provider call. It is off by default, needs an explicit project and an owner-only key file, and sends shape and usage only unless `--langsmith-include-content` is passed. The runtime pins `LANGSMITH_REVISION_ID` so the SDK never runs `git`. Release builds never enable tracing.
+LangSmith tracing is the runtime's only egress besides the provider call. It is off by default, needs an explicit project, gets its key from the Keychain through `CredentialBroker` (only when the launch enabled dev tracing), and sends shape and usage only unless `--langsmith-include-content` is passed. The runtime pins `LANGSMITH_REVISION_ID` so the SDK never runs `git`. Release builds never enable tracing.
 
-## Residual risks (to be addressed in P3.6 and P7.5)
+## Process hardening (P3.6)
 
-- The runtime is an unsandboxed child process of a non-sandboxed app. It inherits the user's file access. Mitigations are planned: a restricted working directory, closed inherited fds, and resource limits.
+- The runtime closes every inherited file descriptor except stdio, disables core dumps (`RLIMIT_CORE = 0`), caps open files at 256, and sets umask `077` before it opens anything (`butler_runtime/hardening.py`).
+- The supervisor launches it in an owner-only (`0700`) scratch directory and refuses a symlinked one.
+
+## Residual risks (P7.5 and later)
+
+- The runtime is still an unsandboxed child process and inherits the user's file access. An App Sandbox or `sandbox-exec` profile is a packaging-time decision (D2).
+- macOS does not enforce `RLIMIT_AS`, so memory is not capped. The supervisor's health ping and restart are the mitigation.
 - Provider retention and data-use terms need review before the pilot (P7.5), and the result must be shown in the consent copy.
 - Dev builds run the runtime from a uv environment (D2). Packaging and signing inside `Butler.app` are still open.

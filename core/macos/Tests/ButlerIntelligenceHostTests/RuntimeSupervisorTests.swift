@@ -18,15 +18,14 @@ import Testing
             provider: "fake", hostVersion: "1", inheritedEnvironment: ["ANTHROPIC_API_KEY": "nope"]
         )
         #expect(Array(config.arguments.suffix(4)) == ["-m", "butler_runtime", "--provider", "fake"])
-        #expect(config.workingDirectory?.path == "/repo/core/intelligence")
+        #expect(config.workingDirectory == RuntimeLaunchConfiguration.privateWorkingDirectory())
         #expect(!config.arguments.joined().contains("nope"))
         #expect(config.environment["ANTHROPIC_API_KEY"] == nil)
     }
 
-    @Test func langSmithTracingAddsExtraAndFlagsButNeverTheKey() {
+    @Test func langSmithTracingAddsExtraAndFlagsButNoKeyAtAll() {
         let tracing = LangSmithTracingOptions(
             project: "butler-runtime-dev",
-            keyFile: URL(fileURLWithPath: "/Users/dev/.config/butler/langsmith.key"),
             workspaceID: UUID(uuidString: "564F905B-013C-41A5-861C-FBCE2A96EB54")
         )
         let config = RuntimeLaunchConfiguration.developmentUV(
@@ -34,17 +33,30 @@ import Testing
             provider: "anthropic", hostVersion: "1", tracing: tracing, inheritedEnvironment: ["LANGSMITH_API_KEY": "nope"]
         )
         #expect(config.arguments.starts(with: ["run", "--project", "/repo/core/intelligence", "--quiet", "--extra", "tracing"]))
-        #expect(Array(config.arguments.suffix(6)) == [
+        #expect(Array(config.arguments.suffix(4)) == [
             "--langsmith-project", "butler-runtime-dev",
-            "--langsmith-key-file", "/Users/dev/.config/butler/langsmith.key",
             "--langsmith-workspace-id", "564f905b-013c-41a5-861c-fbce2a96eb54",
         ])
-        #expect(!config.arguments.contains("--langsmith-include-content"))
+        #expect(!config.arguments.contains { $0.contains("key") })
         #expect(config.environment["LANGSMITH_API_KEY"] == nil)
         let untraced = RuntimeLaunchConfiguration.developmentUV(
             uvExecutable: URL(fileURLWithPath: "/opt/uv"), intelligencePackage: URL(fileURLWithPath: "/repo"),
             provider: "fake", hostVersion: "1")
         #expect(!untraced.arguments.contains("--extra") && !untraced.arguments.contains { $0.hasPrefix("--langsmith") })
+    }
+
+    @Test func runtimeRunsInAPrivateWorkingDirectory() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = RuntimeLaunchConfiguration.privateWorkingDirectory(base: base)
+        #expect(dir.lastPathComponent == "butler-runtime-\(getuid())")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        try FoundationRuntimeLauncher.preparePrivateDirectory(dir)
+        let perms = try FileManager.default.attributesOfItem(atPath: dir.path)[.posixPermissions] as? Int
+        #expect(perms == 0o700)
+        let link = base.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: dir)
+        #expect(throws: (any Error).self) { try FoundationRuntimeLauncher.preparePrivateDirectory(link) }
+        try? FileManager.default.removeItem(at: base)
     }
 
     @Test func backoffGrowsAndIsCapped() {

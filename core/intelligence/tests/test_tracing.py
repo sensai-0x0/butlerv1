@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,7 +19,7 @@ from butler_runtime.api.messages import ModelRequest
 from butler_runtime.api.server import RuntimeServer
 from butler_runtime.dev_call import tracing_sink_from_env
 from butler_runtime.observability.langsmith_sink import LangSmithSink
-from butler_runtime.observability.tracing import LangSmithSettings, request_inputs
+from butler_runtime.observability.tracing import CREDENTIAL_NAME, LangSmithSettings, request_inputs
 from butler_runtime.providers.base import CallContext, CapabilityRegistry
 from butler_runtime.providers.fake import FakeProvider
 from butler_runtime.providers.traced import TracedProvider
@@ -55,10 +54,14 @@ class RecordingSpan:
 
 
 class RecordingSink:
-    def __init__(self, include_content: bool = False) -> None:
+    def __init__(self, include_content: bool = False, ready: bool = True) -> None:
         self.include_content = include_content
         self.spans: list[dict[str, Any]] = []
         self.flushed = 0
+        self.ready = ready
+
+    async def prepare(self) -> bool:
+        return self.ready
 
     def start_llm_span(self, *, name, inputs, metadata, tags):
         record = {"name": name, "inputs": inputs, "metadata": metadata, "tags": tags}
@@ -172,22 +175,21 @@ def test_request_inputs_never_include_tool_arguments_or_text() -> None:
     assert json.loads(shaped)["content_parts"] == {"text": 1, "tool_call": 1, "tool_result": 1}
 
 
-# --- settings ------------------------------------------------------------------------------------
+async def test_unready_sink_passes_calls_through_untraced() -> None:
+    sink = RecordingSink(ready=False)
+    provider = TracedProvider(FakeProvider(), sink)
+    assert (await provider.generate(make_request(), CTX)).content
+    assert isinstance((await collect(provider.stream(make_request(), CTX)))[-1], DoneEvent)
+    assert sink.spans == []
 
 
-@pytest.fixture
-def key_file(tmp_path: Path) -> Path:
-    path = tmp_path / "langsmith.key"
-    path.write_text(PLACEHOLDER + "\n")
-    path.chmod(0o600)
-    return path
+# --- settings --------------------------------------------------------------------------------------
 
 
-def test_settings_read_key_file_and_hide_credential_from_repr(key_file: Path) -> None:
-    settings = LangSmithSettings.from_key_file("butler-runtime-test", key_file, workspace_id=WORKSPACE)
-    assert settings.credential == PLACEHOLDER
-    assert PLACEHOLDER not in repr(settings)
+def test_settings_defaults_and_have_no_credential_field() -> None:
+    settings = LangSmithSettings.create("butler-runtime-test", workspace_id=WORKSPACE)
     assert settings.endpoint == "https://api.smith.langchain.com" and not settings.include_content
+    assert not any("key" in f or "credential" in f for f in settings.__dataclass_fields__)
 
 
 @pytest.mark.parametrize(("kwargs", "match"), [
@@ -195,47 +197,41 @@ def test_settings_read_key_file_and_hide_credential_from_repr(key_file: Path) ->
     ({"endpoint": "http://api.smith.langchain.com"}, "https"),
     ({"endpoint": "https://api.smith.langchain.com/?x=1"}, "https"),
     ({"workspace_id": "not-a-uuid"}, "UUID"),
-    ({"credential": ""}, "empty"),
 ])
 def test_settings_validation(kwargs: dict, match: str) -> None:
-    base = {"project": "p", "credential": PLACEHOLDER} | kwargs
     with pytest.raises(ValueError, match=match):
-        LangSmithSettings(**base)
+        LangSmithSettings(**({"project": "p"} | kwargs))
 
 
-def test_key_file_must_be_owner_only(key_file: Path) -> None:
-    key_file.chmod(0o644)
-    with pytest.raises(PermissionError):
-        LangSmithSettings.from_key_file("p", key_file)
-
-
-def test_cli_requires_project_and_key_file_together(key_file: Path) -> None:
+def test_cli_has_no_key_file_option_and_tracing_is_off_by_default() -> None:
     with pytest.raises(SystemExit):
-        parse_args(["--provider", "fake", "--langsmith-project", "p"])
-    with pytest.raises(SystemExit):
-        parse_args(["--provider", "fake", "--langsmith-key-file", str(key_file)])
+        parse_args(["--provider", "fake", "--langsmith-project", "p", "--langsmith-key-file", "/tmp/k"])
     assert build_tracing(parse_args(["--provider", "fake"])) is None
 
 
-def test_runtime_refuses_to_start_with_bad_tracing_config(tmp_path: Path) -> None:
-    missing = tmp_path / "missing.key"
-    assert runtime_main(["--provider", "fake", "--langsmith-project", "p", "--langsmith-key-file", str(missing)]) == 2
+def test_runtime_refuses_to_start_with_bad_tracing_config() -> None:
+    assert runtime_main(["--provider", "fake", "--langsmith-project", "p",
+                         "--langsmith-endpoint", "http://insecure.example"]) == 2
 
 
-def test_dev_call_tracing_env_is_all_or_nothing(key_file: Path) -> None:
+async def test_dev_call_tracing_uses_the_keychain_supplier() -> None:
     assert tracing_sink_from_env({}) is None
-    with pytest.raises(ValueError):
-        tracing_sink_from_env({"BUTLER_RUNTIME_LANGSMITH_PROJECT": "p"})
-    sink = tracing_sink_from_env({"BUTLER_RUNTIME_LANGSMITH_PROJECT": "p",
-                                  "BUTLER_RUNTIME_LANGSMITH_KEY_FILE": str(key_file)})
+    asked: list[str] = []
+
+    async def fake_keychain(name: str) -> str:
+        asked.append(name)
+        return PLACEHOLDER
+
+    sink = tracing_sink_from_env({"BUTLER_RUNTIME_LANGSMITH_PROJECT": "p"}, fake_keychain)
     assert isinstance(sink, LangSmithSink)
+    assert await sink.prepare() and asked == [CREDENTIAL_NAME]
 
 
 # --- real LangSmith client against a stub HTTP session -------------------------------------------
 
 
 class StubSession(requests.Session):
-    """Captures everything the LangSmith SDK would send; answers 200 without any network."""
+    """Captures everything the LangSmith SDK would send; answers without any network."""
 
     def __init__(self, status: int = 200) -> None:
         super().__init__()
@@ -256,11 +252,28 @@ class StubSession(requests.Session):
         return b"".join(call["body"] for call in self.calls).decode("utf-8", "replace")
 
 
-def traced_runtime(key_file: Path, session: StubSession, *extra: str) -> tuple[ModelRouter, Any]:
+class HostKeychainStub:
+    """Stands in for host.credentials.get backed by the Keychain. Counts lookups."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.calls: list[str] = []
+        self.fail = fail
+
+    async def __call__(self, name: str) -> str:
+        self.calls.append(name)
+        if self.fail:
+            raise RuntimeFault(ErrorCode.POLICY_DENIED)
+        return PLACEHOLDER
+
+
+def traced_runtime(session: StubSession, *extra: str, host: HostKeychainStub | None = None
+                   ) -> tuple[ModelRouter, Any, HostKeychainStub]:
     args = parse_args(["--provider", "fake", "--langsmith-project", "butler-runtime-test",
-                       "--langsmith-key-file", str(key_file), "--langsmith-workspace-id", WORKSPACE, *extra])
+                       "--langsmith-workspace-id", WORKSPACE, *extra])
     sink = build_tracing(args, session=session)
-    return build_router(args, sink), sink
+    host = host or HostKeychainStub()
+    sink.attach_credentials(host)
+    return build_router(args, sink), sink, host
 
 
 async def run_one_stream(router: ModelRouter, text: str = PROMPT) -> list:
@@ -271,12 +284,14 @@ async def run_one_stream(router: ModelRouter, text: str = PROMPT) -> list:
     return await collect(route.provider.stream(make_request(text), route.context))
 
 
-async def test_langsmith_client_is_configured_from_settings(key_file: Path) -> None:
+async def test_langsmith_client_is_configured_from_settings_and_host_key() -> None:
     session = StubSession()
-    router, sink = traced_runtime(key_file, session)
+    router, sink, host = traced_runtime(session)
     events = await run_one_stream(router)
+    await run_one_stream(router)
     sink.flush()
     assert isinstance(events[-1], DoneEvent)
+    assert host.calls == [CREDENTIAL_NAME]  # fetched once from the host, then held in memory only
     assert session.calls, "the trace was never sent"
     for call in session.calls:
         assert call["url"].startswith("https://api.smith.langchain.com/runs")
@@ -286,27 +301,58 @@ async def test_langsmith_client_is_configured_from_settings(key_file: Path) -> N
     assert "butler-runtime-test" in sent  # project
     assert '"run_type":"llm"' in sent and '"name":"fake.stream"' in sent
     assert '"ls_model_name":"fake-1"' in sent and '"usage_metadata"' in sent
-    assert '"butler-runtime-0.1.0"' in sent  # pinned revision id instead of `git describe`
+    assert '"butler-runtime-0.1.0"' in sent  # pinned revision id, no VCS lookup
     assert PROMPT not in sent and "You said" not in sent  # shape-only by default
+    assert PLACEHOLDER not in sent  # the key travels only in the auth header
 
 
-async def test_include_content_flag_sends_prompt(key_file: Path) -> None:
+async def test_include_content_flag_sends_prompt() -> None:
     session = StubSession()
-    router, sink = traced_runtime(key_file, session, "--langsmith-include-content")
+    router, sink, _ = traced_runtime(session, "--langsmith-include-content")
     await run_one_stream(router)
     sink.flush()
     assert PROMPT in session.bodies()
 
 
-async def test_custom_endpoint_is_used(key_file: Path) -> None:
+async def test_custom_endpoint_is_used() -> None:
     session = StubSession()
-    router, sink = traced_runtime(key_file, session, "--langsmith-endpoint", "https://eu.api.smith.langchain.com/")
+    router, sink, _ = traced_runtime(session, "--langsmith-endpoint", "https://eu.api.smith.langchain.com/")
     await run_one_stream(router)
     sink.flush()
     assert session.calls and all(c["url"].startswith("https://eu.api.smith.langchain.com/runs") for c in session.calls)
 
 
-async def test_tracing_never_spawns_processes(key_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_host_denial_turns_tracing_off_without_breaking_calls() -> None:
+    session = StubSession()
+    host = HostKeychainStub(fail=True)
+    router, sink, _ = traced_runtime(session, host=host)
+    for _ in range(3):
+        assert isinstance((await run_one_stream(router))[-1], DoneEvent)
+    sink.flush()
+    assert host.calls == [CREDENTIAL_NAME]  # asked once, not on every call
+    assert session.calls == []
+
+
+async def test_tracing_key_requested_over_the_runtime_protocol() -> None:
+    """End to end: the runtime asks Butler for Mac (host.credentials.get 'langsmith') for the key."""
+    session = StubSession()
+    args = parse_args(["--provider", "fake", "--langsmith-project", "butler-runtime-test"])
+    sink = build_tracing(args, session=session)
+    frames = MemorySink()
+    server = RuntimeServer(build_router(args, sink), frames)
+    sink.attach_credentials(server.host.credentials)
+    await send(server, HELLO)
+    await send(server, generate_frame("s1", PROMPT))
+    ask = await frames.wait_for(lambda f: f.get("method") == "host.credentials.get")
+    assert ask["params"] == {"provider": CREDENTIAL_NAME}
+    await send(server, {"protocolVersion": 1, "id": "k1", "inReplyTo": ask["id"],
+                        "result": {"provider": CREDENTIAL_NAME, "secret": PLACEHOLDER}})
+    await frames.wait_for(lambda f: f.get("inReplyTo") == "s1" and "result" in f)
+    sink.flush()
+    assert session.calls and session.calls[0]["headers"]["x-api-key"] == PLACEHOLDER
+
+
+async def test_tracing_never_spawns_processes(monkeypatch: pytest.MonkeyPatch) -> None:
     from langsmith.env import _runtime_env
 
     monkeypatch.delenv("LANGSMITH_REVISION_ID", raising=False)
@@ -320,32 +366,37 @@ async def test_tracing_never_spawns_processes(key_file: Path, monkeypatch: pytes
     monkeypatch.setattr(subprocess, "check_output", forbidden)
     monkeypatch.setattr(subprocess, "run", forbidden)
     session = StubSession()
-    router, sink = traced_runtime(key_file, session)
+    router, sink, _ = traced_runtime(session)
     await run_one_stream(router)
     sink.flush()
     assert session.calls
 
 
-async def test_langsmith_outage_never_breaks_model_calls(key_file: Path, caplog: pytest.LogCaptureFixture) -> None:
+async def test_langsmith_outage_never_breaks_model_calls(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
     session = StubSession(status=503)
-    router, sink = traced_runtime(key_file, session)
+    router, sink, _ = traced_runtime(session)
     events = await run_one_stream(router)
     sink.flush()
     assert isinstance(events[-1], DoneEvent)
     assert PLACEHOLDER not in caplog.text
 
 
-async def test_sink_failures_are_swallowed_and_logged(key_file: Path, caplog: pytest.LogCaptureFixture) -> None:
+async def test_sink_failures_are_swallowed_and_logged(caplog: pytest.LogCaptureFixture) -> None:
     class BrokenClient:
         def flush(self, timeout: float | None = None) -> None:
             raise RuntimeError("flush failed")
 
     caplog.set_level(logging.INFO, logger="butler_runtime")
-    settings = LangSmithSettings.from_key_file("p", key_file)
-    sink = LangSmithSink(settings, BrokenClient())
-    provider = TracedProvider(FakeProvider(), sink)
-    response = await provider.generate(make_request(), CTX)  # RunTree.post on a non-client fails inside the sink
+    sink = LangSmithSink(LangSmithSettings.create("p"), client_factory=lambda s, k: BrokenClient())
+    sink.attach_credentials(HostKeychainStub())
+    response = await TracedProvider(FakeProvider(), sink).generate(make_request(), CTX)  # RunTree.post fails
     sink.flush()
     assert response.content
     assert "tracing_error" in caplog.text and PLACEHOLDER not in caplog.text
+
+
+async def test_sink_without_credentials_is_not_ready() -> None:
+    sink = LangSmithSink(LangSmithSettings.create("p"))
+    assert await sink.prepare() is False
+    sink.flush()  # no client: a no-op

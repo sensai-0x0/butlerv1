@@ -2,7 +2,9 @@
 
 Tracing sends data to a third party (LangSmith), so it is dev-only, off by default, and
 shape-only by default: prompts, completions, tool arguments, and context never leave the
-runtime unless the developer passes --langsmith-include-content (ADR-0005).
+runtime unless the developer passes --langsmith-include-content (ADR-0005). The tracing key
+is never on disk in plaintext: the runtime asks Butler for Mac for it over
+host.credentials.get, which reads it from the macOS Keychain.
 """
 
 from __future__ import annotations
@@ -10,22 +12,20 @@ from __future__ import annotations
 import re
 import uuid
 from collections import Counter
-from dataclasses import dataclass, field
-from pathlib import Path
+from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from butler_runtime.api.messages import ModelRequest, ModelResponse
-from butler_runtime.secret_files import read_secret_file
 
 DEFAULT_ENDPOINT = "https://api.smith.langchain.com"
+CREDENTIAL_NAME = "langsmith"  # host.credentials.get provider name for the tracing key
 _PROJECT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
 
 @dataclass(frozen=True)
 class LangSmithSettings:
     project: str
-    credential: str = field(repr=False)
     endpoint: str = DEFAULT_ENDPOINT
     workspace_id: str | None = None
     include_content: bool = False
@@ -33,8 +33,6 @@ class LangSmithSettings:
     def __post_init__(self) -> None:
         if not _PROJECT_RE.match(self.project):
             raise ValueError("LangSmith project must be 1-100 chars of letters, digits, '.', '_' or '-'")
-        if not self.credential:
-            raise ValueError("LangSmith credential is empty")
         parsed = urlparse(self.endpoint)
         if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment:
             raise ValueError("LangSmith endpoint must be an https URL without query or fragment")
@@ -45,22 +43,10 @@ class LangSmithSettings:
                 raise ValueError("LangSmith workspace id must be a UUID") from exc
 
     @classmethod
-    def from_key_file(
-        cls,
-        project: str,
-        key_file: Path,
-        *,
-        endpoint: str | None = None,
-        workspace_id: str | None = None,
-        include_content: bool = False,
-    ) -> LangSmithSettings:
-        return cls(
-            project=project,
-            credential=read_secret_file(key_file.expanduser()),
-            endpoint=(endpoint or DEFAULT_ENDPOINT).rstrip("/"),
-            workspace_id=workspace_id,
-            include_content=include_content,
-        )
+    def create(cls, project: str, *, endpoint: str | None = None, workspace_id: str | None = None,
+               include_content: bool = False) -> LangSmithSettings:
+        return cls(project=project, endpoint=(endpoint or DEFAULT_ENDPOINT).rstrip("/"),
+                   workspace_id=workspace_id, include_content=include_content)
 
 
 class TraceSpan(Protocol):
@@ -70,6 +56,10 @@ class TraceSpan(Protocol):
 
 class TraceSink(Protocol):
     include_content: bool
+
+    async def prepare(self) -> bool:
+        """Make the sink ready (e.g. fetch its key). False means: skip tracing for this call."""
+        ...
 
     def start_llm_span(self, *, name: str, inputs: dict[str, Any], metadata: dict[str, Any],
                        tags: list[str]) -> TraceSpan: ...

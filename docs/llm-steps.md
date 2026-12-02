@@ -108,12 +108,12 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 
 **Owner:** `macos-engineer` · **Review:** `security-reviewer` · **Depends on:** P2 · **Exit:** the runtime can call a provider using a Keychain key, and no secret ever reaches argv, env, disk, or logs.
 
-- [ ] **P3.1 Provider key UI**: Settings field to add or remove the provider key (Keychain, `kSecAttrSynchronizable = false`). Generalise `KeychainService` from `saveGeminiSecret` to `saveProviderSecret(provider:)`.
-- [ ] **P3.2 Cloud-inference consent**: a separate, off-by-default toggle stating what leaves the Mac. Revoking it cancels in-flight calls and blocks new ones. Track it with a consent generation, like learning consent.
-- [ ] **P3.3 `CredentialBroker.swift`**: answers `host.credentials.get` only for the active provider, only while consent is on, and audit-logs the access (shape only).
-- [ ] **P3.4 Runtime side**: credentials are held in memory per call and never cached to disk. Add a test asserting the secret never appears in stderr or trace output.
-- [ ] **P3.5 `PermissionBroker.swift`**: answers which capabilities this session may propose, derived from `ToolRegistry` + consent (feeds P5).
-- [ ] **P3.6 Sandbox the sidecar**: restricted working directory, no inherited fds except stdio, resource limits (memory/CPU time). Document the residual risk in `security.md`.
+- [x] **P3.1 Provider key UI**: Settings field to add or remove the provider key (Keychain, `kSecAttrSynchronizable = false`). Generalise `KeychainService` from `saveGeminiSecret` to `saveProviderSecret(provider:)`.
+- [x] **P3.2 Cloud-inference consent**: a separate, off-by-default toggle stating what leaves the Mac. Revoking it cancels in-flight calls and blocks new ones. Track it with a consent generation, like learning consent.
+- [x] **P3.3 `CredentialBroker.swift`**: answers `host.credentials.get` only for the active provider, only while consent is on, and audit-logs the access (shape only).
+- [x] **P3.4 Runtime side**: credentials are held in memory per call and never cached to disk. Add a test asserting the secret never appears in stderr or trace output.
+- [x] **P3.5 `PermissionBroker.swift`**: answers which capabilities this session may propose, derived from `ToolRegistry` + consent (feeds P5).
+- [x] **P3.6 Sandbox the sidecar**: restricted working directory, no inherited fds except stdio, resource limits (memory/CPU time). Document the residual risk in `security.md`.
 - [ ] **P3.7** Run the `butler-security-audit` skill, then `security-reviewer`. Fix CRITICAL/HIGH findings before P4.
 
 ## P4 — Conversation service and first UI

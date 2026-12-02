@@ -37,7 +37,7 @@ class ModelProvider(Protocol):
 
 ```sh
 cd core/intelligence
-BUTLER_RUNTIME_DEV_KEY_FILE=~/.config/butler/anthropic.key uv run python -m butler_runtime.dev_call "Say hello"
+uv run python -m butler_runtime.dev_call "Say hello"
 ```
 
-`dev_call` is a developer-only harness. It reads the key from a `0600` file, never from argv, and it isn't used by Butler for Mac.
+`dev_call` is a developer-only harness. It reads keys from the login Keychain (service `com.metacogna.butler`) through `/usr/bin/security`, never from files or argv, and Butler for Mac never uses it.

@@ -127,4 +127,16 @@ public enum ButlerCopy {
     public static let chromeDraftsDelete = "Delete recording"
     public static func chromeDraftsPending(count: String) -> String { "\(count) recordings waiting for Butler for Mac" }
     public static func chromeDraftsRejected(count: String) -> String { "Butler for Mac couldn't accept \(count) recordings." }
+    public static let cloudHeading = "Cloud model"
+    public static let cloudToggle = "Use a cloud model"
+    public static let cloudExplainer = "When this is on, the text you ask about and the context Butler selects are sent to Anthropic to write a reply. Nothing is sent while it is off. Turning it off stops requests that are in progress."
+    public static let cloudStatusOn = "Cloud on"
+    public static let cloudStatusOff = "Cloud off"
+    public static let cloudKeyPlaceholder = "Anthropic API key"
+    public static let cloudKeySaved = "Anthropic key saved in your Keychain"
+    public static let cloudKeyMissing = "No Anthropic key saved"
+    public static let cloudKeyStorage = "Keys are stored only in your non-synced macOS Keychain."
+    public static let cloudKeySave = "Save in Keychain"
+    public static let cloudKeyRemove = "Remove key"
+    public static let cloudKeyAccessibility = "Anthropic API key"
 }

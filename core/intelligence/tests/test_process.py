@@ -8,12 +8,9 @@ import os
 import sys
 from pathlib import Path
 
-import pytest
-
 from butler_runtime.__main__ import build_router, parse_args
 from butler_runtime.api.framing import encode_frame, read_frame
 from butler_runtime.dev_call import main as dev_main
-from butler_runtime.dev_call import read_key_file
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -77,19 +74,5 @@ def test_build_router_variants(tmp_path) -> None:
     assert router.capabilities()[0].model == "m2"
 
 
-def test_dev_key_file_permissions(tmp_path) -> None:
-    key = tmp_path / "k"
-    key.write_text("placeholder\n")
-    key.chmod(0o644)
-    with pytest.raises(PermissionError):
-        read_key_file(key)
-    key.chmod(0o600)
-    assert read_key_file(key) == "placeholder"
-    key.write_text("  ")
-    with pytest.raises(ValueError):
-        read_key_file(key)
-
-
-def test_dev_call_without_arguments_prints_usage(monkeypatch) -> None:
-    monkeypatch.delenv("BUTLER_RUNTIME_DEV_KEY_FILE", raising=False)
+def test_dev_call_without_arguments_prints_usage() -> None:
     assert dev_main([]) == 2

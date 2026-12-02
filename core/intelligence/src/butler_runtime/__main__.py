@@ -9,15 +9,20 @@ import os
 import sys
 import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from butler_runtime import diagnostics
 from butler_runtime.api.framing import FdFrameSink
 from butler_runtime.api.server import RuntimeServer
+from butler_runtime.hardening import harden_process
 from butler_runtime.observability.tracing import LangSmithSettings, TraceSink
 from butler_runtime.providers.base import CapabilityRegistry, ModelProvider
 from butler_runtime.providers.fake import FakeProvider
 from butler_runtime.providers.traced import TracedProvider
 from butler_runtime.runtime.model_router import ANTHROPIC_PROFILES, FAKE_PROFILES, ModelRouter, Profile, load_profiles
+
+if TYPE_CHECKING:
+    from butler_runtime.observability.langsmith_sink import LangSmithSink
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -27,24 +32,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--fake-delay-ms", type=int, default=0, help="fake provider: delay between chunks")
     tracing = parser.add_argument_group("LangSmith tracing (developer builds only, off by default; ADR-0005)")
     tracing.add_argument("--langsmith-project", help="enable tracing into this LangSmith project")
-    tracing.add_argument("--langsmith-key-file", type=Path, help="owner-only (0600) file holding the LangSmith key")
     tracing.add_argument("--langsmith-endpoint", help="LangSmith API URL (https)")
     tracing.add_argument("--langsmith-workspace-id", help="LangSmith workspace UUID")
     tracing.add_argument("--langsmith-include-content", action="store_true",
                          help="also send prompts and completions (default: shape and usage only)")
-    args = parser.parse_args(argv)
-    if (args.langsmith_project is None) != (args.langsmith_key_file is None):
-        parser.error("--langsmith-project and --langsmith-key-file must be given together")
-    return args
+    return parser.parse_args(argv)
 
 
-def build_tracing(args: argparse.Namespace, session: object | None = None) -> TraceSink | None:
-    """LangSmith sink when configured, else None. Misconfiguration fails start-up loudly."""
+def build_tracing(args: argparse.Namespace, session: object | None = None) -> LangSmithSink | None:
+    """LangSmith sink when configured, else None. Misconfiguration fails start-up loudly.
+
+    The key is not configured here: the sink asks Butler for Mac for it (Keychain) on first use.
+    """
     if args.langsmith_project is None:
         return None
-    settings = LangSmithSettings.from_key_file(
+    settings = LangSmithSettings.create(
         args.langsmith_project,
-        args.langsmith_key_file,
         endpoint=args.langsmith_endpoint,
         workspace_id=args.langsmith_workspace_id,
         include_content=args.langsmith_include_content,
@@ -52,7 +55,7 @@ def build_tracing(args: argparse.Namespace, session: object | None = None) -> Tr
     from butler_runtime.observability.langsmith_sink import LangSmithSink  # optional extra, imported lazily
 
     diagnostics.log("tracing_enabled", provider="langsmith", reason="content" if settings.include_content else "shape")
-    return LangSmithSink.from_settings(settings, session=session)
+    return LangSmithSink(settings, session=session)
 
 
 def build_router(args: argparse.Namespace, sink: TraceSink | None = None) -> ModelRouter:
@@ -87,11 +90,13 @@ def reserve_stdout_for_frames() -> int:
     return frames_fd
 
 
-async def run(router: ModelRouter, frames_fd: int, sink: TraceSink | None = None) -> int:
+async def run(router: ModelRouter, frames_fd: int, sink: LangSmithSink | None = None) -> int:
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader(limit=2 * 1024 * 1024)
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer)
     server = RuntimeServer(router, FdFrameSink(frames_fd))
+    if sink is not None:
+        sink.attach_credentials(server.host.credentials)  # tracing key comes from the host's Keychain
     code = await server.serve(reader)
     if sink is not None:
         await asyncio.to_thread(sink.flush)  # deliver queued traces before exiting
@@ -104,10 +109,12 @@ def main(argv: list[str] | None = None) -> int:
     diagnostics.configure()
     args = parse_args(argv)
     try:
-        sink = build_tracing(args)
-    except (OSError, ValueError, ImportError) as exc:  # ImportError: the `tracing` extra is not installed
+        sink = build_tracing(args)  # validate configuration before touching the process
+    except (ValueError, ImportError) as exc:  # ImportError: the `tracing` extra is not installed
         diagnostics.log("tracing_config_error", error_class=type(exc).__name__)
         return 2
+    report = harden_process()  # before any thread starts or the frame channel opens
+    diagnostics.log("hardened", count=report.closed_fds)
     router = build_router(args, sink)
     frames_fd = reserve_stdout_for_frames()
     return asyncio.run(run(router, frames_fd, sink))

@@ -64,6 +64,8 @@ class TracedProvider:
         )
 
     async def generate(self, request: ModelRequest, ctx: CallContext) -> ModelResponse:
+        if not await self._sink.prepare():
+            return await self._inner.generate(request, ctx)
         span = self._start(request, ctx, "generate")
         started = self._clock()
         try:
@@ -75,6 +77,10 @@ class TracedProvider:
         return response
 
     async def stream(self, request: ModelRequest, ctx: CallContext) -> AsyncIterator[ModelEvent]:
+        if not await self._sink.prepare():
+            async for event in self._inner.stream(request, ctx):
+                yield event
+            return
         span = self._start(request, ctx, "stream")
         started = self._clock()
         first_token_ms: int | None = None

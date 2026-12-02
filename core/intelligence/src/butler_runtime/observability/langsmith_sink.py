@@ -1,18 +1,24 @@
 """LangSmith trace sink. Imported only when tracing is configured; the SDK is an optional extra.
 
-Every call is guarded: a tracing failure is logged by class name and never affects a model call.
+The tracing key is fetched once from Butler for Mac (host.credentials.get → macOS Keychain),
+held in memory for the life of the process, and never written anywhere. Every call is guarded:
+a tracing failure is logged by class name and never affects a model call.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
+from collections.abc import Callable
 from typing import Any
 
 from butler_runtime import __version__
 from butler_runtime.diagnostics import log
-from butler_runtime.observability.tracing import LangSmithSettings
+from butler_runtime.observability.tracing import CREDENTIAL_NAME, LangSmithSettings
+from butler_runtime.providers.base import CredentialSupplier
 
 FLUSH_TIMEOUT_S = 5.0
+ClientFactory = Callable[[LangSmithSettings, str], Any]
 
 
 def _pin_revision_id() -> None:
@@ -21,13 +27,13 @@ def _pin_revision_id() -> None:
     os.environ.setdefault("LANGSMITH_REVISION_ID", f"butler-runtime-{__version__}")
 
 
-def build_client(settings: LangSmithSettings, *, session: Any = None) -> Any:
+def build_client(settings: LangSmithSettings, secret: str, *, session: Any = None) -> Any:
     _pin_revision_id()
     from langsmith import Client
 
     options: dict[str, Any] = {
         "api_url": settings.endpoint,
-        "api_key": settings.credential,
+        "api_key": secret,
         "auto_batch_tracing": True,  # uploads happen on the SDK's background thread
         "info": {},  # skip the /info round trip at start-up
     }
@@ -61,17 +67,39 @@ class _NoSpan:
 
 
 class LangSmithSink:
-    def __init__(self, settings: LangSmithSettings, client: Any) -> None:
+    def __init__(self, settings: LangSmithSettings, *, client_factory: ClientFactory | None = None,
+                 session: Any = None) -> None:
         self.include_content = settings.include_content
-        self._project = settings.project
-        self._client = client
+        self._settings = settings
+        self._factory: ClientFactory = client_factory or (lambda s, key: build_client(s, key, session=session))
+        self._credentials: CredentialSupplier | None = None
+        self._client: Any = None
+        self._unavailable = False
+        self._lock = asyncio.Lock()
 
-    @classmethod
-    def from_settings(cls, settings: LangSmithSettings, *, session: Any = None) -> LangSmithSink:
-        return cls(settings, build_client(settings, session=session))
+    def attach_credentials(self, credentials: CredentialSupplier) -> None:
+        """Bind the supplier once the host channel exists (the runtime's HostClient.credentials)."""
+        self._credentials = credentials
+
+    async def prepare(self) -> bool:
+        if self._client is not None:
+            return True
+        if self._unavailable or self._credentials is None:
+            return False
+        async with self._lock:
+            if self._client is None and not self._unavailable:
+                try:
+                    secret = await self._credentials(CREDENTIAL_NAME)
+                    self._client = self._factory(self._settings, secret)
+                except Exception as exc:  # never retry-storm the host; tracing stays off for this process
+                    self._unavailable = True
+                    log("tracing_error", error_class=type(exc).__name__, reason="credentials")
+        return self._client is not None
 
     def start_llm_span(self, *, name: str, inputs: dict[str, Any], metadata: dict[str, Any],
                        tags: list[str]) -> _LangSmithSpan | _NoSpan:
+        if self._client is None:
+            return _NoSpan()
         try:
             from langsmith.run_trees import RunTree
 
@@ -79,7 +107,7 @@ class LangSmithSink:
                 name=name,
                 run_type="llm",
                 inputs=inputs,
-                project_name=self._project,
+                project_name=self._settings.project,
                 client=self._client,
                 extra={"metadata": metadata},
                 tags=tags,
@@ -91,6 +119,8 @@ class LangSmithSink:
             return _NoSpan()
 
     def flush(self) -> None:
+        if self._client is None:
+            return
         try:
             self._client.flush(timeout=FLUSH_TIMEOUT_S)
         except Exception as exc:
