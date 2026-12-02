@@ -8,3 +8,4 @@ worktrees/*
 .butler-intelligence/
 .coverage
 .venv/
+.claude/worktrees/
