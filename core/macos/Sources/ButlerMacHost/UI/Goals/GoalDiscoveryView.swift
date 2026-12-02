@@ -10,6 +10,17 @@ struct GoalDiscoveryView: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
             ButlerSectionHeader(title: "A few questions first.",
                                 subtitle: "Answer what you know. Defer the rest, or ask Butler to assume and confirm it later.")
+            if !goals.episodes.isEmpty {
+                Menu {
+                    ForEach(goals.episodes) { episode in
+                        Button(episode.title) { Task { await goals.reuseAnswers(fromGoal: episode.goalID) } }
+                    }
+                } label: {
+                    Label("Reuse answers from a finished goal", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .fixedSize()
+                .help("Copies your confirmed answers as assumptions. You confirm each one before work relies on it.")
+            }
             ForEach(GoalDiscovery.items(for: workspace.blueprint, answers: workspace.goal.answers)) { item in
                 QuestionRow(goals: goals, item: item)
             }

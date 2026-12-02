@@ -86,12 +86,14 @@ public final class ButlerConsoleViewModel: ObservableObject {
         self.projectsDB = projectsDB
         self.bridgeServer = bridgeServer
         self.geminiLLM = GeminiLLMClient(keychain: keychain)
-        self.goals = Self.makeGoals(store: store, notesConnector: notesConnector)
+        self.goals = Self.makeGoals(store: store, notesConnector: notesConnector, keychain: keychain)
         // The Studio sidebar badge reads goal state, so goal changes redraw the console.
         self.goalsChanges = goals.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
-    private static func makeGoals(store: EncryptedStore, notesConnector: LocalMarkdownNotesConnector) -> GoalsViewModel {
+    private static func makeGoals(
+        store: EncryptedStore, notesConnector: LocalMarkdownNotesConnector, keychain: KeychainService
+    ) -> GoalsViewModel {
         let model = OnDeviceGoalModel()
         let router = CapabilityRouter(adapters: [
             ModelDraftAdapter(capability: .draftSection, model: model),
@@ -100,7 +102,9 @@ public final class ButlerConsoleViewModel: ObservableObject {
         ])
         let coordinator = GoalCoordinator(
             repository: store, registry: BlueprintRegistry(source: BundleBlueprintSource()), router: router,
-            now: { Int64(Date().timeIntervalSince1970 * 1000) }
+            now: { Int64(Date().timeIntervalSince1970 * 1000) },
+            // Finished goals are remembered only under the existing local-learning consent (ADR-0010).
+            rememberGoals: { await keychain.isLearningEnabled() }
         )
         let grants = ExportFolderGrants()
         let exporter = GoalDocumentExporter(authorizedFolders: {

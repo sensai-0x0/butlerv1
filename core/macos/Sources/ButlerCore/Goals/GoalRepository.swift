@@ -13,6 +13,11 @@ public protocol GoalRepository: Sendable {
     /// The goal's documents, keyed by blueprint document id. Unreadable documents are skipped.
     func listDocuments(goalID: String) async throws -> [String: GoalDocument]
     func saveDocument(_ document: GoalDocument) async throws
+    /// Finished-goal memory (G7). Only written with local-learning consent.
+    func listEpisodes() async throws -> [GoalEpisode]
+    func saveEpisode(_ episode: GoalEpisode) async throws
+    /// Called when local learning is turned off: forgets every episode, keeps the goals.
+    func deleteAllEpisodes() async throws
 }
 
 /// Encodes and decodes stored goals. Decoding is fail-closed: anything that does not match
@@ -84,6 +89,7 @@ public enum GoalInstanceCodec {
 public actor InMemoryGoalRepository: GoalRepository {
     private var goals: [String: GoalInstance] = [:]
     private var documents: [String: [String: GoalDocument]] = [:]
+    private var episodes: [String: GoalEpisode] = [:]
 
     public init(goals: [GoalInstance] = []) {
         self.goals = Dictionary(goals.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
@@ -98,12 +104,21 @@ public actor InMemoryGoalRepository: GoalRepository {
     public func deleteGoal(id: String) async throws {
         goals[id] = nil
         documents[id] = nil
+        episodes[id] = nil
     }
 
     public func deleteAllGoals() async throws {
         goals = [:]
         documents = [:]
+        episodes = [:]
     }
+
+    public func listEpisodes() async throws -> [GoalEpisode] {
+        episodes.values.sorted { ($0.completedAtMs, $0.goalID) > ($1.completedAtMs, $1.goalID) }
+    }
+
+    public func saveEpisode(_ episode: GoalEpisode) async throws { episodes[episode.goalID] = episode }
+    public func deleteAllEpisodes() async throws { episodes = [:] }
 
     public func listDocuments(goalID: String) async throws -> [String: GoalDocument] { documents[goalID] ?? [:] }
 

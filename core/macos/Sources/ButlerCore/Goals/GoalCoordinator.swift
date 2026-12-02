@@ -49,16 +49,20 @@ public actor GoalCoordinator {
     private let router: CapabilityRouter
     private let now: @Sendable () -> Int64
     private let makeID: @Sendable () -> String
+    /// Local-learning consent. Episodes are recorded only while this returns true (ADR-0010).
+    private let rememberGoals: @Sendable () async -> Bool
 
     public init(
         repository: any GoalRepository, registry: BlueprintRegistry, router: CapabilityRouter,
-        now: @escaping @Sendable () -> Int64, makeID: @escaping @Sendable () -> String = { UUID().uuidString }
+        now: @escaping @Sendable () -> Int64, makeID: @escaping @Sendable () -> String = { UUID().uuidString },
+        rememberGoals: @escaping @Sendable () async -> Bool = { false }
     ) {
         self.repository = repository
         self.registry = registry
         self.router = router
         self.now = now
         self.makeID = makeID
+        self.rememberGoals = rememberGoals
     }
 
     public nonisolated var blueprints: [GoalBlueprint] { registry.list() }
@@ -111,8 +115,47 @@ public actor GoalCoordinator {
                     documents[docID]?.approvedVersion = latestNumber
                 }
             }
-            return await save(goal, blueprint: ws.blueprint, documents: documents, changed: Set(documents.keys))
+            let saved = await save(goal, blueprint: ws.blueprint, documents: documents, changed: Set(documents.keys))
+            if case .success = saved, goal.phase == .completed, ws.goal.phase != .completed {
+                await remember(goal)
+            }
+            return saved
         }
+    }
+
+    /// Finished goals the user let Butler remember, newest first.
+    public func episodes() async -> [GoalEpisode] {
+        guard await rememberGoals() else { return [] }
+        return (try? await repository.listEpisodes()) ?? []
+    }
+
+    /// Blueprint improvement proposals derived from remembered goals. Read-only (G7.4).
+    public func learnings() async -> [GoalLearning] {
+        let remembered = await episodes()
+        return registry.list().flatMap { GoalLearnings.propose(from: remembered, blueprint: $0) }
+    }
+
+    /// Reuses confirmed answers from a finished goal the user chose. Each becomes an assumption the
+    /// user must confirm; questions already answered are left alone (G7.3).
+    public func prefill(goalID: String, fromEpisode episodeGoalID: String) async -> Result<GoalWorkspace, GoalCoordinatorError> {
+        let loaded = await workspace(goalID: goalID)
+        guard case let .success(ws) = loaded else { return loaded }
+        guard ws.goal.phase == .discovery,
+              let episode = await episodes().first(where: { $0.goalID == episodeGoalID })
+        else { return .failure(.transition(.wrongPhase(expected: [.discovery], actual: ws.goal.phase))) }
+        var goal = ws.goal
+        for (questionID, text) in GoalLearnings.prefill(from: episode, for: ws.blueprint)
+        where goal.answers[questionID]?.satisfiesRequirement != true {
+            if case let .success(next) = GoalStateMachine.apply(
+                .answer(questionID: questionID, text: text, provenance: .assumed), to: goal, blueprint: ws.blueprint, nowMs: now()
+            ) { goal = next }
+        }
+        return await save(goal, blueprint: ws.blueprint, documents: ws.documents)
+    }
+
+    private func remember(_ goal: GoalInstance) async {
+        guard await rememberGoals(), let episode = GoalEpisode.from(goal, nowMs: now()) else { return }
+        try? await repository.saveEpisode(episode)
     }
 
     /// Runs one task of an in-progress stage through its capability and stores the drafts as new

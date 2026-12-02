@@ -34,6 +34,7 @@ extension EncryptedStore: GoalRepository {
     public func deleteGoal(id: String) async throws {
         try await dbPool.write { db in
             try db.execute(sql: "DELETE FROM goal_documents WHERE goal_id = ?", arguments: [id])
+            try db.execute(sql: "DELETE FROM goal_episodes WHERE goal_id = ?", arguments: [id])
             try db.execute(sql: "DELETE FROM goals WHERE id = ?", arguments: [id])
         }
     }
@@ -41,6 +42,7 @@ extension EncryptedStore: GoalRepository {
     public func deleteAllGoals() async throws {
         try await dbPool.write { db in
             try db.execute(sql: "DELETE FROM goal_documents")
+            try db.execute(sql: "DELETE FROM goal_episodes")
             try db.execute(sql: "DELETE FROM goals")
         }
     }
@@ -64,5 +66,26 @@ extension EncryptedStore: GoalRepository {
                 arguments: [document.goalID, document.specID, blob]
             )
         }
+    }
+
+    public func listEpisodes() async throws -> [GoalEpisode] {
+        let blobs: [Data] = try await dbPool.read { db in
+            try Data.fetchAll(db, sql: "SELECT payload FROM goal_episodes ORDER BY completed_at_ms DESC, goal_id DESC")
+        }
+        return decodeRows(blobs, as: GoalEpisode.self, table: "goal_episodes")
+    }
+
+    public func saveEpisode(_ episode: GoalEpisode) async throws {
+        let blob = try seal(episode)
+        try await dbPool.write { db in
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO goal_episodes (goal_id, completed_at_ms, payload) VALUES (?, ?, ?)",
+                arguments: [episode.goalID, episode.completedAtMs, blob]
+            )
+        }
+    }
+
+    public func deleteAllEpisodes() async throws {
+        try await dbPool.write { db in try db.execute(sql: "DELETE FROM goal_episodes") }
     }
 }

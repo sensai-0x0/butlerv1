@@ -12,6 +12,8 @@ public final class GoalsViewModel: ObservableObject {
     @Published public private(set) var workspace: GoalWorkspace?
     @Published public private(set) var runningTaskID: String?
     @Published public private(set) var notes: [String] = []
+    /// Finished goals Butler may reuse answers from (empty without local-learning consent).
+    @Published public private(set) var episodes: [GoalEpisode] = []
     @Published public var errorMessage: String?
     @Published public var infoMessage: String?
     @Published public var enabled: Bool {
@@ -85,6 +87,14 @@ public final class GoalsViewModel: ObservableObject {
     public func open(goalID: String) async {
         notes = []
         handle(await coordinator.workspace(goalID: goalID))
+        episodes = workspace?.goal.phase == .discovery
+            ? await coordinator.episodes().filter { $0.goalID != goalID } : []
+    }
+
+    /// Copies confirmed answers from a finished goal as assumptions to confirm (G7.3).
+    public func reuseAnswers(fromGoal episodeGoalID: String) async {
+        guard let goalID = workspace?.goal.id else { return }
+        handle(await coordinator.prefill(goalID: goalID, fromEpisode: episodeGoalID))
     }
 
     public func close() {

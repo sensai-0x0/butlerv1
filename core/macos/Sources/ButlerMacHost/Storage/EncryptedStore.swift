@@ -278,6 +278,15 @@ public actor EncryptedStore: StorePort {
             }
         }
 
+        migrator.registerMigration("v7_goal_episodes") { db in
+            // Finished-goal memory, written only with local-learning consent (ADR-0010).
+            try db.create(table: "goal_episodes", ifNotExists: true) { t in
+                t.column("goal_id", .text).primaryKey()
+                t.column("completed_at_ms", .integer).notNull()
+                t.column("payload", .blob).notNull()
+            }
+        }
+
         try migrator.migrate(dbPool)
     }
 
@@ -704,6 +713,7 @@ public actor EncryptedStore: StorePort {
         try await dbPool.write { db in
             try db.execute(sql: "DELETE FROM learning_signals")
             try db.execute(sql: "DELETE FROM observed_transitions")
+            try db.execute(sql: "DELETE FROM goal_episodes")
             try db.execute(sql: "DELETE FROM workflows WHERE created_from = ?", arguments: [WorkflowOriginSource.inferred.rawValue])
         }
     }
@@ -720,6 +730,7 @@ public actor EncryptedStore: StorePort {
             try db.execute(sql: "DELETE FROM audit_events")
             try db.execute(sql: "DELETE FROM learning_signals")
             try db.execute(sql: "DELETE FROM observed_transitions")
+            try db.execute(sql: "DELETE FROM goal_episodes")
             try db.execute(sql: "DELETE FROM projects_snapshots")
             try db.execute(sql: "DELETE FROM telemetry_events")
             try db.execute(sql: "DELETE FROM workflows WHERE created_from = ?", arguments: [WorkflowOriginSource.inferred.rawValue])

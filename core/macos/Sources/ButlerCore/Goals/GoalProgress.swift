@@ -63,6 +63,7 @@ public enum GoalProgress {
         switch goal.phase {
         case .discovery:
             return GoalDiscovery.missingRequired(blueprint, answers: goal.answers).map(GoalDecision.answerRequired)
+                + GoalDiscovery.unconfirmedAssumptions(blueprint, answers: goal.answers).map(GoalDecision.confirmAssumption)
         case .planProposed:
             return [.approvePlan]
                 + GoalDiscovery.unconfirmedAssumptions(blueprint, answers: goal.answers).map(GoalDecision.confirmAssumption)
