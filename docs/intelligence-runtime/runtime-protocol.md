@@ -38,10 +38,10 @@ Every frame has `protocolVersion: 1` and a unique `id`, plus exactly one of:
 | `runtime.cancel` | host → runtime | `{targetId}` → `{cancelled}`. The cancelled request ends with error `cancelled`. |
 | `runtime.shutdown` | host → runtime | `{}` → `{ok: true}`. In-flight requests are cancelled, then the process exits 0. |
 | `host.credentials.get` | runtime → host | `{provider}` → `{provider, secret}`. Allowed only for the active provider while cloud consent is on. |
-| `host.memory.search` | runtime → host | `{query, limit≤20, memoryTiers?}` → `{items: [{id, snippet, sourceRef, sensitivity, memoryTier?}]}`. Read-only and consent-scoped. `memoryTiers` (episodic, semantic, procedural; never working) restricts the search (ADR-0008). |
+| `host.memory.search` | runtime → host | `{query, limit≤20, memoryTiers?}` → `{items: [{id, snippet, sourceRef, sensitivity, memoryTier?}]}`. Read-only and consent-scoped. `memoryTiers` (episodic, semantic, procedural; never working) restricts the search (ADR-0021). |
 | `host.tool.propose` | runtime → host | `{toolCallId, name, arguments}` → `{status, output}`. Goes through the Swift `ToolRegistry` gate. |
 
-## Supervision fields (ADR-0008, ADR-0009)
+## Supervision fields (ADR-0021, ADR-0022)
 
 Defined in `shared/schemas/runtime/Supervision.schema.json`. All are optional on the wire, so older peers keep working.
 

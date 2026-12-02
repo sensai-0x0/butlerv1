@@ -27,11 +27,11 @@ Canonical **JSON Schema (Draft 2020-12)** source-of-truth contracts shared acros
 | [WorkflowDraft.schema.json](./WorkflowDraft.schema.json) | `WorkflowDraft` | `workflow_draft` payload: a Chrome Building-mode recording (structural steps only) sent to Butler for Mac |
 | [WorkflowDraftAck.schema.json](./WorkflowDraftAck.schema.json) | `WorkflowDraftAck` | `workflow_draft_ack` payload: accepted, or rejected with a reason |
 | [GoalBlueprint.schema.json](./GoalBlueprint.schema.json) | `GoalBlueprint` | Guided Goals: reusable goal definition (discovery questions, stage DAG, tasks by capability, documents). Semantic rules in `shared/blueprints/blueprint_rules.py` and Swift `GoalBlueprintValidator`; fixtures in `fixtures/goal-blueprint/{valid,invalid,invalid-semantic}` |
-| [runtime/RuntimeEnvelope.schema.json](./runtime/RuntimeEnvelope.schema.json) | `RuntimeEnvelope` | Frame on the Butler for Mac ↔ `butler_runtime` stdio channel: request, response, error, or stream event (ADR-0001) |
+| [runtime/RuntimeEnvelope.schema.json](./runtime/RuntimeEnvelope.schema.json) | `RuntimeEnvelope` | Frame on the Butler for Mac ↔ `butler_runtime` stdio channel: request, response, error, or stream event (ADR-0014) |
 | [runtime/RuntimeMethods.schema.json](./runtime/RuntimeMethods.schema.json) | `RuntimeMethods` | Params and results for `runtime.*` and `host.*` methods |
 | [runtime/RuntimeError.schema.json](./runtime/RuntimeError.schema.json) | `RuntimeError` | Typed error taxonomy (`provider_rate_limited`, `schema_violation`, …) |
-| [runtime/ModelRequest.schema.json](./runtime/ModelRequest.schema.json) | `ModelRequest` | Provider-neutral request; Butler sends the history it owns (ADR-0002) |
-| [runtime/ModelResponse.schema.json](./runtime/ModelResponse.schema.json) | `ModelResponse` | Provider-neutral response; tool calls are proposals only (ADR-0004) |
+| [runtime/ModelRequest.schema.json](./runtime/ModelRequest.schema.json) | `ModelRequest` | Provider-neutral request; Butler sends the history it owns (ADR-0015) |
+| [runtime/ModelResponse.schema.json](./runtime/ModelResponse.schema.json) | `ModelResponse` | Provider-neutral response; tool calls are proposals only (ADR-0017) |
 | [runtime/ModelEvent.schema.json](./runtime/ModelEvent.schema.json) | `ModelEvent` | Streaming event union: `text_delta`, `tool_call_delta`, `structured_delta`, `usage`, `done`, `error` |
 | [runtime/ModelCapabilities.schema.json](./runtime/ModelCapabilities.schema.json) | `ModelCapabilities` | Per provider/model capabilities, never flattened |
 | [runtime/SuggestedGoalBlueprint.schema.json](./runtime/SuggestedGoalBlueprint.schema.json) | `SuggestedGoalBlueprint` | A goal the model suggests from Ask (title, objective, ordered steps); a proposal only, separate from Guided Goals. Fixtures in `fixtures/suggested-goal/{valid,invalid}` |

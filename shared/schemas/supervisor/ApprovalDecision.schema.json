@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://butler.metacogna.local/schemas/supervisor/ApprovalDecision.schema.json",
   "title": "ApprovalDecision",
-  "description": "A person's decision, signed by Butler.app after LocalAuthentication (ADR-0009).",
+  "description": "A person's decision, signed by Butler.app after LocalAuthentication (ADR-0022).",
   "additionalProperties": false,
   "properties": {
     "approval_id": {

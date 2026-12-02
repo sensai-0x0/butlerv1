@@ -1,4 +1,4 @@
-"""Package isolation (ADR-0003) and stdout hygiene (stdout carries frames only)."""
+"""Package isolation (ADR-0016) and stdout hygiene (stdout carries frames only)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Shape-only turn reflection (ADR-0008): enums and counts derived deterministically, never caller text."""
+"""Shape-only turn reflection (ADR-0021): enums and counts derived deterministically, never caller text."""
 
 from __future__ import annotations
 

@@ -78,12 +78,12 @@ class HostClient:
         return await self.call(Method.MEMORY_SEARCH, params, MemorySearchResult)
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:
-        """Hands a model tool call to the Swift gate (ADR-0004); the runtime never executes anything."""
+        """Hands a model tool call to the Swift gate (ADR-0017); the runtime never executes anything."""
         params = ToolProposeParams(tool_call_id=call.id, name=call.name, arguments=call.arguments)
         return await self.call(Method.TOOL_PROPOSE, params, ToolProposeResult)
 
     async def credentials(self, provider: str) -> str:
-        """Credential supplier for providers: one fetch per call, never cached (ADR-0001)."""
+        """Credential supplier for providers: one fetch per call, never cached (ADR-0014)."""
         result = await self.call(Method.CREDENTIALS_GET, CredentialsGetParams(provider=provider), CredentialsGetResult)
         if result.provider != provider:
             raise RuntimeFault(ErrorCode.POLICY_DENIED, "Butler for Mac returned a key for another provider.")

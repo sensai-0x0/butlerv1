@@ -3,7 +3,7 @@ import ButlerCore
 import Foundation
 import Testing
 
-/// Host side of per-turn supervision (ADR-0008): memory tiers, the lesson tool, and the transcript.
+/// Host side of per-turn supervision (ADR-0021): memory tiers, the lesson tool, and the transcript.
 actor RecordingTierIndex: MemoryIndexPort {
     private(set) var requested: [Set<MemoryTier>?] = []
     let hits: [MemoryHit] = [

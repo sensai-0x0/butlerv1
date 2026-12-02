@@ -1,6 +1,6 @@
 # AGENTS.md — `core/intelligence` (`butler_runtime`)
 
-Butler's **product** intelligence runtime: a Python sidecar that Butler for Mac spawns and supervises over stdio. It inherits the root [AGENTS.md](../../AGENTS.md) and [.agents/rules/intelligence.md](../../.agents/rules/intelligence.md). Decisions are recorded in ADR-0001 to ADR-0004 in `docs/adr/` (every ADR number here refers to that series), and the design is in `docs/intelligence-runtime/`.
+Butler's **product** intelligence runtime: a Python sidecar that Butler for Mac spawns and supervises over stdio. It inherits the root [AGENTS.md](../../AGENTS.md) and [.agents/rules/intelligence.md](../../.agents/rules/intelligence.md). Decisions are recorded in ADR-0014 to ADR-0017 in `docs/engineering-intelligence/adr/`, and the design is in `docs/intelligence-runtime/`.
 
 ## Layout
 | Path | Owns |
@@ -10,7 +10,7 @@ Butler's **product** intelligence runtime: a Python sidecar that Butler for Mac 
 | `api/server.py`, `api/host_client.py` | Frame loop, dispatch, deadlines, cancellation, and calls back to the host |
 | `providers/` | `ModelProvider` protocol, `fake` (tests), `anthropic` (D1), retries, structured-output validation |
 | `runtime/model_router.py` | Named profiles (`chat.default`, `extract.structured`) → provider + model |
-| `observability/`, `providers/traced.py` | Developer-only LangSmith tracing (ADR-0005). Shape-only by default, and the SDK is the optional `tracing` extra. |
+| `observability/`, `providers/traced.py` | Developer-only LangSmith tracing (ADR-0018). Shape-only by default, and the SDK is the optional `tracing` extra. |
 | `dev_call.py` | Developer-only harness. It is never spawned by Butler for Mac. |
 
 ## Rules

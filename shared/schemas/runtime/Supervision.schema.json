@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://butler.metacogna.local/schemas/runtime/Supervision.schema.json",
   "title": "Supervision",
-  "description": "Per-turn supervision types (ADR-0008): product memory tiers, the reasoning card shown with an answer, the shape-only turn reflection, the model-facing card output, and the lesson proposal tool arguments.",
+  "description": "Per-turn supervision types (ADR-0021): product memory tiers, the reasoning card shown with an answer, the shape-only turn reflection, the model-facing card output, and the lesson proposal tool arguments.",
   "$defs": {
     "MemoryTier": {
       "description": "Product memory tier (the person's memory). 'working' is the live conversation and is never searched.",
@@ -101,7 +101,7 @@
     },
     "LessonKind": {"type": "string", "enum": ["lesson", "decision", "fact"]},
     "LessonProposal": {
-      "description": "Arguments of the memory.note.propose tool (ADR-0008). Nothing is stored until the person approves.",
+      "description": "Arguments of the memory.note.propose tool (ADR-0021). Nothing is stored until the person approves.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "text", "sourceRefs"],
@@ -112,7 +112,7 @@
       }
     },
     "BundleVersion": {
-      "description": "sha256 of the active behaviour bundle's canonical JSON (ADR-0009).",
+      "description": "sha256 of the active behaviour bundle's canonical JSON (ADR-0022).",
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     }

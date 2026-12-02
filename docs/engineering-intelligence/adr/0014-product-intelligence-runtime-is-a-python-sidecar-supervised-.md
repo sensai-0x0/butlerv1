@@ -1,4 +1,4 @@
-# ADR-0001: Product intelligence runtime is a Python sidecar supervised by Butler for Mac
+# ADR-0014: Product intelligence runtime is a Python sidecar supervised by Butler for Mac
 
 - **Status:** Proposed
 - **Date:** 2026-12-02

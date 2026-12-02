@@ -1,4 +1,4 @@
-"""Tool proposals (P5.6, ADR-0004). The runtime never executes a tool: each model tool call is
+"""Tool proposals (P5.6, ADR-0017). The runtime never executes a tool: each model tool call is
 handed to Butler for Mac (host.tool.propose), which runs the ToolRegistry gate → SafeValidator →
 approval UI (for writes) → ActionRunner and returns a status. The outcome goes back to the model
 as a tool result so it can finish its answer ("waiting for your approval", the search results, …).

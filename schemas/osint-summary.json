@@ -1,0 +1,15 @@
+{
+  "skill": "osint-email-footprint",
+  "collected_at_utc": "ISO-8601",
+  "target_hash": "<8-char sha256>",
+  "registered_services": [
+    {"service": "github.com", "email_recovery": null, "phone_hint": null}
+  ],
+  "inconclusive_rate_limited": [],
+  "pivot_leads": {
+    "candidate_usernames": ["<local-part>"],
+    "custom_domains": []
+  },
+  "evidence_dir": "<OUT>",
+  "sha256_manifest": "<OUT>/SHA256SUMS.txt"
+}

@@ -16,7 +16,7 @@ date: 2026-12-02
 | **Governance records** | Approval decisions, deployment records, audit entries | `supervisor.sqlite`, signed by Swift | Read; append audit entries for its own actions | confidential |
 | **Engineering artefacts** | Prompts, schemas, evals, ADRs, code | Repository | Read-only, through the shipped package and the CLI `audit architecture` | internal |
 | **Evaluation data** | Golden sets, thresholds, manifest | `core/intelligence/evals/` | Read-only; hash-checked | internal (protected) |
-| **Engineering memory** | `engineering-intelligence` knowledge | Repository (dev-time) | **None** (ADR-0003) | internal |
+| **Engineering memory** | `engineering-intelligence` knowledge | Repository (dev-time) | **None** (ADR-0016) | internal |
 
 ## Permitted flows
 

@@ -2,14 +2,14 @@
 
 Applies to `core/intelligence/supervisor/`, `shared/schemas/supervisor/`, `docs/supervisor/`, and the Swift `Supervisor*` types in `core/macos/`.
 
-- **Decisions:** ADR-0007 to ADR-0010 in `docs/adr/`. Every ADR number in this file refers to that series, not to `docs/engineering-intelligence/adr/`.
+- **Decisions:** ADR-0020 to ADR-0023 in `docs/engineering-intelligence/adr/`.
 - **Constitution:** `docs/supervisor/CHARTER.md`, `AUTHORITY.md`, `policy.json`.
 - **Background:** `docs/supervisor/DOSSIER.md` and `TASKS.md`. Each opens with a Butler mapping. Where a mapping and an ADR disagree, the ADR wins.
 
 The Supervisor is Butler's metacognitive layer for its **in-app** AI. It is not the dev-time engineering intelligence (`engineering-intelligence/`, `butler_intelligence`), and it never touches it.
 
 ## 1. Authority
-- **Observe broadly, act never.** The Supervisor may append to its own store and propose. Only Swift approves, signs, promotes and rolls back. It does so after LocalAuthentication, with Ed25519 signatures bound to the diff hash (ADR-0009).
+- **Observe broadly, act never.** The Supervisor may append to its own store and propose. Only Swift approves, signs, promotes and rolls back. It does so after LocalAuthentication, with Ed25519 signatures bound to the diff hash (ADR-0022).
 - The Supervisor **never**:
   - opens `EncryptedStore` or reads product memory;
   - holds provider keys;
@@ -34,7 +34,7 @@ The Supervisor is Butler's metacognitive layer for its **in-app** AI. It is not 
   - Append-only tables are protected by triggers.
   - Corrections supersede earlier rows; they never update or delete them.
   - The audit table is hash-chained.
-- **Two memory hierarchies** (ADR-0008, ADR-0010):
+- **Two memory hierarchies** (ADR-0021, ADR-0023):
   - Product memory tiers (working, episodic, semantic, procedural) live in `EncryptedStore`, belong to the person, and the Supervisor never reads them.
   - Supervisor memory types (episodic, semantic, procedural, normative, hypothesis, task_state) live in `supervisor_memory`, and the worker LLMs never read them.
 

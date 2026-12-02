@@ -2,7 +2,7 @@
 title: Butler Supervisor charter
 status: Proposed (awaiting human review; task P0.1)
 date: 2026-12-02
-related: TASKS.md, DOSSIER.md, AUTHORITY.md, THREAT-MODEL.md, DATA-CLASSIFICATION.md, OWNERSHIP.md, policy.json, ADR-0007..0010
+related: TASKS.md, DOSSIER.md, AUTHORITY.md, THREAT-MODEL.md, DATA-CLASSIFICATION.md, OWNERSHIP.md, policy.json, ADR-0020..0023
 ---
 
 # Butler Supervisor charter
@@ -15,21 +15,21 @@ It owns its **record of understanding**: what it observed, what it concluded, an
 
 ## What the Supervisor is
 
-- A separate local process, `butler_supervisor`, that Butler.app starts and keeps running (ADR-0007). It is **off by default**. It runs only when the person has turned on both cloud inference and the Supervisor.
-- The owner of a sovereign data store, `supervisor.sqlite`. That store holds events, evidence, reflections, findings, proposals, experiments, approval and deployment records, audit entries, and the Supervisor's own memory (ADR-0010).
+- A separate local process, `butler_supervisor`, that Butler.app starts and keeps running (ADR-0020). It is **off by default**. It runs only when the person has turned on both cloud inference and the Supervisor.
+- The owner of a sovereign data store, `supervisor.sqlite`. That store holds events, evidence, reflections, findings, proposals, experiments, approval and deployment records, audit entries, and the Supervisor's own memory (ADR-0023).
 - An analyst of Butler's **in-app AI**:
-  - worker profiles and model routing (ADR-0006);
-  - memory retrieval and the four product-memory tiers (ADR-0008);
+  - worker profiles and model routing (ADR-0019);
+  - memory retrieval and the four product-memory tiers (ADR-0021);
   - prompt versions;
   - per-turn supervision.
-- A proposer of improvements. Behaviour-bundle changes can be promoted inside the app after the person approves them (ADR-0009). Changes to prompt text, agents and skills go to the repository as reports.
+- A proposer of improvements. Behaviour-bundle changes can be promoted inside the app after the person approves them (ADR-0022). Changes to prompt text, agents and skills go to the repository as reports.
 
 ## What it is not (non-goals)
 
 - Not a self-modifying agent. It cannot edit its own permissions, the approval rules, protected evaluation sets, audit retention, this charter, or `policy.json`.
 - Not a reader of the person's memory. It never opens `EncryptedStore` and never receives note text, conversation text, answers, snippets, file paths or URLs. It receives only shape-only events: enums, counts, durations, hashes and version ids.
 - Not a holder of credentials. Its model calls go through Butler.app (`host.model.generate`), under the same consent, routing, validation and tracing as every other call.
-- Not a supervisor of the Claude Code development agents, and not connected to `engineering-intelligence` in any way (ADR-0003).
+- Not a supervisor of the Claude Code development agents, and not connected to `engineering-intelligence` in any way (ADR-0016).
 - Not a claim about consciousness or genuine introspection. Here "metacognition" means observable, operational monitoring and control, nothing more.
 - Out of scope for the first release:
   - autonomous promotion;
@@ -61,7 +61,7 @@ The four modes are defined in [AUTHORITY.md](AUTHORITY.md) and enforced through 
 
 ## What "sovereign data" means here
 
-- **Source of truth:** `supervisor.sqlite` is the authoritative record of the Supervisor's observations and conclusions. LangSmith traces (ADR-0005) are an optional developer view and never canonical.
+- **Source of truth:** `supervisor.sqlite` is the authoritative record of the Supervisor's observations and conclusions. LangSmith traces (ADR-0018) are an optional developer view and never canonical.
 - **Ownership:** `butler_supervisor` owns its records' lifecycle: the tables, migrations, retention, backup and integrity checks. Human governance owns every consequential decision.
 - **Separation:** supervisory data never mixes with the person's product memory (`EncryptedStore`) or with engineering memory (`engineering-intelligence`). This separation holds in storage, retrieval, access and exports.
 - **Protection:** evidence payloads are sealed with AES-GCM. Butler.app creates the key, keeps it in the Keychain, and hands it to the Supervisor at startup.

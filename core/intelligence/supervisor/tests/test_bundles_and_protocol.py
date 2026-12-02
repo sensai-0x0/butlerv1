@@ -100,7 +100,7 @@ def test_reflect_result_is_one_of() -> None:
             protocol.ReflectResult.model_validate(bad)
 
 
-# --- isolation (ADR-0003, ADR-0007) -------------------------------------------------------------------------
+# --- isolation (ADR-0016, ADR-0020) -------------------------------------------------------------------------
 
 
 def _importers(root: Path, module: str) -> list[str]:

@@ -10,7 +10,7 @@ struct MemoryDocument: Sendable {
     let tier: MemoryTier
 }
 
-/// Per-tier collectors (ADR-0008). Each reads only what its tier needs; failures leave that source out.
+/// Per-tier collectors (ADR-0021). Each reads only what its tier needs; failures leave that source out.
 extension LocalMemoryIndex {
     static let maxHistoryEntries = 200
     static let maxNotes = 50

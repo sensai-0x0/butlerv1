@@ -1,7 +1,7 @@
 import Foundation
 
 /// Shared length-prefixed frame codec: 4-byte little-endian `uint32` length, then the body.
-/// Used by `butler-bridge` (Native Messaging) and the intelligence runtime channel (ADR-0001).
+/// Used by `butler-bridge` (Native Messaging) and the intelligence runtime channel (ADR-0014).
 /// Bodies must be 1...`maxBodyBytes` bytes; anything else cannot be resynchronised.
 public enum LengthPrefixedFrame {
     public static let maxBodyBytes = 1_048_576

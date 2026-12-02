@@ -1,7 +1,7 @@
 import ButlerCore
 import Foundation
 
-// MARK: - Lessons (ADR-0008)
+// MARK: - Lessons (ADR-0021)
 
 public enum LessonProposalOutcome: Sendable, Equatable {
     case queued(proposalID: String)

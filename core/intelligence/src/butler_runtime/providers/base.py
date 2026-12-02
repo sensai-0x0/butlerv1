@@ -1,4 +1,4 @@
-"""Provider-neutral model interface (ADR-0002, docs/intelligence-runtime/provider-interface.md)."""
+"""Provider-neutral model interface (ADR-0015, docs/intelligence-runtime/provider-interface.md)."""
 
 from __future__ import annotations
 

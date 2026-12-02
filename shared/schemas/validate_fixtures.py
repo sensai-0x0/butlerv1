@@ -49,7 +49,7 @@ bad = (
     + check("GoalInstance.schema.json", schemas_dir / "fixtures/goal-instance")
     + check("runtime/RuntimeEnvelope.schema.json", schemas_dir / "fixtures/runtime")
     + check("runtime/SuggestedGoalBlueprint.schema.json", schemas_dir / "fixtures/suggested-goal")
-    # Supervisor (ADR-0007..0010): one fixture folder per schema, named after it.
+    # Supervisor (ADR-0020..0023): one fixture folder per schema, named after it.
     + sum(check(f"supervisor/{d.name}.schema.json", d)
           for d in sorted((schemas_dir / "fixtures/supervisor").iterdir()) if d.is_dir())
 )

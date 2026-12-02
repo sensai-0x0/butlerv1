@@ -1,7 +1,7 @@
 import Foundation
 
 /// How to launch the runtime. The environment is always scrubbed to an allow-list: provider
-/// keys never travel through env or argv (ADR-0001); they come over `host.credentials.get`.
+/// keys never travel through env or argv (ADR-0014); they come over `host.credentials.get`.
 public struct RuntimeLaunchConfiguration: Sendable {
     public static let environmentAllowList: Set<String> = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "USER", "LOGNAME"]
     public static let fixedEnvironment = ["PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1"]
@@ -43,7 +43,7 @@ public struct RuntimeLaunchConfiguration: Sendable {
 
     /// Dev builds (D2): run the package from the repo through uv. Packaging inside the signed
     /// app is an open decision, so release builds must supply their own configuration.
-    /// `tracing` enables developer-only LangSmith tracing (ADR-0005); it is never set in release builds.
+    /// `tracing` enables developer-only LangSmith tracing (ADR-0018); it is never set in release builds.
     public static func developmentUV(
         uvExecutable: URL,
         intelligencePackage: URL,
@@ -58,7 +58,7 @@ public struct RuntimeLaunchConfiguration: Sendable {
         #if DEBUG
         let tracing = tracing
         #else
-        let tracing: LangSmithTracingOptions? = nil  // release builds never trace (ADR-0005)
+        let tracing: LangSmithTracingOptions? = nil  // release builds never trace (ADR-0018)
         #endif
         let extras = tracing == nil ? [] : ["--extra", "tracing"]
         var configuration = RuntimeLaunchConfiguration(
@@ -88,7 +88,7 @@ public struct RuntimeLaunchConfiguration: Sendable {
     }
 }
 
-/// Developer-only LangSmith tracing of model calls (ADR-0005). No key is passed at all: the runtime
+/// Developer-only LangSmith tracing of model calls (ADR-0018). No key is passed at all: the runtime
 /// asks for it over `host.credentials.get`, and `CredentialBroker` (with `devTracingEnabled`) reads it
 /// from the Keychain. Content (prompts, completions) is excluded unless `includeContent`.
 public struct LangSmithTracingOptions: Sendable, Equatable {

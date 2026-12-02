@@ -41,7 +41,7 @@ public struct RuntimeCallTrace: Sendable, Equatable {
 public typealias RuntimeCallObserver = @Sendable (RuntimeCallTrace) async -> Void
 
 /// List prices per million tokens (input, output) for cost estimates. Unknown models are not priced.
-/// Source: Anthropic model table (cached 2026-11-03); update with the tier table (ADR-0006).
+/// Source: Anthropic model table (cached 2026-11-03); update with the tier table (ADR-0019).
 public enum RuntimeCostTable {
     static let perMillionUSD: [String: (input: Double, output: Double)] = [
         "claude-opus-5-5": (4.00, 20.00),

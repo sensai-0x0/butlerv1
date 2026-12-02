@@ -1,6 +1,6 @@
 # Engineering Intelligence Rules (Butler agent memory)
 
-Applies to `engineering-intelligence/`, `.claude/hooks/`, and any agent that reads or writes project memory. This is Butler's *development-time* memory for coding agents — it is separate from, and must never share storage with, the product's user-facing learning store in `Butler.app`. Every ADR number in this file refers to `docs/engineering-intelligence/adr/`, not to `docs/adr/`.
+Applies to `engineering-intelligence/`, `.claude/hooks/`, and any agent that reads or writes project memory. This is Butler's *development-time* memory for coding agents — it is separate from, and must never share storage with, the product's user-facing learning store in `Butler.app`.
 
 ## 0. Three loops (ADR-0013)
 - **Fast (every turn):** record real decisions with `butler-intel decide "<decision>" --reason … [--alt …] [--durable]`; `--ack` when confirmed, `--reverse <id> --reason …` when you change course. The prompt hook shows them back to you; stay consistent or reverse explicitly. Structured text only, never raw model output.

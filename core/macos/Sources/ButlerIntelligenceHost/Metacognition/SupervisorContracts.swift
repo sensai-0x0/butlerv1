@@ -2,7 +2,7 @@ import ButlerCore
 import CryptoKit
 import Foundation
 
-// Swift mirrors of shared/schemas/supervisor/ for what Butler.app produces or consumes (ADR-0007..0010):
+// Swift mirrors of shared/schemas/supervisor/ for what Butler.app produces or consumes (ADR-0020..0023):
 // events it emits, approvals it signs, deployments it records, and the stdio envelope. The canonical source is
 // the Pydantic models in core/intelligence/supervisor (butler_supervisor.domain); fixtures keep them in step.
 // Proposal, finding and experiment mirrors arrive with the review sheet (S7).

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://butler.metacogna.local/schemas/supervisor/BehaviourBundle.schema.json",
   "title": "BehaviourBundle",
-  "description": "The only in-app change surface: profiles, tiers, retrieval plan, prompt versions (ADR-0009).",
+  "description": "The only in-app change surface: profiles, tiers, retrieval plan, prompt versions (ADR-0022).",
   "$defs": {
     "Guardrail": {
       "additionalProperties": false,
