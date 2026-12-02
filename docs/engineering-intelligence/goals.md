@@ -22,13 +22,37 @@ Decisions: [ADR-0008](adr/0008-guided-goals-runs-in-swift-butlercore-and-bluepri
 - Any change to an answer, assumption, or approved upstream stage bumps the goal's generation and marks downstream approved work `stale`. Stale results can't advance state.
 - Every value carries provenance: told by the user, assumed, estimated by a model, or recommended.
 - Tax, legal, insurance, and financial-forecast stages need a professional-review acknowledgement before approval.
-- The only effect outside Butler's store is an approved document export through `ToolRegistry` → `SafeValidator` → `ActionRunner`.
+- The only effect outside Butler's store is a document export: the registered `goals.export_document` tool (low-risk write, preview and approval), done by `GoalDocumentExporter` with `SafeValidator` checks, after the user approves a preview and picks a folder. It never overwrites a file. `ActionRunner` is not involved because it only opens candidates.
 
-## Authoring a blueprint
+## How a goal moves
 
-```sh
-python3 shared/blueprints/build_blueprints.py          # YAML → validated JSON
-python3 shared/blueprints/build_blueprints.py --check  # CI: fails on invalid or stale output
+```
+discovery ──proposePlan──► planProposed ──approvePlan──► active ──(every stage approved)──► completed
+   ▲ answers              ▲ plan-deciding answer changed ┘   │ reopen / answer change
+   └──────────────────────┴──────────────────────────────────┘
+stage: blocked → ready → inProgress → awaitingReview → approved      (blocked/ready are computed)
+                              ▲  requestChanges ┘          │ reopen (bounded) or upstream change
+                              └──────────── stale ◄────────┘
 ```
 
-Task list and status: `plans/guided-goals-tasks.md`.
+| Piece | File |
+|---|---|
+| Transition table and events | `ButlerCore/Goals/GoalStateMachine.swift`, `GoalInputs.swift` |
+| Derived state and decisions | `GoalProgress.swift` |
+| Plan personalisation | `GoalPlanner.swift` |
+| Documents, impact, checks, export | `GoalDocument.swift`, `DocumentVersioning.swift`, `DocumentImpact.swift`, `DocumentChecks.swift`, `DocumentExport.swift` |
+| Capabilities and adapters | `GoalCapabilities.swift`, `GoalAdapters.swift`; on-device model in `ButlerMacHost/Goals/OnDeviceGoalModel.swift` |
+| Application service | `GoalCoordinator.swift` |
+| Memory (consent-gated) | `GoalMemory.swift`; tables `goals`, `goal_documents`, `goal_episodes` in `EncryptedStore` |
+| Draft quality | `DraftRubric.swift`, [eval report](../../mlOps/reports/guided-goals-draft-eval.md) |
+
+## Commands
+
+```sh
+swift test --package-path core/macos --filter "Goal|Blueprint|Document|Capability|DraftRubric"
+BUTLER_LIVE_MODEL=1 swift test --package-path core/macos --filter LiveModelEvalTests   # on-device model, opt-in
+uv run --with pyyaml --with jsonschema python3 shared/blueprints/build_blueprints.py --check
+```
+
+To author a blueprint, see [operations/goal-blueprints.md](operations/goal-blueprints.md). Release gates are listed in
+[evaluation.md](evaluation.md#release-gates).

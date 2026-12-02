@@ -23,7 +23,7 @@ Levels 1–5 run on every change. Nothing below level 7 is evidence that Butler 
 | Chrome unit | 226 in 19 files | Contracts for every shared schema, bridge client (offline reasons, generation gating, version negotiation), candidate offers, anonymisation, presence reducer, runs, recognizer parity, settings and consent, sync and outbox, interaction state, labels | `bun run test:unit` |
 | Chrome e2e | 7 | Pinned extension ID, onboarding, listening, building by keyboard, ⌘K actions, pause; light and dark | `bun run test:e2e` |
 | Chrome a11y, smoke | 0 | Projects exist (axe-core, smoke) but have no tests yet | `bun run test:a11y`, `test:smoke` |
-| Swift | 132 in 26 suites | Controller, tool gate, store and rollback, bridge contract fixtures, push, activity sync, consent purge, native messaging installer, interaction and assist, panel, routines | `swift test` |
+| Swift | 226 in 51 suites (94 added with Guided Goals and the Studio split) | Controller, tool gate, store and rollback, bridge contract fixtures, push, activity sync, consent purge, native messaging installer, interaction and assist, panel, routines | `swift test` |
 | Python | 9 | Featurisation parity with TypeScript, split determinism and leakage, Markov backoff, export reproduces sklearn, loader validation, ground-truth audit | `uv run pytest -q` |
 | Guards | 3 | MV3 permissions and keystroke rules, macOS forbidden APIs, canonical contracts | `operations/verify.md` |
 
@@ -77,3 +77,8 @@ The architecture guide's acceptance table, adapted to what exists:
 | Learning and privacy | Off by default; revocation purges both sides; closed payloads; no URLs in sync | Automated (unit, conformance, consent purge) |
 | Host and accessibility | VoiceOver on the Mac panel, screen reader and axe on the popup, 24×24 targets, reduced motion | **Manual, not yet done** |
 | Cross-process bridge | A real Chrome talking to a real `Butler.app` | **Not yet automated** |
+| Guided Goals: user authority | No stage reaches approved without a user action; drafts can't claim user provenance; stale results never advance state | Automated (table, property over 60 random blueprints, coordinator race) |
+| Guided Goals: writes | Only `goals.export_document`; preview first, authorized folder, never overwrites | Automated (exporter, isolation scan) |
+| Guided Goals: model off | Every blueprint completes by hand with no model | Automated (view model, golden runs) |
+| Guided Goals: draft quality | On-device drafts complete, tagged as drafts, no invented figures | Opt-in live eval: 5/6 pass, 0/6 invented figures ([report](../../mlOps/reports/guided-goals-draft-eval.md)) |
+| Guided Goals: keyboard and VoiceOver | One full goal by keyboard and VoiceOver in the real window | **Manual, not yet done** |

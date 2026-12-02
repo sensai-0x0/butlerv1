@@ -10,3 +10,4 @@ Runbooks for working on Butler. Each one says when to use it, the exact commands
 | [design-tokens.md](design-tokens.md) | Changing a colour, radius, size or panel dimension. |
 | [sync-troubleshooting.md](sync-troubleshooting.md) | Chrome and the Mac disagree, or the footer says offline. |
 | [bridge-status.md](bridge-status.md) | Planning bridge work: what is done and what is still open. |
+| [goal-blueprints.md](goal-blueprints.md) | Adding or changing a Guided Goals blueprint. |
