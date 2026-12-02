@@ -33,13 +33,36 @@ extension EncryptedStore: GoalRepository {
 
     public func deleteGoal(id: String) async throws {
         try await dbPool.write { db in
+            try db.execute(sql: "DELETE FROM goal_documents WHERE goal_id = ?", arguments: [id])
             try db.execute(sql: "DELETE FROM goals WHERE id = ?", arguments: [id])
         }
     }
 
     public func deleteAllGoals() async throws {
         try await dbPool.write { db in
+            try db.execute(sql: "DELETE FROM goal_documents")
             try db.execute(sql: "DELETE FROM goals")
+        }
+    }
+
+    public func listDocuments(goalID: String) async throws -> [String: GoalDocument] {
+        let blobs: [Data] = try await dbPool.read { db in
+            try Data.fetchAll(db, sql: "SELECT payload FROM goal_documents WHERE goal_id = ?", arguments: [goalID])
+        }
+        let documents = decodeRows(blobs, as: GoalDocument.self, table: "goal_documents")
+            .compactMap(GoalDocumentCodec.validated)
+            .filter { $0.goalID == goalID }
+        return Dictionary(documents.map { ($0.specID, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    public func saveDocument(_ document: GoalDocument) async throws {
+        guard GoalDocumentCodec.validated(document) != nil else { throw GoalStorageError.invalidDocument }
+        let blob = try seal(document)
+        try await dbPool.write { db in
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO goal_documents (goal_id, spec_id, payload) VALUES (?, ?, ?)",
+                arguments: [document.goalID, document.specID, blob]
+            )
         }
     }
 }

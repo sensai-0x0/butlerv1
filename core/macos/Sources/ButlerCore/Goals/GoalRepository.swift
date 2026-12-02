@@ -7,8 +7,12 @@ public protocol GoalRepository: Sendable {
     func listGoals() async throws -> [GoalInstance]
     func loadGoal(id: String) async throws -> GoalInstance?
     func saveGoal(_ goal: GoalInstance) async throws
+    /// Deletes the goal and every document that belongs to it (ADR-0010).
     func deleteGoal(id: String) async throws
     func deleteAllGoals() async throws
+    /// The goal's documents, keyed by blueprint document id. Unreadable documents are skipped.
+    func listDocuments(goalID: String) async throws -> [String: GoalDocument]
+    func saveDocument(_ document: GoalDocument) async throws
 }
 
 /// Encodes and decodes stored goals. Decoding is fail-closed: anything that does not match
@@ -79,6 +83,7 @@ public enum GoalInstanceCodec {
 /// A repository held in memory. For tests and SwiftUI previews only; nothing persists.
 public actor InMemoryGoalRepository: GoalRepository {
     private var goals: [String: GoalInstance] = [:]
+    private var documents: [String: [String: GoalDocument]] = [:]
 
     public init(goals: [GoalInstance] = []) {
         self.goals = Dictionary(goals.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
@@ -90,6 +95,43 @@ public actor InMemoryGoalRepository: GoalRepository {
 
     public func loadGoal(id: String) async throws -> GoalInstance? { goals[id] }
     public func saveGoal(_ goal: GoalInstance) async throws { goals[goal.id] = goal }
-    public func deleteGoal(id: String) async throws { goals[id] = nil }
-    public func deleteAllGoals() async throws { goals = [:] }
+    public func deleteGoal(id: String) async throws {
+        goals[id] = nil
+        documents[id] = nil
+    }
+
+    public func deleteAllGoals() async throws {
+        goals = [:]
+        documents = [:]
+    }
+
+    public func listDocuments(goalID: String) async throws -> [String: GoalDocument] { documents[goalID] ?? [:] }
+
+    public func saveDocument(_ document: GoalDocument) async throws {
+        guard GoalDocumentCodec.validated(document) != nil else { throw GoalStorageError.invalidDocument }
+        documents[document.goalID, default: [:]][document.specID] = document
+    }
+}
+
+public enum GoalStorageError: Error, Equatable, Sendable {
+    case invalidDocument
+}
+
+/// Limits for stored documents; loads skip anything outside them.
+public enum GoalDocumentCodec {
+    public static func validated(_ document: GoalDocument) -> GoalDocument? {
+        guard BlueprintText.fits(document.goalID, max: 64), BlueprintText.isIdentifier(document.specID),
+              !document.versions.isEmpty, document.versions.count <= DocumentVersioning.maxVersions + 1
+        else { return nil }
+        let numbers = document.versions.map(\.number)
+        guard numbers == numbers.sorted(), Set(numbers).count == numbers.count, numbers.allSatisfy({ $0 > 0 }),
+              document.approvedVersion.map(numbers.contains) ?? true
+        else { return nil }
+        let sectionsOK = document.versions.allSatisfy { version in
+            version.sections.allSatisfy {
+                BlueprintText.isIdentifier($0.id) && BlueprintText.fits($0.text, max: DocumentSection.maxTextLength)
+            }
+        }
+        return sectionsOK ? document : nil
+    }
 }

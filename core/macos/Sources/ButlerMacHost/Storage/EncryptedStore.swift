@@ -268,6 +268,16 @@ public actor EncryptedStore: StorePort {
             }
         }
 
+        migrator.registerMigration("v6_goal_documents") { db in
+            // One row per goal document; all versions live in the sealed payload.
+            try db.create(table: "goal_documents", ifNotExists: true) { t in
+                t.column("goal_id", .text).notNull().indexed()
+                t.column("spec_id", .text).notNull()
+                t.column("payload", .blob).notNull()
+                t.primaryKey(["goal_id", "spec_id"])
+            }
+        }
+
         try migrator.migrate(dbPool)
     }
 

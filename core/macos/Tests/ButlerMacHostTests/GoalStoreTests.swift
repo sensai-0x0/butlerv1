@@ -78,4 +78,32 @@ struct GoalStoreTests {
         #expect(try await store.listGoals().map(\.id) == ["good"])
         #expect(try await store.loadGoal(id: "foreign") == nil)
     }
+
+    @Test("documents are sealed, listed per goal, and deleted with their goal")
+    func documents() async throws {
+        let store = try makeStore(tempDir())
+        let bp = try HostGoalFixtures.blueprint()
+        let spec = try #require(bp.document("concept_brief"))
+        try await store.saveGoal(GoalInstance(id: "g1", blueprint: bp, title: "One", nowMs: 0))
+        try await store.saveGoal(GoalInstance(id: "g2", blueprint: bp, title: "Two", nowMs: 0))
+        let doc = try DocumentVersioning.append(
+            [DocumentSection(id: "summary", text: "Confidential pricing plan", provenance: .userProvided)],
+            to: GoalDocument(goalID: "g1", specID: "concept_brief"), spec: spec,
+            capability: .userInput, generation: 0, nowMs: 1).get()
+        try await store.saveDocument(doc)
+        try await store.saveDocument(GoalDocument(goalID: "g2", specID: "concept_brief", versions: doc.versions))
+        #expect(try await store.listDocuments(goalID: "g1") == ["concept_brief": doc])
+
+        let raw: [Data] = try await store.dbPool.read { db in
+            try Data.fetchAll(db, sql: "SELECT payload FROM goal_documents")
+        }
+        #expect(raw.allSatisfy { $0.range(of: Data("Confidential".utf8)) == nil })
+
+        await #expect(throws: GoalStorageError.invalidDocument) {
+            try await store.saveDocument(GoalDocument(goalID: "g1", specID: "concept_brief"))
+        }
+        try await store.deleteGoal(id: "g1")
+        #expect(try await store.listDocuments(goalID: "g1").isEmpty)
+        #expect(try await store.listDocuments(goalID: "g2").count == 1)
+    }
 }
