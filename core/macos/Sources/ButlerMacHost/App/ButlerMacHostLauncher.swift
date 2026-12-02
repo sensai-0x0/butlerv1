@@ -36,7 +36,8 @@ public enum ButlerMacHostLauncher {
         let bridgeServer = BridgeServerActor(
             controller: controller,
             consentStore: keychain,
-            actionRunner: actionRunner
+            actionRunner: actionRunner,
+            library: store
         )
         let viewModel = ButlerConsoleViewModel(
             controller: controller,

@@ -13,11 +13,16 @@ public final class NonStealingCapturePanel: NSPanel {
     public init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,
-            styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
+            styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        self.title = "Butler · Workflow Mirror"
+        // Raycast-style: no title bar chrome, rounded window, drag anywhere to move.
+        self.title = "Butler"
+        self.titleVisibility = .hidden
+        self.titlebarAppearsTransparent = true
+        self.isMovableByWindowBackground = true
+        [.closeButton, .miniaturizeButton, .zoomButton].forEach { standardWindowButton($0)?.isHidden = true }
         self.isFloatingPanel = true
         self.level = .floating
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -154,14 +159,28 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupPanel() {
-        let rect = NSRect(x: 0, y: 0, width: 960, height: 680)
+        let rect = NSRect(x: 0, y: 0, width: ButlerTheme.Panel.macWidth, height: ButlerTheme.Panel.macHeight)
         let panel = NonStealingCapturePanel(contentRect: rect)
-        panel.center()
-        panel.contentView = NSHostingView(rootView: ButlerConsoleView(viewModel: viewModel))
+        panel.contentView = NSHostingView(rootView: ButlerPanelView(viewModel: viewModel))
+        positionPanel(panel)
         panel.onEscapePressed = { [weak self] in
-            self?.closeWithEscape()
+            guard let self else { return }
+            // Escape peels back actions and sub-screens first; at Home it closes the panel.
+            if !self.viewModel.handleEscape() {
+                self.closeWithEscape()
+            }
         }
         self.panel = panel
+    }
+
+    /// Upper third of the active screen, like a command palette.
+    private func positionPanel(_ panel: NSPanel) {
+        guard let screen = NSScreen.main?.visibleFrame else {
+            panel.center()
+            return
+        }
+        let size = panel.frame.size
+        panel.setFrameOrigin(NSPoint(x: screen.midX - size.width / 2, y: screen.maxY - size.height - screen.height * 0.18))
     }
 
     @objc private func statusItemClicked(_ sender: Any?) {
@@ -175,10 +194,10 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private func showStatusMenu() {
         guard let button = statusItem?.button else { return }
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Open Workflow Mirror (⌘⇧B)", action: #selector(openConsoleFromMenu), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Open Butler (⌘⇧B)", action: #selector(openConsoleFromMenu), keyEquivalent: ""))
 
         if let candidate = viewModel.activeCandidate {
-            let cue = NSMenuItem(title: "Butler · 1 — \(candidate.targetSummary)", action: #selector(openConsoleFromMenu), keyEquivalent: "")
+            let cue = NSMenuItem(title: "Review suggestion: \(candidate.targetSummary)", action: #selector(openConsoleFromMenu), keyEquivalent: "")
             menu.addItem(cue)
         }
 
@@ -212,8 +231,10 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             closeWithEscape()
         } else {
             previousApp = NSWorkspace.shared.frontmostApplication
+            positionPanel(panel)
             Task {
                 _ = await viewModel.controller.openPreview()
+                await viewModel.refreshBridgeStatus()
             }
             panel.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -245,6 +266,12 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             refreshStatusBadge()
         case .actionExecuted:
             refreshStatusBadge()
+        case let .chromeActivity(activity):
+            viewModel.applyChromeActivity(activity)
+        case let .workflowSavedFromChrome(workflow):
+            await viewModel.workflowArrivedFromChrome(workflow)
+        case .clientsChanged:
+            await viewModel.refreshBridgeStatus()
         }
     }
 

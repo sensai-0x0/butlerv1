@@ -1,0 +1,12 @@
+{
+  "description": "Mac answers hello with the consent it owns.",
+  "envelope": {
+    "protocolVersion": 1,
+    "msgId": "f6d8c2c4-0001",
+    "sourceClient": "macos",
+    "generation": 3,
+    "sentAtMs": 1764660000000,
+    "type": "hello_ack",
+    "payload": { "enabled": true, "learningEnabled": false, "consentGeneration": 2 }
+  }
+}

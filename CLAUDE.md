@@ -10,7 +10,10 @@ Code lives in `core/` (see `README.md`, `AGENTS.md`, and each `core/*/AGENTS.md`
 
 - `core/macos/` — Swift `Butler.app` (owns planning, memory, consent) plus `butler-bridge-host`.
 - `core/chrome/workflow-mirror/` — WXT + React 19 + Tailwind v4 MV3 extension: compact popup (Listening ⇄ Building), runtime-registered presence cursor on user-granted sites, settings mirrored from the Mac app over `butler-bridge`.
-- `shared/schemas/` — canonical JSON Schemas; TS/Swift types mirror them.
+- `shared/schemas/` — canonical JSON Schemas for domain entities; TS/Swift types mirror them.
+- `shared/bridge/` — the butler-bridge protocol: envelope, message catalogue, closed payload schemas, and golden fixtures that both apps' conformance tests run. Read its README before touching any bridge message.
+- `shared/design/` — design tokens that generate both apps' themes.
+- `docs/engineering-intelligence/` — how the system works as built: architecture, memory model, governance, retrieval, evaluation, ADRs, and operations runbooks. Start at its README; update the relevant doc (and add an ADR for hard-to-reverse decisions) when behaviour changes.
 - `docs/processed/*.md` — Markdown conversions of the design PDFs in `docs/` (OCR'd tables may be garbled; cross-check the PDF).
 
 Chrome extension commands (run in `core/chrome/workflow-mirror/`, bun only):
@@ -23,7 +26,16 @@ bun run lint && bun run typecheck
 bun run test           # Vitest unit tests (src/**/*.test.ts)
 bunx vitest run src/core/presence.test.ts -t "learns transitions"   # single test
 bun run test:e2e       # build + Playwright: loads the unpacked extension, drives the popup
+bun run tokens         # regenerate theme files from shared/design/tokens.json (lint fails if stale)
 ```
+
+Design tokens: `shared/design/tokens.json` is the single source for colours, radii, type and panel sizes. `bun run tokens` writes `src/ui/theme.generated.css`, `src/ui/tokens.generated.ts` and `core/macos/Sources/ButlerMacHost/UI/ButlerTheme.generated.swift`. Never edit the generated files.
+
+macOS (in `core/macos/`): `swift build`, `swift test`, `swift test --filter BridgeSyncTests`. `BUTLER_SCREENSHOTS=<dir> swift test --filter PanelSnapshot` renders the panel to PNGs; `BUTLER_SCREENSHOTS=<dir> bun run test:e2e` does the same for the popup.
+
+Models (in `mlOps/`, uv): `uv run python -m butler_ml.train` trains and ships the workflow recognizer into the extension; `uv run pytest -q`. Results in `mlOps/reports/REPORT.md`.
+
+Bridge sync: besides consent, Chrome sends `activity_sync` (revisioned runs; site and workflow names only, never URLs) and `workflow_saved` (an outbox resent on reconnect until the Mac replies `workflow_ack`). The Mac pushes `consent_update` to connected clients when the user changes it there. Payload schemas live in `src/contracts/bridge.ts` (Zod) and `Sources/ButlerCore/Contracts/BridgePayloads.swift`; keep their limits identical.
 
 From the repo root, `python3 .agents/hooks/chrome-guard.py --scan core/chrome` enforces the MV3 guardrails.
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** What Butler is doing right now. Paused is derived from settings, not stored here. */
 export type Mode = 'listening' | 'building';
 
-export const MAX_TRAIL = 12;
+export const MAX_TRAIL = 60;
 export const MAX_RECORDING = 40;
 export const MAX_TRANSITIONS = 50;
 export const MIN_PATTERN_COUNT = 2;

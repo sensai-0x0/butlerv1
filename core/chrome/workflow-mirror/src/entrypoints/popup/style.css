@@ -1,35 +1,8 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/schibsted-grotesk';
+@import '../../ui/theme.generated.css';
 
-/* Colours from the enso logo. Light: paper and ink. Dark: ink-green cloth, paper text.
-   Enso green = listening, seal red = recording. */
-:root {
-  --surface: #f7f8f7;
-  --raised: #ffffff;
-  --ink: #2f4437;
-  --muted: #5d6a62;
-  --line: #dbe1dc;
-  --listen: #4a6656;
-  --record: #b5412f;
-  --on-accent: #ffffff;
-  --mark-plate: transparent;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #17201b;
-    --raised: #212c26;
-    --ink: #e7ece8;
-    --muted: #9aa79f;
-    --line: #2f3b34;
-    --listen: #8fb09b;
-    --record: #e2705b;
-    --on-accent: #17201b;
-    --mark-plate: #f7f8f7;
-    color-scheme: dark;
-  }
-}
+/* Colours, radii and type sizes come from shared/design/tokens.json (see theme.generated.css),
+   the same file that drives the Mac app, so both surfaces stay identical. */
 
 @theme inline {
   --color-surface: var(--surface);
@@ -40,7 +13,8 @@
   --color-listen: var(--listen);
   --color-record: var(--record);
   --color-on-accent: var(--on-accent);
-  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  /* The system face (SF Pro on macOS) matches Butler for Mac and the rest of the desktop. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 html,
@@ -49,13 +23,13 @@ body {
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-body);
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
 
 body {
-  width: 288px;
+  width: 320px;
   overflow: hidden;
 }
 

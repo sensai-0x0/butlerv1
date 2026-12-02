@@ -1,8 +1,10 @@
 import { browser } from 'wxt/browser';
 import { log } from '@/lib/log';
+import type { z } from 'zod';
 import {
   BridgeEnvelopeSchema,
   NATIVE_HOST_NAME,
+  PAYLOAD_SCHEMAS,
   makeEnvelope,
   type BridgeEnvelope,
   type BridgeMessageType,
@@ -51,6 +53,11 @@ export class BridgeClient {
 
   send(type: BridgeMessageType, payload: Record<string, unknown>, butlerInitiated?: boolean): boolean {
     if (!this.port) return false;
+    const schema = (PAYLOAD_SCHEMAS as Partial<Record<BridgeMessageType, z.ZodType>>)[type];
+    if (schema && !schema.safeParse(payload).success) {
+      log.error(`bridge refused to send malformed ${type}`);
+      return false;
+    }
     try {
       this.port.postMessage(makeEnvelope(type, payload, this.generation, Date.now(), butlerInitiated));
       return true;

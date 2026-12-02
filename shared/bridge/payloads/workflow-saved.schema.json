@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/workflow-saved.schema.json",
+  "title": "WorkflowSavedPayload",
+  "description": "Chrome → Mac. A workflow the user recorded and named. Resent from Chrome's outbox on every reconnect until acknowledged; the Mac stores it idempotently as wf_chrome_<draftId>.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["draftId", "name", "recognizedWorkflowId", "createdAtMs", "steps"],
+  "properties": {
+    "draftId": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S" },
+    "recognizedWorkflowId": { "type": ["string", "null"] },
+    "createdAtMs": { "type": "integer", "minimum": 0 },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "site", "place"],
+        "properties": {
+          "kind": { "enum": ["visit", "click", "switch-tab", "switch-window"] },
+          "site": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "place": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Readable place such as 'GitHub pull request'. No ids or paths."
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,12 @@ public enum BridgeUIEvent: Sendable {
     case candidateCleared(generation: Int)
     case consentChanged(enabled: Bool, learningEnabled: Bool)
     case actionExecuted(OpenResult)
+    /// Latest live activity from Chrome. In memory only.
+    case chromeActivity(ChromeActivity)
+    /// A workflow recorded in Chrome was stored in the library.
+    case workflowSavedFromChrome(Workflow)
+    /// Number of connected bridge clients changed (Chrome opened or closed).
+    case clientsChanged(Int)
 }
 
 /// Native Messaging frame codec (4-byte little-endian uint32 length prefix + UTF-8 JSON).
@@ -98,6 +104,11 @@ public actor BridgeServerActor {
     private let consentStore: ConsentStorePort
     private let actionRunner: ActionRunnerPort?
     private let clock: ClockPort
+    private let library: StorePort?
+    /// Connected bridge clients, so the Mac can push changes without being asked.
+    private var clients: Set<Int32> = []
+    /// Highest `activity_sync` revision seen in this Chrome session; older ones are stale.
+    private var lastActivityRevision = -1
     private var uiEventHandler: (@Sendable (BridgeUIEvent) async -> Void)?
     private var listenFD: Int32 = -1
     private let acceptQueue = DispatchQueue(label: "com.metacogna.butler.bridge.accept", qos: .userInitiated)
@@ -108,6 +119,7 @@ public actor BridgeServerActor {
         controller: Controller,
         consentStore: ConsentStorePort,
         actionRunner: ActionRunnerPort? = nil,
+        library: StorePort? = nil,
         clock: ClockPort = SystemClock()
     ) {
         if let socketURL {
@@ -119,6 +131,7 @@ public actor BridgeServerActor {
         self.controller = controller
         self.consentStore = consentStore
         self.actionRunner = actionRunner
+        self.library = library
         self.clock = clock
     }
 
@@ -228,19 +241,73 @@ public actor BridgeServerActor {
     }
 
     private nonisolated static func runClientLoop(fd: Int32, server: BridgeServerActor) {
-        defer { Darwin.close(fd) }
+        Self.blocking { await server.register(fd) }
+        defer {
+            Self.blocking { await server.unregister(fd) }
+            Darwin.close(fd)
+        }
         while let incoming = try? NativeMessagingFraming.readFrame(from: fd) {
-            let sem = DispatchSemaphore(value: 0)
-            nonisolated(unsafe) var replyBox: BridgeEnvelope?
-            Task {
-                replyBox = await server.handleEnvelope(incoming)
-                sem.signal()
-            }
-            sem.wait()
-            if let reply = replyBox {
-                try? NativeMessagingFraming.writeFrame(reply, to: fd)
+            Self.blocking {
+                if let reply = await server.handleEnvelope(incoming) {
+                    await server.write(reply, to: fd)
+                }
             }
         }
+    }
+
+    /// Runs async work from the blocking client thread and waits for it.
+    private nonisolated static func blocking(_ work: @escaping @Sendable () async -> Void) {
+        let sem = DispatchSemaphore(value: 0)
+        Task {
+            await work()
+            sem.signal()
+        }
+        sem.wait()
+    }
+
+    private func register(_ fd: Int32) async {
+        clients.insert(fd)
+        await uiEventHandler?(.clientsChanged(clients.count))
+    }
+
+    private func unregister(_ fd: Int32) async {
+        clients.remove(fd)
+        await uiEventHandler?(.clientsChanged(clients.count))
+    }
+
+    /// All writes go through the actor so a reply and a broadcast never interleave on one fd.
+    private func write(_ envelope: BridgeEnvelope, to fd: Int32) {
+        do {
+            try NativeMessagingFraming.writeFrame(envelope, to: fd)
+        } catch {
+            bridgeLogger.error("Bridge write failed; dropping client")
+            clients.remove(fd)
+        }
+    }
+
+    public var connectedClientCount: Int { clients.count }
+
+    /// Pushes Mac-owned consent to every connected client. Called when the user changes it here.
+    public func broadcastConsent() async {
+        let envelope = BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            type: .consentUpdate,
+            payload: await consentPayload()
+        )
+        for fd in clients {
+            write(envelope, to: fd)
+        }
+    }
+
+    private func consentPayload() async -> [String: JSONValue] {
+        [
+            "enabled": .bool(await controller.enabled),
+            "learningEnabled": .bool(await consentStore.isLearningEnabled()),
+            "consentGeneration": .int(await consentStore.currentConsentGeneration())
+        ]
     }
 
     public func handleEnvelope(_ envelope: BridgeEnvelope) async -> BridgeEnvelope? {
@@ -252,6 +319,7 @@ public actor BridgeServerActor {
 
         switch envelope.type {
         case .hello:
+            lastActivityRevision = -1
             return BridgeEnvelope(
                 msgId: UUID().uuidString,
                 sourceClient: .macos,
@@ -389,20 +457,64 @@ public actor BridgeServerActor {
             )
 
         case .consentUpdate:
-            let newEnabled = envelope.payload["enabled"]?.boolValue ?? enabled
-            let newLearning = envelope.payload["learningEnabled"]?.boolValue ?? learning
-            if let enabledFlag = envelope.payload["enabled"]?.boolValue {
+            // A malformed consent change is refused outright, never applied in part.
+            guard let consent = try? BridgePayloadCodec.decode(ConsentPayload.self, from: envelope.payload).validated() else {
+                bridgeLogger.error("Rejected malformed consent_update")
+                return nil
+            }
+            if let enabledFlag = consent.enabled {
                 await controller.setEnabled(enabledFlag)
             }
-            if let learnFlag = envelope.payload["learningEnabled"]?.boolValue {
+            if let learnFlag = consent.learningEnabled {
                 _ = try? await consentStore.setLearningEnabled(learnFlag)
             }
-            await uiEventHandler?(.consentChanged(enabled: newEnabled, learningEnabled: newLearning))
+            await uiEventHandler?(.consentChanged(
+                enabled: consent.enabled ?? enabled,
+                learningEnabled: consent.learningEnabled ?? learning
+            ))
             return nil
+
+        case .activitySync:
+            guard let activity = try? BridgePayloadCodec.decode(ChromeActivity.self, from: envelope.payload).validated() else {
+                bridgeLogger.error("Rejected malformed activity_sync")
+                return nil
+            }
+            guard activity.revision > lastActivityRevision else { return nil }
+            lastActivityRevision = activity.revision
+            await uiEventHandler?(.chromeActivity(activity))
+            return nil
+
+        case .workflowSaved:
+            return await handleWorkflowSaved(envelope.payload, generation: gen)
 
         default:
             return nil
         }
+    }
+
+    private func handleWorkflowSaved(_ payload: [String: JSONValue], generation: Int) async -> BridgeEnvelope? {
+        let draftId = payload["draftId"]?.stringValue ?? ""
+        let status: WorkflowAckPayload.Status
+        do {
+            let saved = try BridgePayloadCodec.decode(ChromeSavedWorkflow.self, from: payload).validated()
+            guard let library else { throw BridgePayloadError.malformed }
+            let workflow = saved.asWorkflow()
+            try await library.saveWorkflow(workflow)
+            await uiEventHandler?(.workflowSavedFromChrome(workflow))
+            status = .saved
+        } catch {
+            bridgeLogger.error("Refused a workflow saved in Chrome")
+            status = .rejected
+        }
+        guard !draftId.isEmpty else { return nil }
+        return BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: generation,
+            sentAtMs: clock.nowMs(),
+            type: .workflowAck,
+            payload: WorkflowAckPayload(draftId: draftId, status: status).jsonPayload
+        )
     }
 
     /// Resolves the bundled `butler-bridge-host` binary inside `Butler.app/Contents/Helpers/`

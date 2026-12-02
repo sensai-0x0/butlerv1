@@ -5,6 +5,8 @@ Instructions for AI coding and research agents working in the **Butler / Workflo
 ## 1. Repository Map
 
 - [docs/processed/](file:///Users/nullzero/Metacogna/butler/docs/processed) — Canonical source product vision, UX research, build report, and VS Code MVP architecture specs.
+- [docs/engineering-intelligence/](docs/engineering-intelligence/README.md) — The system as built: architecture, memory model, governance, retrieval, evaluation, ADRs (`adr/`) and runbooks (`operations/`). Authoritative over `analysis/` where they differ.
+- [shared/bridge/](shared/bridge/README.md) — butler-bridge protocol source of truth (envelope, catalogue, payload schemas, conformance fixtures).
 - [analysis/](file:///Users/nullzero/Metacogna/butler/analysis) — Synthesized MVP goals, positioning, extension steps, macOS startup requirements, and architectures for macOS, Chrome MV3, and `butler-bridge`.
 - [plans/GOALS.md](file:///Users/nullzero/Metacogna/butler/plans/GOALS.md) — Concise end-state product goals.
 - [plans/ROADMAP.md](file:///Users/nullzero/Metacogna/butler/plans/ROADMAP.md) — Parent/child delivery roadmap synthesizing all milestones (`M0`–`M6`).

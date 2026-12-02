@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 import { z } from 'zod';
 import { log } from '@/lib/log';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from '@/core/settings';
@@ -16,11 +17,14 @@ const PRESENCE_KEY = 'butler:presence';
 const DRAFTS_KEY = 'butler:drafts';
 export const MAX_DRAFTS = 20;
 
-const DraftSchema = z.object({
+export const DraftSchema = z.object({
   id: z.string(),
   name: z.string(),
   createdAt: z.number(),
   steps: z.array(StepSchema),
+  recognizedWorkflowId: z.string().nullable().default(null),
+  /** When Butler for Mac acknowledged it. Null means it is still in the outbox. */
+  syncedAtMs: z.number().nullable().default(null),
 });
 export type Draft = z.infer<typeof DraftSchema>;
 
@@ -41,24 +45,22 @@ export type StoreSnapshot = Readonly<{
   drafts: readonly Draft[];
 }>;
 
-type Listener = (snapshot: StoreSnapshot) => void;
+const INITIAL: StoreSnapshot = { settings: DEFAULT_SETTINGS, presence: INITIAL_PRESENCE, drafts: [] };
+
+type Area = 'local' | 'session';
 
 /**
- * Single owner of extension state. Settings and drafts persist in `storage.local`;
- * session presence lives in `storage.session` so it survives service-worker sleep
- * but is gone when the browser closes.
+ * Single owner of extension state, held in a vanilla Zustand store. Every change is a
+ * new immutable snapshot; persistence is a subscriber, never inline in the reducers.
+ * Settings and drafts live in `storage.local`; session presence in `storage.session`
+ * so it survives service-worker sleep but is gone when the browser closes.
  */
 export class Store {
-  private snapshot: StoreSnapshot = {
-    settings: DEFAULT_SETTINGS,
-    presence: INITIAL_PRESENCE,
-    drafts: [],
-  };
-  private readonly listeners = new Set<Listener>();
+  private readonly api: StoreApi<StoreSnapshot> = createStore<StoreSnapshot>()(() => INITIAL);
   private writeChain: Promise<void> = Promise.resolve();
 
   get current(): StoreSnapshot {
-    return this.snapshot;
+    return this.api.getState();
   }
 
   async load(): Promise<void> {
@@ -67,44 +69,67 @@ export class Store {
       const session = await browser.storage.session.get(PRESENCE_KEY);
       const presence = PresenceSnapshotSchema.safeParse(session[PRESENCE_KEY]);
       const drafts = z.array(DraftSchema).safeParse(local[DRAFTS_KEY] ?? []);
-      this.snapshot = {
-        settings: parseSettings(local[SETTINGS_KEY]),
-        presence: presence.success ? presence.data : INITIAL_PRESENCE,
-        drafts: drafts.success ? drafts.data : [],
-      };
+      if (!presence.success && session[PRESENCE_KEY] !== undefined) log.warn('stored presence rejected');
+      if (!drafts.success) log.warn('stored drafts rejected');
+      this.api.setState(
+        {
+          settings: parseSettings(local[SETTINGS_KEY]),
+          presence: presence.success ? presence.data : INITIAL_PRESENCE,
+          drafts: drafts.success ? drafts.data : [],
+        },
+        true,
+      );
     } catch (error) {
       log.error('store.load failed; starting from defaults', error);
     }
+    this.api.subscribe((next, prev) => this.persist(next, prev));
   }
 
-  subscribe(listener: Listener): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+  subscribe(listener: (snapshot: StoreSnapshot) => void): () => void {
+    return this.api.subscribe((next) => listener(next));
   }
 
   setSettings(settings: Settings): void {
-    if (settings === this.snapshot.settings) return;
-    this.commit({ ...this.snapshot, settings }, { [SETTINGS_KEY]: settings }, 'local');
+    if (settings !== this.current.settings) this.api.setState({ settings });
   }
 
   dispatch(event: PresenceEvent): void {
-    const presence = reducePresence(this.snapshot.presence, event);
-    if (presence === this.snapshot.presence) return;
-    this.commit({ ...this.snapshot, presence }, { [PRESENCE_KEY]: presence }, 'session');
+    const presence = reducePresence(this.current.presence, event);
+    if (presence !== this.current.presence) this.api.setState({ presence });
   }
 
-  saveDraft(name: string, steps: readonly Step[], nowMs: number): void {
-    const draft: Draft = { id: crypto.randomUUID(), name, createdAt: nowMs, steps: [...steps] };
-    const drafts = [draft, ...this.snapshot.drafts].slice(0, MAX_DRAFTS);
-    this.commit({ ...this.snapshot, drafts }, { [DRAFTS_KEY]: drafts }, 'local');
+  saveDraft(name: string, steps: readonly Step[], recognizedWorkflowId: string | null, nowMs: number): Draft {
+    const draft: Draft = {
+      id: crypto.randomUUID(),
+      name,
+      createdAt: nowMs,
+      steps: [...steps],
+      recognizedWorkflowId,
+      syncedAtMs: null,
+    };
+    this.api.setState({ drafts: [draft, ...this.current.drafts].slice(0, MAX_DRAFTS) });
+    return draft;
   }
 
-  private commit(next: StoreSnapshot, write: Record<string, unknown>, area: 'local' | 'session'): void {
-    this.snapshot = next;
+  markDraftSynced(draftId: string, nowMs: number): void {
+    const drafts = this.current.drafts.map((d) => (d.id === draftId ? { ...d, syncedAtMs: nowMs } : d));
+    this.api.setState({ drafts });
+  }
+
+  unsyncedDrafts(): readonly Draft[] {
+    return this.current.drafts.filter((d) => d.syncedAtMs === null);
+  }
+
+  private persist(next: StoreSnapshot, prev: StoreSnapshot): void {
+    if (next.settings !== prev.settings) this.write('local', { [SETTINGS_KEY]: next.settings });
+    if (next.drafts !== prev.drafts) this.write('local', { [DRAFTS_KEY]: next.drafts });
+    if (next.presence !== prev.presence) this.write('session', { [PRESENCE_KEY]: next.presence });
+  }
+
+  private write(area: Area, payload: Record<string, unknown>): void {
     // Serialise writes so a slow write can never land after a newer one.
     this.writeChain = this.writeChain
-      .then(() => browser.storage[area].set(write))
+      .then(() => browser.storage[area].set(payload))
       .catch((error: unknown) => log.error(`store write to ${area} failed`, error));
-    this.listeners.forEach((listener) => listener(next));
   }
 }

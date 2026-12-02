@@ -1,0 +1,12 @@
+{
+  "description": "Consent values must be booleans, never strings.",
+  "envelope": {
+    "protocolVersion": 1,
+    "msgId": "bad-0008",
+    "sourceClient": "macos",
+    "generation": 3,
+    "sentAtMs": 1764660001000,
+    "type": "consent_update",
+    "payload": { "enabled": "yes" }
+  }
+}

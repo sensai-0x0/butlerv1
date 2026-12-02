@@ -2,8 +2,10 @@ import { browser } from 'wxt/browser';
 import { log } from '@/lib/log';
 import { toPlace } from '@/core/anonymize';
 import { topPatterns, type Step } from '@/core/presence';
+import { describeRuns, suggestName } from '@/core/runs';
 import { MacConsentSchema, applyMacConsent, patchSettings, parseSettings } from '@/core/settings';
 import { SITE_PRESETS } from '@/core/sites';
+import { BUNDLED_MODEL } from '@/core/workflowModel';
 import type { BridgeEnvelope } from '@/contracts/bridge';
 import {
   ContentMessageSchema,
@@ -13,12 +15,12 @@ import {
   type PresenceView,
   type WindowContext,
 } from '@/contracts/messages';
+import { TOKENS } from '@/ui/tokens.generated';
 import { BridgeClient } from './bridge';
 import { broadcastCursor, grantedOrigins, syncCursorRegistration } from './cursor';
 import { Store, type StoreSnapshot } from './store';
+import { MacSync, type ActivityInput } from './sync';
 import { EMPTY_CONTEXT, WindowTracker } from './windows';
-
-const BUILDING_BADGE_COLOR = '#B5412F';
 
 /** Wires store, bridge, window tracker and UI surfaces together. Owns no state itself. */
 export class Controller {
@@ -27,8 +29,12 @@ export class Controller {
   private readonly views = new Set<(view: PresenceView) => void>();
   private readonly bridge = new BridgeClient({
     onEnvelope: (envelope) => this.handleEnvelope(envelope),
-    onStatus: () => this.publish(),
+    onStatus: (status) => {
+      if (status === 'connected') this.sync.onConnected();
+      this.publish();
+    },
   });
+  private readonly sync = new MacSync(this.bridge, this.store, () => this.activity());
   private readonly windows = new WindowTracker({
     onStep: (step, origin) => this.handleStep(step, origin),
     onContext: (context) => {
@@ -101,11 +107,14 @@ export class Controller {
       case 'discard-recording':
         this.store.dispatch({ type: 'discard-recording' });
         return;
-      case 'save-recording':
+      case 'save-recording': {
         if (presence.recording.length === 0) return;
-        this.store.saveDraft(request.name, presence.recording, Date.now());
+        const recognized = describeRuns(presence.recording, BUNDLED_MODEL, Date.now())[0]?.workflow ?? null;
+        const draft = this.store.saveDraft(request.name, presence.recording, recognized?.id ?? null, Date.now());
         this.store.dispatch({ type: 'discard-recording' });
+        this.sync.sendDraft(draft);
         return;
+      }
       case 'sites-changed':
         await this.handlePermissionsChanged();
         return;
@@ -138,8 +147,21 @@ export class Controller {
   }
 
   private handleEnvelope(envelope: BridgeEnvelope): void {
-    if (envelope.type !== 'hello_ack' && envelope.type !== 'consent_update') return;
-    const consent = MacConsentSchema.safeParse(envelope.payload);
+    switch (envelope.type) {
+      case 'hello_ack':
+      case 'consent_update':
+        this.applyConsent(envelope.payload);
+        return;
+      case 'workflow_ack':
+        this.sync.handleAck(envelope.payload);
+        return;
+      default:
+        return;
+    }
+  }
+
+  private applyConsent(payload: unknown): void {
+    const consent = MacConsentSchema.safeParse(payload);
     if (!consent.success) {
       log.warn('bridge consent payload rejected');
       return;
@@ -152,6 +174,7 @@ export class Controller {
 
   private onStoreChange(snapshot: StoreSnapshot): void {
     this.publish();
+    this.sync.scheduleActivity();
     void this.updateBadge(snapshot);
     void broadcastCursor(this.cursorConfig());
   }
@@ -166,6 +189,16 @@ export class Controller {
     };
   }
 
+  private activity(): ActivityInput {
+    const { settings, presence } = this.store.current;
+    return {
+      enabled: settings.enabled,
+      mode: presence.mode,
+      recordingSteps: presence.recording.length,
+      runs: describeRuns(presence.trail, BUNDLED_MODEL, Date.now()),
+    };
+  }
+
   private view(): PresenceView {
     const { settings, presence, drafts } = this.store.current;
     return {
@@ -173,10 +206,12 @@ export class Controller {
       mode: presence.mode,
       bridge: this.bridge.status,
       context: this.context,
-      trail: presence.trail,
-      recording: presence.recording,
-      patterns: settings.learningEnabled ? topPatterns(presence) : [],
-      savedDrafts: drafts.length,
+      latest: presence.trail.at(-1) ?? null,
+      runs: [...describeRuns(presence.trail, BUNDLED_MODEL, Date.now())],
+      recording: [...presence.recording],
+      suggestedName: suggestName(presence.recording, BUNDLED_MODEL),
+      patterns: settings.learningEnabled ? [...topPatterns(presence)] : [],
+      drafts: { total: drafts.length, unsynced: drafts.filter((d) => d.syncedAtMs === null).length },
     };
   }
 
@@ -189,7 +224,7 @@ export class Controller {
     try {
       const building = settings.enabled && presence.mode === 'building';
       await browser.action.setBadgeText({ text: building ? String(presence.recording.length) : '' });
-      if (building) await browser.action.setBadgeBackgroundColor({ color: BUILDING_BADGE_COLOR });
+      if (building) await browser.action.setBadgeBackgroundColor({ color: TOKENS.color.light.record });
       await browser.action.setTitle({
         title: !settings.enabled
           ? 'Butler is paused'

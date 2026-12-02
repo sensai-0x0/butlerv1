@@ -7,7 +7,23 @@ scope: core/macos (BridgeServerActor, butler-bridge-host) · core/chrome/workflo
 
 Butler for Mac owns planning, memory, and consent. The Chrome extension observes pages and mirrors settings. The two talk over **butler-bridge**. This doc records what works today and what is missing before the bridge can carry the two-step *reveal → decide* contract end to end.
 
-> Reviewed against `feat/brand-logo` @ `222a80e`. File references are relative to the repo root.
+> Originally reviewed against `feat/brand-logo` @ `222a80e`. File references are relative to the repo root. The protocol itself is specified in [`shared/bridge/README.md`](../../../shared/bridge/README.md).
+
+## Status as of 2 December 2026
+
+| Gap below | Status |
+|---|---|
+| 1. Setup and identity | **Open.** No pinned extension `key`; manifest install is still a paste in Mac Settings → Connect Chrome. |
+| 2. The Mac can't push | **Closed for consent.** `BridgeServerActor` keeps a client registry, writes through the actor, and broadcasts `consent_update` when the user changes Butler or learning on the Mac. `candidate_clear` and generation broadcasts are still open. |
+| 3. Chrome ignores most of the protocol | **Open.** Chrome now also handles `workflow_ack`, but not `candidate_*` or `action_result`. |
+| 4. Context signal vs candidate rule | **Open.** |
+| 5. Payload contracts are untyped | **Closed for sync and consent.** `hello_ack`, `consent_update`, `activity_sync`, `workflow_saved` and `workflow_ack` have JSON Schemas in `shared/bridge/payloads/`, strict Zod and strict Swift decoders, and shared conformance fixtures. `context_event`, `candidate_*`, `preview_decision`, `execute_action` and `action_result` are still untyped. |
+| 6. Robustness | **Partly addressed.** Writes are serialised per connection through the actor. The semaphore read loop, silent read stop, version negotiation and `inReplyTo` are open. |
+| 7. Testing | **Partly addressed.** `swift test` compiles again; `BridgeSyncTests` and `BridgeConformanceTests` cover the new messages. No socket-level or cross-process test yet. |
+
+New since the review: Chrome sends `activity_sync` (revisioned, in-memory on the Mac) and `workflow_saved` (an outbox resent until acknowledged). See [ADR 0002](../adr/0002-bridge-sync-protocol.md).
+
+The sections below are the original review, kept for the open items.
 
 ## How it's wired today
 
@@ -26,7 +42,7 @@ BridgeServerActor (inside Butler.app) → Controller / ConsentStore / UI events
 
 | Piece | Where | Status |
 |---|---|---|
-| Envelope schema | `shared/schemas/BridgeEnvelope.schema.json` | ✅ Defined; Zod mirror (`src/contracts/bridge.ts`) and Swift `BridgeEnvelope` agree on fields and `snake_case` type names. |
+| Envelope schema | `shared/bridge/envelope.schema.json` | ✅ Defined; Zod mirror (`src/contracts/bridge.ts`) and Swift `BridgeEnvelope` agree on fields and `snake_case` type names. |
 | Extension client | `core/chrome/workflow-mirror/src/background/bridge.ts` | ✅ Connects, sends `hello`, validates incoming frames, goes quietly offline, retries with backoff (1 s → 5 s → 15 s → 60 s → 5 min). |
 | Native host shim | `core/macos/Sources/ButlerBridgeHost/main.swift` | ✅ Relays frames between stdio and the socket, caps frame size. |
 | Socket server | `core/macos/Sources/ButlerMacHost/Bridge/BridgeServerActor.swift` | ✅ Binds the socket with mode 0600 and checks the peer's UID. Handles `hello`, `context_event`, `preview_decision`, `execute_action`, `consent_update`. |

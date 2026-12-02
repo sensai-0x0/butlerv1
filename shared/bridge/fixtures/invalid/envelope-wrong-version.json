@@ -1,0 +1,12 @@
+{
+  "description": "A protocol version this build does not speak.",
+  "envelope": {
+    "protocolVersion": 2,
+    "msgId": "bad-0009",
+    "sourceClient": "chrome",
+    "generation": 3,
+    "sentAtMs": 1764660000000,
+    "type": "hello",
+    "payload": {}
+  }
+}

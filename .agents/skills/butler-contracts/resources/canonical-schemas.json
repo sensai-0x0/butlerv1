@@ -18,7 +18,15 @@
         "audit"
       ],
       "enums": {
-        "status": ["draft", "awaiting_approval", "running", "blocked", "completed", "failed", "cancelled"]
+        "status": [
+          "draft",
+          "awaiting_approval",
+          "running",
+          "blocked",
+          "completed",
+          "failed",
+          "cancelled"
+        ]
       }
     },
     "Workflow": {
@@ -36,7 +44,10 @@
         "version"
       ],
       "enums": {
-        "created_from": ["user_saved", "inferred"]
+        "created_from": [
+          "user_saved",
+          "inferred"
+        ]
       }
     },
     "WorkflowRun": {
@@ -73,9 +84,22 @@
         "completed_at"
       ],
       "enums": {
-        "argument_validation": ["passed", "failed"],
-        "risk_level": ["read", "low_risk_write", "high_risk_write"],
-        "approval_status": ["not_required", "pending", "approved", "rejected", "expired"]
+        "argument_validation": [
+          "passed",
+          "failed"
+        ],
+        "risk_level": [
+          "read",
+          "low_risk_write",
+          "high_risk_write"
+        ],
+        "approval_status": [
+          "not_required",
+          "pending",
+          "approved",
+          "rejected",
+          "expired"
+        ]
       }
     },
     "LearningSignal": {
@@ -91,7 +115,14 @@
         "lesson"
       ],
       "enums": {
-        "correction_type": ["accept", "edit", "reject", "reorder", "remove_step", "add_step"]
+        "correction_type": [
+          "accept",
+          "edit",
+          "reject",
+          "reorder",
+          "remove_step",
+          "add_step"
+        ]
       }
     },
     "PlanStep": {
@@ -110,9 +141,26 @@
         "status"
       ],
       "enums": {
-        "risk_level": ["read", "low_risk_write", "high_risk_write"],
-        "on_failure": ["retry", "ask_user", "skip", "abort"],
-        "status": ["pending", "ready", "running", "awaiting_approval", "completed", "failed", "skipped"]
+        "risk_level": [
+          "read",
+          "low_risk_write",
+          "high_risk_write"
+        ],
+        "on_failure": [
+          "retry",
+          "ask_user",
+          "skip",
+          "abort"
+        ],
+        "status": [
+          "pending",
+          "ready",
+          "running",
+          "awaiting_approval",
+          "completed",
+          "failed",
+          "skipped"
+        ]
       }
     },
     "BridgeEnvelope": {
@@ -126,7 +174,11 @@
         "payload"
       ],
       "enums": {
-        "sourceClient": ["chrome", "vscode", "macos"],
+        "sourceClient": [
+          "chrome",
+          "vscode",
+          "macos"
+        ],
         "type": [
           "hello",
           "hello_ack",
@@ -136,7 +188,10 @@
           "preview_decision",
           "execute_action",
           "action_result",
-          "consent_update"
+          "consent_update",
+          "activity_sync",
+          "workflow_saved",
+          "workflow_ack"
         ]
       }
     },
@@ -159,7 +214,11 @@
         "failure_states"
       ],
       "enums": {
-        "risk_level": ["read", "low_risk_write", "high_risk_write"]
+        "risk_level": [
+          "read",
+          "low_risk_write",
+          "high_risk_write"
+        ]
       }
     }
   }

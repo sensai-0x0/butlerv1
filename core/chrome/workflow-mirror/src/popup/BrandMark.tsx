@@ -16,7 +16,7 @@ export function BrandMark({ size = 20 }: BrandMarkProps) {
     <span
       aria-hidden="true"
       className="grid shrink-0 place-items-center rounded-full"
-      style={{ width: plate, height: plate, background: 'var(--mark-plate)' }}
+      style={{ width: plate, height: plate, background: 'var(--plate)' }}
     >
       <img
         src={logoUrl}

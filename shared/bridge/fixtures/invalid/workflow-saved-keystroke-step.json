@@ -1,0 +1,18 @@
+{
+  "description": "Privacy: a step kind that would record typing. Butler never captures keystrokes, so the kind is not in the contract.",
+  "envelope": {
+    "protocolVersion": 1,
+    "msgId": "bad-0006",
+    "sourceClient": "chrome",
+    "generation": 3,
+    "sentAtMs": 1764660004000,
+    "type": "workflow_saved",
+    "payload": {
+      "draftId": "d-typing",
+      "name": "Typing",
+      "recognizedWorkflowId": null,
+      "createdAtMs": 1764660004000,
+      "steps": [{ "kind": "type-text", "site": "GitHub", "place": "GitHub pull request" }]
+    }
+  }
+}

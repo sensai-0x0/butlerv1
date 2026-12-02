@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/workflow-ack.schema.json",
+  "title": "WorkflowAckPayload",
+  "description": "Mac → Chrome. Reply to workflow_saved. 'saved' clears the draft from Chrome's outbox; 'rejected' leaves it there and is logged.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["draftId", "status"],
+  "properties": {
+    "draftId": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["saved", "rejected"] }
+  }
+}

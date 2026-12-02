@@ -1,0 +1,410 @@
+[
+  {
+    "sites": [
+      "linear",
+      "claude"
+    ],
+    "expectedClass": "wf_005",
+    "expectedConfidence": 0.797937
+  },
+  {
+    "sites": [
+      "linear",
+      "github"
+    ],
+    "expectedClass": "wf_002",
+    "expectedConfidence": 0.804393
+  },
+  {
+    "sites": [
+      "linear",
+      "claude",
+      "linear"
+    ],
+    "expectedClass": "wf_005",
+    "expectedConfidence": 0.986227
+  },
+  {
+    "sites": [
+      "linear",
+      "github",
+      "claude",
+      "github"
+    ],
+    "expectedClass": "wf_002",
+    "expectedConfidence": 0.995551
+  },
+  {
+    "sites": [
+      "notion",
+      "chatgpt"
+    ],
+    "expectedClass": "wf_001",
+    "expectedConfidence": 0.7063
+  },
+  {
+    "sites": [
+      "linear",
+      "claude",
+      "linear"
+    ],
+    "expectedClass": "wf_005",
+    "expectedConfidence": 0.986227
+  },
+  {
+    "sites": [
+      "linear",
+      "github",
+      "claude"
+    ],
+    "expectedClass": "wf_002",
+    "expectedConfidence": 0.965315
+  },
+  {
+    "sites": [
+      "notion",
+      "chatgpt",
+      "linear",
+      "notion"
+    ],
+    "expectedClass": "wf_001",
+    "expectedConfidence": 0.991414
+  },
+  {
+    "sites": [
+      "linear",
+      "github",
+      "claude",
+      "github"
+    ],
+    "expectedClass": "wf_002",
+    "expectedConfidence": 0.995551
+  },
+  {
+    "sites": [
+      "github",
+      "linear",
+      "notion",
+      "claude"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "chatgpt",
+      "notion",
+      "chatgpt",
+      "notion",
+      "linear",
+      "notion"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999951
+  },
+  {
+    "sites": [
+      "claude",
+      "github",
+      "claude"
+    ],
+    "expectedClass": "wf_002",
+    "expectedConfidence": 0.866354
+  },
+  {
+    "sites": [
+      "github",
+      "linear",
+      "github",
+      "chatgpt",
+      "notion"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "linear",
+      "notion",
+      "github"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999998
+  },
+  {
+    "sites": [
+      "notion",
+      "linear",
+      "github",
+      "linear",
+      "chatgpt",
+      "linear"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "chatgpt",
+      "linear",
+      "github",
+      "chatgpt"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "claude",
+      "chatgpt",
+      "claude",
+      "notion",
+      "github",
+      "linear"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "github",
+      "claude",
+      "notion"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999998
+  },
+  {
+    "sites": [
+      "notion",
+      "chatgpt",
+      "linear",
+      "github",
+      "chatgpt"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999999
+  },
+  {
+    "sites": [
+      "notion",
+      "claude",
+      "chatgpt",
+      "claude",
+      "notion"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "claude",
+      "chatgpt",
+      "claude",
+      "chatgpt",
+      "github",
+      "chatgpt"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "linear",
+      "claude",
+      "chatgpt",
+      "claude"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999999
+  },
+  {
+    "sites": [
+      "notion",
+      "linear",
+      "github",
+      "claude"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999968
+  },
+  {
+    "sites": [
+      "claude",
+      "chatgpt",
+      "github",
+      "notion",
+      "github",
+      "claude"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "chatgpt",
+      "linear",
+      "claude",
+      "github",
+      "notion",
+      "claude"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "chatgpt",
+      "github"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999993
+  },
+  {
+    "sites": [
+      "notion",
+      "github",
+      "claude",
+      "linear",
+      "github",
+      "chatgpt"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "notion",
+      "chatgpt",
+      "claude",
+      "chatgpt",
+      "claude",
+      "chatgpt"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "linear",
+      "github",
+      "claude",
+      "github"
+    ],
+    "expectedClass": "wf_002",
+    "expectedConfidence": 0.995551
+  },
+  {
+    "sites": [
+      "chatgpt",
+      "claude",
+      "notion"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "github",
+      "claude",
+      "github",
+      "claude",
+      "chatgpt",
+      "github"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.999999
+  },
+  {
+    "sites": [
+      "linear",
+      "notion",
+      "chatgpt",
+      "linear",
+      "github"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.99972
+  },
+  {
+    "sites": [
+      "notion",
+      "linear",
+      "claude",
+      "github"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "claude",
+      "github",
+      "linear"
+    ],
+    "expectedClass": "wf_002",
+    "expectedConfidence": 0.776251
+  },
+  {
+    "sites": [
+      "notion",
+      "claude",
+      "linear",
+      "chatgpt",
+      "claude",
+      "github"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "chatgpt",
+      "linear"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.519914
+  },
+  {
+    "sites": [
+      "chatgpt",
+      "notion",
+      "chatgpt"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.832583
+  },
+  {
+    "sites": [
+      "notion",
+      "claude",
+      "github",
+      "chatgpt",
+      "claude",
+      "github"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "claude",
+      "linear",
+      "notion",
+      "linear",
+      "claude",
+      "chatgpt"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 1.0
+  },
+  {
+    "sites": [
+      "linear",
+      "notion",
+      "linear"
+    ],
+    "expectedClass": "other",
+    "expectedConfidence": 0.997108
+  }
+]

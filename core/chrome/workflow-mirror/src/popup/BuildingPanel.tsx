@@ -1,32 +1,36 @@
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Step } from '@/core/presence';
-import { stepLabel } from './labels';
+import { stepLabel } from '@/core/labels';
+import { Kbd } from './Footer';
 
 const VISIBLE_STEPS = 5;
 
 type Props = Readonly<{
   recording: readonly Step[];
+  /** What Butler thinks this workflow is; used when the user leaves the name blank. */
+  suggestedName: string | null;
   onSave: (name: string) => void;
   onDiscard: () => void;
 }>;
 
 /** The recording in progress, stitched top to bottom, with save and discard. */
-export function BuildingPanel({ recording, onSave, onDiscard }: Props) {
+export function BuildingPanel({ recording, suggestedName, onSave, onDiscard }: Props) {
   const [name, setName] = useState('');
   const visible = recording.slice(-VISIBLE_STEPS);
   const hidden = recording.length - visible.length;
-  const canSave = recording.length > 0 && name.trim().length > 0;
+  const finalName = name.trim() || suggestedName || '';
+  const canSave = recording.length > 0 && finalName.length > 0;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (canSave) onSave(name.trim());
+    if (canSave) onSave(finalName);
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 px-2 py-1">
       {recording.length === 0 ? (
-        <p className="text-[12px] text-muted">
+        <p className="text-[12.5px] text-muted">
           Do the task the way you normally would. Clicks and tab changes on watched sites become steps.
         </p>
       ) : (
@@ -60,23 +64,23 @@ export function BuildingPanel({ recording, onSave, onDiscard }: Props) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={60}
-            placeholder="Name this workflow"
-            className="h-8 w-full rounded-lg bg-raised px-2.5 text-[13px] ring-1 ring-line placeholder:text-muted focus:ring-record focus:outline-none"
+            placeholder={suggestedName ?? 'Name this workflow'}
+            className="h-8 w-full rounded-[var(--radius-sm)] bg-raised px-2.5 text-[13px] ring-1 ring-line placeholder:text-muted focus:ring-record focus:outline-none"
           />
         </label>
-        <div className="flex gap-2">
+        {suggestedName && !name && (
+          <p className="text-[11.5px] text-muted">Looks like {suggestedName.toLowerCase()}. Press Return to use that name.</p>
+        )}
+        <div className="flex items-center gap-2">
           <button
             type="submit"
             disabled={!canSave}
-            className="h-8 flex-1 rounded-lg bg-record text-[12.5px] font-medium text-on-accent disabled:opacity-40"
+            className="flex h-8 flex-1 items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-record text-[12.5px] font-medium text-on-accent disabled:opacity-40"
           >
             Save workflow
+            <Kbd>↵</Kbd>
           </button>
-          <button
-            type="button"
-            onClick={onDiscard}
-            className="h-8 rounded-lg px-3 text-[12.5px] text-muted ring-1 ring-line hover:bg-raised"
-          >
+          <button type="button" onClick={onDiscard} className="h-8 px-2 text-[12.5px] text-muted hover:text-ink">
             Discard
           </button>
         </div>

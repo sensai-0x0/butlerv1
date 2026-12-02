@@ -1,30 +1,41 @@
 import { z } from 'zod';
-import { SettingsPatchSchema, type Settings } from '@/core/settings';
-import type { Mode, Pattern, Step } from '@/core/presence';
+import { SettingsPatchSchema, SettingsSchema } from '@/core/settings';
+import { StepSchema } from '@/core/presence';
+import { RunViewSchema } from '@/core/runs';
 
-export type BridgeStatus = 'connected' | 'connecting' | 'offline';
+export const BridgeStatusSchema = z.enum(['connected', 'connecting', 'offline']);
+export type BridgeStatus = z.infer<typeof BridgeStatusSchema>;
 
 /** Where the user is right now, across every window. Counts only, no titles. */
-export type WindowContext = Readonly<{
-  windows: number;
-  tabs: number;
+export const WindowContextSchema = z.object({
+  windows: z.number().int().min(0),
+  tabs: z.number().int().min(0),
   /** Tabs on sites the user has granted. */
-  watchedTabs: number;
-  activeSite: string | null;
-  activeWatched: boolean;
-}>;
+  watchedTabs: z.number().int().min(0),
+  activeSite: z.string().nullable(),
+  activeWatched: z.boolean(),
+});
+export type WindowContext = Readonly<z.infer<typeof WindowContextSchema>>;
 
-/** Everything the popup renders. Sent by the background over a long-lived port. */
-export type PresenceView = Readonly<{
-  settings: Settings;
-  mode: Mode;
-  bridge: BridgeStatus;
-  context: WindowContext;
-  trail: readonly Step[];
-  recording: readonly Step[];
-  patterns: readonly Pattern[];
-  savedDrafts: number;
-}>;
+export const PatternSchema = z.object({ from: z.string(), to: z.string(), count: z.number().int().min(1) });
+
+/**
+ * Everything the popup renders. Sent by the background over a long-lived port and
+ * validated on arrival: the popup never trusts a message by casting it.
+ */
+export const PresenceViewSchema = z.object({
+  settings: SettingsSchema,
+  mode: z.enum(['listening', 'building']),
+  bridge: BridgeStatusSchema,
+  context: WindowContextSchema,
+  latest: StepSchema.nullable(),
+  runs: z.array(RunViewSchema),
+  recording: z.array(StepSchema),
+  suggestedName: z.string().nullable(),
+  patterns: z.array(PatternSchema),
+  drafts: z.object({ total: z.number().int().min(0), unsynced: z.number().int().min(0) }),
+});
+export type PresenceView = z.infer<typeof PresenceViewSchema>;
 
 export const PopupRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('set-mode'), mode: z.enum(['listening', 'building']) }),
@@ -48,7 +59,7 @@ export type ContentMessage = z.infer<typeof ContentMessageSchema>;
 export type CursorConfig = Readonly<{
   type: 'cursor-config';
   visible: boolean;
-  mode: Mode;
+  mode: 'listening' | 'building';
   stepCount: number;
 }>;
 

@@ -786,7 +786,7 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         case macos
     }
 
-    public enum MessageType: String, Sendable, Codable, Equatable {
+    public enum MessageType: String, Sendable, Codable, Equatable, CaseIterable {
         case hello
         case helloAck = "hello_ack"
         case contextEvent = "context_event"
@@ -796,6 +796,9 @@ public struct BridgeEnvelope: Sendable, Codable, Equatable {
         case executeAction = "execute_action"
         case actionResult = "action_result"
         case consentUpdate = "consent_update"
+        case activitySync = "activity_sync"
+        case workflowSaved = "workflow_saved"
+        case workflowAck = "workflow_ack"
     }
 
     public var protocolVersion: Int

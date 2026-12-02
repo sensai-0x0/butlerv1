@@ -1,0 +1,12 @@
+{
+  "description": "Mac confirms it stored the workflow.",
+  "envelope": {
+    "protocolVersion": 1,
+    "msgId": "f6d8c2c4-0006",
+    "sourceClient": "macos",
+    "generation": 3,
+    "sentAtMs": 1764660004100,
+    "type": "workflow_ack",
+    "payload": { "draftId": "3b1f6a0e-7d0c-4f7e-9a51-2a3c1d9e8b77", "status": "saved" }
+  }
+}

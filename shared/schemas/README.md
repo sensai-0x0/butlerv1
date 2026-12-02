@@ -15,7 +15,7 @@ Canonical **JSON Schema (Draft 2020-12)** source-of-truth contracts shared acros
 | [ToolMetadata.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/ToolMetadata.schema.json) | `ToolMetadata` | 15-field metadata contract required for every allow-listed tool |
 | [ToolCall.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/ToolCall.schema.json) | `ToolCall` | Audited, schema-validated tool execution record with approval and idempotency key |
 | [LearningSignal.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/LearningSignal.schema.json) | `LearningSignal` | Structured correction/acceptance signal (`accept`, `edit`, `reject`, `reorder`, `remove_step`, `add_step`) |
-| [BridgeEnvelope.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/BridgeEnvelope.schema.json) | `BridgeEnvelope` | Typed IPC frame (`protocolVersion: 1`) across `butler-bridge` |
+| [`../bridge/`](../bridge/README.md) | `BridgeEnvelope` + payloads | Moved: the butler-bridge protocol (envelope, per-message payloads, fixtures) now lives in `shared/bridge/` |
 | [SourceSnapshot.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/SourceSnapshot.schema.json) | `SourceSnapshot` | Minimal context snapshot with monotonic `generation` token |
 | [Candidate.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/Candidate.schema.json) | `Candidate` | Bounded, version-scoped suggestion offered by `ButlerCore` |
 | [OpenResult.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/OpenResult.schema.json) | `OpenResult` | Post-await revalidated execution outcome |

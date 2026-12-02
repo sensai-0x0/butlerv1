@@ -1,0 +1,12 @@
+{
+  "description": "An acknowledgement with a status outside saved/rejected.",
+  "envelope": {
+    "protocolVersion": 1,
+    "msgId": "bad-0007",
+    "sourceClient": "macos",
+    "generation": 3,
+    "sentAtMs": 1764660004100,
+    "type": "workflow_ack",
+    "payload": { "draftId": "d1", "status": "maybe" }
+  }
+}

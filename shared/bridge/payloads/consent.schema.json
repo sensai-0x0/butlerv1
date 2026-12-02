@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/bridge/consent.schema.json",
+  "title": "ConsentPayload",
+  "description": "Payload of hello_ack (Mac → Chrome) and consent_update (either way). Butler for Mac owns these values; Chrome mirrors them. Every field is optional so either side can send a partial change.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": { "type": "boolean", "description": "Kill switch. False means nothing is observed or recorded." },
+    "learningEnabled": { "type": "boolean", "description": "Opt-in local learning. Defaults to false." },
+    "consentGeneration": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Bumped on every revocation. A change means learned data must be discarded."
+    }
+  }
+}

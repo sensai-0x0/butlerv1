@@ -43,24 +43,50 @@ def check_shared_schemas(repo_root: Path, canonical: dict) -> tuple[bool, list[s
     if not entities:
         errors.append("Canonical schema file has no entities defined.")
 
-    shared_dir = repo_root / "shared" / "schemas"
-    if shared_dir.exists():
-        for json_file in sorted(shared_dir.glob("*.json")):
-            try:
-                data = json.loads(json_file.read_text(encoding="utf-8"))
-            except json.JSONDecodeError as exc:
-                errors.append(f"{json_file}: invalid JSON ({exc})")
-                continue
-            name = data.get("title") or json_file.stem
-            if name in entities:
-                props = set((data.get("properties") or {}).keys())
-                req = set(data.get("required") or [])
-                expected = set(entities[name]["required"])
-                missing = sorted(expected - (props | req))
-                if missing:
-                    errors.append(f"{json_file}: missing canonical fields {missing}")
+    # Domain entities live in shared/schemas; the bridge protocol lives in shared/bridge.
+    schema_files = sorted((repo_root / "shared" / "schemas").glob("*.json")) + sorted(
+        (repo_root / "shared" / "bridge").glob("*.schema.json")
+    )
+    seen: set[str] = set()
+    for json_file in schema_files:
+        try:
+            data = json.loads(json_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{json_file}: invalid JSON ({exc})")
+            continue
+        name = data.get("title") or json_file.stem
+        seen.add(name)
+        if name in entities:
+            props = set((data.get("properties") or {}).keys())
+            req = set(data.get("required") or [])
+            expected = set(entities[name]["required"])
+            missing = sorted(expected - (props | req))
+            if missing:
+                errors.append(f"{json_file}: missing canonical fields {missing}")
+            for field, allowed in entities[name].get("enums", {}).items():
+                declared = ((data.get("properties") or {}).get(field) or {}).get("enum")
+                if declared is not None and sorted(declared) != sorted(allowed):
+                    errors.append(f"{json_file}: enum '{field}' differs from canonical contract")
 
+    if "BridgeEnvelope" not in seen:
+        errors.append("BridgeEnvelope schema not found (expected shared/bridge/envelope.schema.json)")
+
+    errors.extend(check_bridge_catalogue(repo_root))
     return len(errors) == 0, errors
+
+
+def check_bridge_catalogue(repo_root: Path) -> list[str]:
+    """Every catalogued message names a payload schema that exists, or null."""
+    bridge = repo_root / "shared" / "bridge"
+    catalogue_path = bridge / "messages.json"
+    if not catalogue_path.exists():
+        return [f"{catalogue_path}: bridge message catalogue missing"]
+    errors: list[str] = []
+    for message in json.loads(catalogue_path.read_text(encoding="utf-8")).get("messages", []):
+        payload = message.get("payload")
+        if payload and not (bridge / "payloads" / payload).exists():
+            errors.append(f"{catalogue_path}: {message.get('type')} references missing payloads/{payload}")
+    return errors
 
 
 def main() -> int:

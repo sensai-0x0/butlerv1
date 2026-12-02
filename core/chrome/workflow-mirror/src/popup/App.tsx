@@ -1,55 +1,58 @@
-import { useState } from 'react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { PresenceView } from '@/contracts/messages';
 import type { SettingsPatch } from '@/core/settings';
+import { ActionsSheet } from './ActionsSheet';
 import { BrandMark } from './BrandMark';
 import { BuildingPanel } from './BuildingPanel';
-import { ListeningPanel } from './ListeningPanel';
+import { Footer } from './Footer';
+import { Home } from './Home';
 import { ModeDial } from './ModeDial';
 import { Onboarding } from './Onboarding';
-import { SettingsSheet } from './SettingsSheet';
-import { SyncNote } from './SyncNote';
-import { contextSummary } from './labels';
-import { usePresence, type PresenceHandle } from './usePresence';
+import { usePopupStore } from './store';
 
 export function App() {
-  const presence = usePresence();
-  if (!presence.view) return <div className="h-24" aria-busy="true" />;
-  if (!presence.view.settings.onboarded) {
+  const view = usePopupStore((s) => s.view);
+  const problem = usePopupStore((s) => s.problem);
+  const connect = usePopupStore((s) => s.connect);
+  const send = usePopupStore((s) => s.send);
+
+  useEffect(() => connect(), [connect]);
+
+  if (problem) return <p className="p-4 text-[12.5px]" role="alert">{problem}</p>;
+  if (!view) return <div className="h-24" aria-busy="true" />;
+  if (!view.settings.onboarded) {
     return (
       <Onboarding
-        onPatch={(patch) => presence.send({ type: 'patch-settings', patch })}
-        onSitesChanged={() => presence.send({ type: 'sites-changed' })}
+        onPatch={(patch) => send({ type: 'patch-settings', patch })}
+        onSitesChanged={() => send({ type: 'sites-changed' })}
       />
     );
   }
-  return <Main view={presence.view} send={presence.send} />;
+  return <Shell view={view} />;
 }
 
-function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send'] }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
+function Shell({ view }: { view: PresenceView }) {
+  const screen = usePopupStore((s) => s.screen);
+  const send = usePopupStore((s) => s.send);
+  const setScreen = usePopupStore((s) => s.setScreen);
+  const toggleActions = usePopupStore((s) => s.toggleActions);
   const patch = (p: SettingsPatch) => send({ type: 'patch-settings', patch: p });
-  const { settings, context } = view;
-  const paused = !settings.enabled;
+  const paused = !view.settings.enabled;
 
-  if (settingsOpen) {
-    return (
-      <AnimatePresence initial>
-        <SettingsSheet
-          key="settings"
-          settings={settings}
-          bridge={view.bridge}
-          onPatch={patch}
-          onSitesChanged={() => send({ type: 'sites-changed' })}
-          onClose={() => setSettingsOpen(false)}
-        />
-      </AnimatePresence>
-    );
-  }
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Focus Butler's own root so ⌘K works at once. Scoped to the popup, never to a page.
+  useEffect(() => rootRef.current?.focus(), []);
+  const onShortcut = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      toggleActions();
+    }
+  };
 
   return (
-    <div className="flex flex-col">
-      <header className="flex items-center gap-2 px-3 pt-3">
+    <div ref={rootRef} tabIndex={-1} onKeyDown={onShortcut} className="flex flex-col outline-none">
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
         <BrandMark />
         <ModeDial
           mode={view.mode}
@@ -57,79 +60,64 @@ function Main({ view, send }: { view: PresenceView; send: PresenceHandle['send']
           disabled={paused}
           onChange={(mode) => send({ type: 'set-mode', mode })}
         />
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          aria-label="Settings"
-          className="ml-auto grid size-7 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
-        >
-          <GearIcon />
-        </button>
       </header>
 
-      <p className="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-3 text-[11.5px] text-muted">
-        <span className="min-w-0 truncate">
-          <span className="text-ink">{context.activeSite ?? 'No tab'}</span>
-          {context.activeSite && !context.activeWatched && ' isn’t watched'}
-        </span>
-        <span className="shrink-0">{contextSummary(context)}</span>
-      </p>
+      <main className="min-h-[148px]">
+        {screen === 'actions' ? (
+          <ActionsSheet
+            settings={view.settings}
+            onPatch={patch}
+            onSitesChanged={() => send({ type: 'sites-changed' })}
+            onClose={() => setScreen('home')}
+          />
+        ) : (
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={paused ? 'paused' : view.mode}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.14 }}
+              className="px-1.5 py-2"
+            >
+              {paused ? (
+                <Paused onResume={() => patch({ enabled: true })} />
+              ) : view.mode === 'building' ? (
+                <BuildingPanel
+                  recording={view.recording}
+                  suggestedName={view.suggestedName}
+                  onSave={(name) => send({ type: 'save-recording', name })}
+                  onDiscard={() => send({ type: 'discard-recording' })}
+                />
+              ) : (
+                <Home view={view} onChooseSites={() => setScreen('actions')} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </main>
 
-      <div className="flex-1 px-3 pb-3">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={paused ? 'paused' : view.mode}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.16 }}
-          >
-            {paused ? (
-              <Paused onResume={() => patch({ enabled: true })} />
-            ) : view.mode === 'building' ? (
-              <BuildingPanel
-                recording={view.recording}
-                onSave={(name) => send({ type: 'save-recording', name })}
-                onDiscard={() => send({ type: 'discard-recording' })}
-              />
-            ) : (
-              <ListeningPanel
-                trail={view.trail}
-                patterns={view.patterns}
-                learningEnabled={settings.learningEnabled}
-                onOpenSettings={() => setSettingsOpen(true)}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      <SyncNote bridge={view.bridge} />
+      <Footer
+        bridge={view.bridge}
+        unsyncedDrafts={view.drafts.unsynced}
+        actionsOpen={screen === 'actions'}
+        onToggleActions={toggleActions}
+      />
     </div>
   );
 }
 
 function Paused({ onResume }: { onResume: () => void }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 px-2 py-3">
       <p className="text-[12.5px]">Butler is paused. Nothing is being watched or recorded.</p>
-      <button type="button" onClick={onResume} className="h-8 rounded-lg bg-ink px-3 text-[12.5px] font-medium text-surface">
+      <button
+        type="button"
+        onClick={onResume}
+        className="h-7 rounded-[var(--radius-sm)] bg-ink px-3 text-[12.5px] font-medium text-surface"
+      >
         Resume Butler
       </button>
     </div>
-  );
-}
-
-function GearIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-      <path
-        d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }

@@ -60,7 +60,7 @@ describe('reducePresence', () => {
 
   it('bounds the trail and the recording', () => {
     let s = reducePresence(INITIAL_PRESENCE, { type: 'set-mode', mode: 'building' });
-    for (let i = 0; i < MAX_RECORDING + 5; i += 1) {
+    for (let i = 0; i < Math.max(MAX_RECORDING, MAX_TRAIL) + 5; i += 1) {
       s = reducePresence(s, { type: 'step', step: step({ path: `/p${i}` }), learning: false });
     }
     expect(s.recording).toHaveLength(MAX_RECORDING);

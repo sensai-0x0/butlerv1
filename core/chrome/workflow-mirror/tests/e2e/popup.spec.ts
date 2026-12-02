@@ -11,7 +11,7 @@ async function shoot(page: import('@playwright/test').Page, name: string) {
 
 async function openPopup(context: import('@playwright/test').BrowserContext, extensionId: string) {
   const page = await context.newPage();
-  await page.setViewportSize({ width: 288, height: 420 });
+  await page.setViewportSize({ width: 320, height: 440 });
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   return page;
 }
@@ -30,7 +30,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await page.getByRole('button', { name: 'Not now' }).click();
       await expect(page.getByRole('radio', { name: /Listening/ })).toHaveAttribute('aria-checked', 'true');
-      await expect(page.getByRole('status')).toContainText('Butler for Mac isn’t running');
+      await expect(page.getByRole('status')).toContainText('Mac offline');
+      await expect(page.getByRole('button', { name: 'Choose sites' })).toBeVisible();
       await shoot(page, `listening-${scheme}`);
     });
 
@@ -48,15 +49,18 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('radio', { name: /Listening/ })).toHaveAttribute('aria-checked', 'true');
     });
 
-    test('settings sheet opens, pauses Butler, and closes with Escape', async ({ context, extensionId }) => {
+    test('⌘K opens actions, pauses Butler, and Escape closes them', async ({ context, extensionId }) => {
       const page = await openPopup(context, extensionId);
       await page.getByRole('button', { name: 'Not now' }).click();
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.keyboard.press('ControlOrMeta+k');
 
-      const sheet = page.getByRole('region', { name: 'Settings' });
+      const sheet = page.getByRole('region', { name: 'Actions' });
       await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole('switch', { name: 'Butler is on' })).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(sheet.getByRole('switch', { name: /Learn my habits/ })).toBeFocused();
       await expect(sheet.getByRole('switch', { name: /GitHub/ })).toHaveAttribute('aria-checked', 'false');
-      await shoot(page, `settings-${scheme}`);
+      await shoot(page, `actions-${scheme}`);
 
       await sheet.getByRole('switch', { name: 'Butler is on' }).click();
       await page.keyboard.press('Escape');

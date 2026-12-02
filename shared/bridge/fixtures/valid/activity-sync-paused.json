@@ -1,0 +1,12 @@
+{
+  "description": "While paused, Chrome still reports its mode but sends no runs.",
+  "envelope": {
+    "protocolVersion": 1,
+    "msgId": "f6d8c2c4-0004",
+    "sourceClient": "chrome",
+    "generation": 3,
+    "sentAtMs": 1764660003000,
+    "type": "activity_sync",
+    "payload": { "revision": 8, "enabled": false, "mode": "listening", "recordingSteps": 0, "runs": [] }
+  }
+}

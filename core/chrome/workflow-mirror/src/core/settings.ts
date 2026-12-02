@@ -30,11 +30,13 @@ export function parseSettings(raw: unknown): Settings {
   return result.success ? result.data : DEFAULT_SETTINGS;
 }
 
-export const MacConsentSchema = z.object({
-  enabled: z.boolean().optional(),
-  learningEnabled: z.boolean().optional(),
-  consentGeneration: z.number().int().min(0).optional(),
-});
+export const MacConsentSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    learningEnabled: z.boolean().optional(),
+    consentGeneration: z.number().int().min(0).optional(),
+  })
+  .strict();
 
 export type MacConsent = z.infer<typeof MacConsentSchema>;
 
