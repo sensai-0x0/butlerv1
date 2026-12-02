@@ -6,25 +6,37 @@ import Foundation
 /// is egress too, so it never runs while consent is off). Decisions are audit-logged by shape only,
 /// with repeats collapsed; the key itself is never logged.
 public struct CredentialBroker: Sendable {
-    public let activeProvider: String
+    public let activeProviders: Set<String>
     public let devTracingEnabled: Bool
     private let store: RuntimeSecretStore
     private let consent: CloudInferenceConsentStore
     private let audit: AuditThrottle?
 
-    public init(activeProvider: String, devTracingEnabled: Bool = false, store: RuntimeSecretStore,
+    public init(activeProviders: Set<String>, devTracingEnabled: Bool = false, store: RuntimeSecretStore,
                 consent: CloudInferenceConsentStore, audit: RuntimeAuditSink? = nil) {
-        self.activeProvider = activeProvider
+        self.activeProviders = activeProviders
         self.devTracingEnabled = devTracingEnabled
         self.store = store
         self.consent = consent
         self.audit = audit.map { AuditThrottle(sink: $0) }
     }
 
+    public init(activeProvider: String, devTracingEnabled: Bool = false, store: RuntimeSecretStore,
+                consent: CloudInferenceConsentStore, audit: RuntimeAuditSink? = nil) {
+        self.init(activeProviders: [activeProvider], devTracingEnabled: devTracingEnabled, store: store,
+                  consent: consent, audit: audit)
+    }
+
     /// The tracing grant follows the launch configuration, so it cannot be enabled independently.
     public init(activeProvider: String, launch: RuntimeLaunchConfiguration, store: RuntimeSecretStore,
                 consent: CloudInferenceConsentStore, audit: RuntimeAuditSink? = nil) {
-        self.init(activeProvider: activeProvider, devTracingEnabled: launch.tracing != nil, store: store,
+        self.init(activeProviders: [activeProvider], devTracingEnabled: launch.tracing != nil, store: store,
+                  consent: consent, audit: audit)
+    }
+
+    public init(activeProviders: Set<String>, launch: RuntimeLaunchConfiguration, store: RuntimeSecretStore,
+                consent: CloudInferenceConsentStore, audit: RuntimeAuditSink? = nil) {
+        self.init(activeProviders: activeProviders, devTracingEnabled: launch.tracing != nil, store: store,
                   consent: consent, audit: audit)
     }
 
@@ -37,7 +49,7 @@ public struct CredentialBroker: Sendable {
             guard devTracingEnabled else {
                 throw await refusal(.policyDenied, "Tracing is not enabled for this session.", name: name)
             }
-        } else if name != activeProvider {
+        } else if !activeProviders.contains(name) {
             throw await refusal(.policyDenied, "That provider is not active.", name: name)
         }
         guard await consent.cloudInferenceConsent().enabled else {

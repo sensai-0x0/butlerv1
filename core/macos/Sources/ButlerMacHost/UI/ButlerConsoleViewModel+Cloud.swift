@@ -19,7 +19,7 @@ extension ButlerConsoleViewModel {
             let state = try await keychain.setCloudInferenceEnabled(enabled)
             cloudInferenceEnabled = state.enabled
             cloudConsentGeneration = state.generation
-            await cloudRevocation?.consentChanged(to: state)  // revoke: cancel in-flight runtime work
+            await intelligenceRuntime?.refresh()  // off: cancels in-flight runtime work, then stops it
             await recordCloudAudit(
                 eventType: enabled ? "consent.cloud_inference_enabled" : "consent.cloud_inference_disabled",
                 summary: "Cloud inference \(enabled ? "enabled" : "disabled") (cloudConsentGeneration=\(state.generation))"
@@ -37,6 +37,7 @@ extension ButlerConsoleViewModel {
             try await keychain.saveProviderSecret(candidate, provider: Self.cloudProvider)
             hasAnthropicCredential = true
             await recordCloudAudit(eventType: "credential.saved", summary: "Saved provider key (provider=anthropic)")
+            await intelligenceRuntime?.refresh()
             statusBanner = ButlerCopy.cloudKeySaved
         } catch {
             statusBanner = "That key couldn't be saved. Check it has no spaces and try again."
@@ -48,10 +49,19 @@ extension ButlerConsoleViewModel {
             try await keychain.deleteProviderSecret(provider: Self.cloudProvider)
             hasAnthropicCredential = false
             await recordCloudAudit(eventType: "credential.removed", summary: "Removed provider key (provider=anthropic)")
+            await intelligenceRuntime?.refresh()
             statusBanner = ButlerCopy.cloudKeyMissing
         } catch {
             statusBanner = "Couldn't remove the key from the Keychain"
         }
+    }
+
+    /// Which fast model handles quick tasks (Haiku or Gemini Flash). Restarts the runtime if needed.
+    public func setCloudFastProvider(_ provider: String) async {
+        guard ["anthropic", "gemini"].contains(provider) else { return }
+        cloudFastProvider = provider
+        intelligenceRuntime?.fastProvider = provider
+        await intelligenceRuntime?.refresh()
     }
 
     private func recordCloudAudit(eventType: String, summary: String) async {

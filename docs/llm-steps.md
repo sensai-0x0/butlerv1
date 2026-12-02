@@ -120,13 +120,14 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 
 **Owner:** `learning-engineer` (Python) + `macos-engineer` (UI) · **Review:** `ux-reviewer` · **Depends on:** P3 · **Exit:** a working, streaming, cancellable conversation in Butler for Mac.
 
-- [ ] **P4.1 Conversation model** `runtime/conversation.py`: Butler-owned turn history, a token budget with truncation, and session ids. The runtime is stateless between process restarts, and Swift replays the history on resume.
-- [ ] **P4.2 Prompt versioning** `prompts/`: versioned prompt files, with `prompt_version` stamped on every request (needed for the M5 learning loop).
-- [ ] **P4.3 `runtime/intelligence.py`**: orchestrates conversation → model router → provider, emitting events.
-- [ ] **P4.4 Persistence** (blocked on **D3**): Swift stores conversation **metadata** in `EncryptedStore` (new tables, plus a `StorePort` extension). Content is stored only per the D3 decision. Forget deletes everything.
-- [ ] **P4.5 Conversation UI** in the Butler panel: streaming text, a Stop button (→ `runtime.cancel`), a retry on typed errors with plain-language copy from `shared/copy`, VoiceOver announcements for stream completion, and no focus stealing.
-- [ ] **P4.6 Token and cost tracking**: per-session usage shown on request, and a configurable soft budget that warns before it is exceeded.
-- **Done when:** e2e with the fake provider covers send → stream → stop → retry, and one manual run with the real provider succeeds.
+- [x] **P4.1 Conversation model** `runtime/conversation.py`: Butler-owned turn history, a token budget with truncation, and session ids. The runtime is stateless between process restarts, and Swift replays the history on resume.
+- [x] **P4.2 Prompt versioning** `prompts/`: versioned prompt files, with `prompt_version` stamped on every request (needed for the M5 learning loop).
+- [x] **P4.3 `runtime/intelligence.py`**: orchestrates conversation → model router → provider, emitting events.
+- [x] **P4.4 Persistence** (blocked on **D3**): Swift stores conversation **metadata** in `EncryptedStore` (new tables, plus a `StorePort` extension). Content is stored only per the D3 decision. Forget deletes everything.
+- [x] **P4.5 Conversation UI** in the Butler panel: streaming text, a Stop button (→ `runtime.cancel`), a retry on typed errors with plain-language copy from `shared/copy`, VoiceOver announcements for stream completion, and no focus stealing.
+- [x] **P4.6 Token and cost tracking**: per-session usage shown on request, and a configurable soft budget that warns before it is exceeded.
+- **Done when:** e2e with the fake provider covers send → stream → stop → retry, and one manual run with the real provider succeeds. *(The fake-provider e2e runs from Swift against the real runtime process. The manual run with a real provider is waiting on keys in the Keychain.)*
+- [x] **P4.7 Complexity-based model routing** (ADR-0006, added on request): fast (Haiku 5.5 or Gemini Flash), standard and deep (Opus 5.5), chosen per task, with a caller override and a Gemini adapter.
 
 ## P5 — Context, memory, structured outputs, and tools
 
@@ -136,7 +137,7 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 - [ ] **P5.2 `host.memory.search`** (Swift): read-only, consent-scoped retrieval over `EncryptedStore` that returns ids, snippets, and source refs (R6).
 - [ ] **P5.3 Source references in the UI**: each answer lists the context items it used, and clicking one reveals the source.
 - [ ] **P5.4 Structured intent interpretation**: a structured call that returns a validated intent object. On `schema_violation`, fall back to plain chat and never guess.
-- [ ] **P5.5 Route `LLMClientPort` through the runtime**: `RuntimeLLMClient` implements `extractStructuredFacts` / `summarize` / `draftProjectUpdate` / `critiqueDraft`. Add a parity test against `MockLLMClient` fixtures. Keep `GeminiLLMClient` behind a flag until parity, then remove it (R5).
+- [x] **P5.5 Route `LLMClientPort` through the runtime**: `RuntimeLLMClient` implements `extractStructuredFacts` / `summarize` / `draftProjectUpdate` / `critiqueDraft`. Add a parity test against `MockLLMClient` fixtures. Keep `GeminiLLMClient` behind a flag until parity, then remove it (R5).
 - [ ] **P5.6 Tool proposals** `orchestration/tool_coordinator.py`
   - [ ] P5.6.1 Expose the allowed tools (from P3.5) to the model as provider tool definitions.
   - [ ] P5.6.2 Model tool call → `host.tool.propose` → Swift runs `ToolRegistry` gate → `SafeValidator` → approval UI if required → `ActionRunner` → result returned to the runtime (§5.1 steps 1–7).

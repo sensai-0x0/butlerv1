@@ -1,11 +1,12 @@
 import ButlerCore
+import ButlerIntelligenceHost
 import SwiftUI
 
 /// Compact, command-first Butler panel. Context and secondary information are progressively
 /// disclosed so the idle surface stays focused on one instruction and one next action.
 struct ButlerPanelView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case butler = "Butler", routines = "Routines", settings = "Settings"
+        case butler = "Butler", ask = "Ask", routines = "Routines", settings = "Settings"
         var id: String { rawValue }
     }
 
@@ -17,6 +18,8 @@ struct ButlerPanelView: View {
     let initialTab: Tab
     @ObservedObject var library: RoutineLibrary
     @ObservedObject var runner: RoutineRunner
+    @ObservedObject var conversation: ConversationViewModel
+    @ObservedObject var runtime: IntelligenceRuntimeController
     let onPlacement: (PanelPlacement) -> Void
     let onClose: () -> Void
 
@@ -94,6 +97,9 @@ struct ButlerPanelView: View {
                 }
             }
             .transition(.opacity)
+        case .ask:
+            ConversationView(model: conversation, runtime: runtime)
+                .transition(.opacity)
         case .routines:
             RoutinesView(library: library, runner: runner)
                 .transition(.opacity.combined(with: .move(edge: .trailing)))

@@ -199,6 +199,26 @@ public struct RuntimeToolDefinition: Sendable, Equatable, Encodable {
     }
 }
 
+/// Complexity tier override for model selection (fast: Haiku / Gemini Flash; standard and deep: larger models).
+public enum RuntimeComplexityHint: String, Encodable, Sendable, Equatable {
+    case fast, standard, deep
+}
+
+public struct RuntimeRequestMetadata: Sendable, Equatable, Encodable {
+    public let promptVersion: String?
+    public let sessionId: String?
+    public let contextRefIds: [String]?
+    public let complexityHint: RuntimeComplexityHint?
+
+    public init(promptVersion: String? = nil, sessionId: String? = nil, contextRefIds: [String]? = nil,
+                complexityHint: RuntimeComplexityHint? = nil) {
+        self.promptVersion = promptVersion
+        self.sessionId = sessionId
+        self.contextRefIds = contextRefIds
+        self.complexityHint = complexityHint
+    }
+}
+
 public struct RuntimeModelRequest: Sendable, Equatable, Encodable {
     public let requestId: String
     public let modelProfile: String
@@ -207,6 +227,7 @@ public struct RuntimeModelRequest: Sendable, Equatable, Encodable {
     public let responseSchema: [String: JSONValue]?
     public let tools: [RuntimeToolDefinition]?
     public let maxOutputTokens: Int?
+    public let metadata: RuntimeRequestMetadata?
 
     public init(
         requestId: String = UUID().uuidString,
@@ -215,7 +236,8 @@ public struct RuntimeModelRequest: Sendable, Equatable, Encodable {
         messages: [RuntimeMessage],
         responseSchema: [String: JSONValue]? = nil,
         tools: [RuntimeToolDefinition]? = nil,
-        maxOutputTokens: Int? = nil
+        maxOutputTokens: Int? = nil,
+        metadata: RuntimeRequestMetadata? = nil
     ) {
         self.requestId = requestId
         self.modelProfile = modelProfile
@@ -224,6 +246,7 @@ public struct RuntimeModelRequest: Sendable, Equatable, Encodable {
         self.responseSchema = responseSchema
         self.tools = tools
         self.maxOutputTokens = maxOutputTokens
+        self.metadata = metadata
     }
 }
 

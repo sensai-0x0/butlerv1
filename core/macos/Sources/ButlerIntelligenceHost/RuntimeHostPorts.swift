@@ -38,6 +38,10 @@ public enum RuntimeCredentialAccount {
         let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789_-")
         guard let first = name.first, first.isASCII, first.isLowercase, name.count <= 32,
               name.allSatisfy({ allowed.contains($0) }) else { return nil }
-        return name == langSmithTracing ? "butler.dev.langsmith.key" : "butler.provider.\(name).key"
+        switch name {
+        case langSmithTracing: return "butler.dev.langsmith.key"
+        case "gemini": return "butler.gemini.secret"  // shared with the existing Settings → Gemini field
+        default: return "butler.provider.\(name).key"
+        }
     }
 }

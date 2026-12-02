@@ -49,6 +49,8 @@ public struct RuntimeLaunchConfiguration: Sendable {
         intelligencePackage: URL,
         provider: String,
         hostVersion: String,
+        cloudProviders: [String] = ["anthropic"],
+        fastProvider: String = "anthropic",
         extraArguments: [String] = [],
         tracing: LangSmithTracingOptions? = nil,
         inheritedEnvironment: [String: String] = ProcessInfo.processInfo.environment
@@ -63,6 +65,7 @@ public struct RuntimeLaunchConfiguration: Sendable {
             executableURL: uvExecutable,
             arguments: ["run", "--project", intelligencePackage.path, "--locked", "--quiet"] + extras
                 + ["python", "-m", "butler_runtime", "--provider", provider]
+                + (provider == "fake" ? [] : ["--providers", cloudProviders.joined(separator: ","), "--fast-provider", fastProvider])
                 + (tracing?.arguments ?? []) + extraArguments,
             workingDirectory: privateWorkingDirectory(),
             inheritedEnvironment: inheritedEnvironment,

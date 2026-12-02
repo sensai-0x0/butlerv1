@@ -34,7 +34,7 @@ This is Butler's **product** runtime, the LLM layer Butler uses with its users. 
 - Butler owns canonical conversation state and sends the budgeted history on every call. Never rely on provider-side conversation storage.
 - Adapters keep provider differences in `ModelCapabilities`. Don't flatten them.
 - Retries apply only to `provider_rate_limited` and `provider_unavailable`, with jittered backoff and bounded attempts.
-- Call sites use named model profiles (`chat.default`, `extract.structured`), never hardcoded model ids.
+- Call sites use named model profiles (`chat.default`, `summarize.fast`, `extract.structured`, `reason.deep`), never hardcoded model ids. Tier selection (fast, standard, deep) belongs to `runtime/model_router.py` and `runtime/complexity.py` (ADR-0006), and model ids live only in the tier table.
 
 ## 6. Verification
 ```bash

@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import ButlerCore
+import ButlerIntelligenceHost
 import Foundation
 import os
 import SwiftUI
@@ -48,11 +49,19 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private let panelSettings = PanelSettingsModel()
     private lazy var routineLibrary = RoutineLibrary(store: viewModel.store)
     private lazy var routineRunner = RoutineRunner(library: routineLibrary, assist: assist, notes: viewModel.notesConnector)
+    private lazy var intelligenceRuntime = IntelligenceRuntimeController(
+        keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store)
+    )
+    private lazy var conversation = ConversationViewModel(store: viewModel.store) { [unowned self] in
+        try await self.intelligenceRuntime.connection()
+    }
     private lazy var butlerPanel = ButlerPanelController(
         model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
         settings: panelSettings,
         library: routineLibrary,
-        runner: routineRunner
+        runner: routineRunner,
+        conversation: conversation,
+        runtime: intelligenceRuntime
     )
     private lazy var routineSuggester = RoutineSuggester(library: routineLibrary, assist: assist) { [weak self] routine in
         self?.butlerPanel.showRoutine(routine)
@@ -124,7 +133,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 appLogger.error("Failed to start butler-bridge AF_UNIX listener.")
             }
+            viewModel.intelligenceRuntime = intelligenceRuntime
             await viewModel.bootstrap()
+            await intelligenceRuntime.refresh()
             await routineLibrary.load()
             routineSuggester.start()
             refreshStatusBadge()
@@ -134,6 +145,17 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     public func applicationWillTerminate(_ notification: Notification) {
         Task {
             await bridgeServer.stop()
+        }
+        // Give the runtime a bounded chance to shut down cleanly; the supervisor terminates it otherwise.
+        let runtime = intelligenceRuntime
+        let done = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            await runtime.shutdown()
+            done.signal()
+        }
+        let deadline = Date().addingTimeInterval(3)
+        while done.wait(timeout: .now()) == .timedOut, Date() < deadline {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
         }
     }
 

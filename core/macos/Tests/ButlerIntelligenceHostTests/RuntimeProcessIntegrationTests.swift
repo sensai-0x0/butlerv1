@@ -38,6 +38,27 @@ struct RuntimeProcessIntegrationTests {
         #expect(await supervisor.state == .stopped)
     }
 
+    /// End to end from Swift: the runtime routes each task to a tier (fake models are named per tier).
+    @Test func complexityRoutingPicksTheTierPerTask() async throws {
+        let supervisor = supervisor()
+        try await supervisor.start()
+        let connection = try await supervisor.activeConnection()
+        func model(_ profile: String, _ text: String, hint: RuntimeComplexityHint? = nil) async throws -> String {
+            let request = RuntimeModelRequest(modelProfile: profile, messages: [.user(text)],
+                                              metadata: RuntimeRequestMetadata(complexityHint: hint))
+            return try await connection.generate(request, timeout: .seconds(30)).model
+        }
+        #expect(try await model("summarize.fast", "Summarize the board notes") == "fake-fast")
+        #expect(try await model("draft.standard", "Draft an update") == "fake-standard")
+        #expect(try await model("reason.deep", "Why did it fail?") == "fake-deep")
+        #expect(try await model("chat.default", "summarize this") == "fake-fast")
+        #expect(try await model("chat.default", String(repeating: "Plan the migration and compare the trade-offs. ", count: 10)) == "fake-deep")
+        #expect(try await model("chat.default", "summarize this", hint: .deep) == "fake-deep")
+        let summary = try await RuntimeLLMClient(supervisor: supervisor).summarize(text: "notes")
+        #expect(summary.hasPrefix("You said:"))
+        await supervisor.shutdown()
+    }
+
     @Test func cancelMidStreamAndTypedProviderErrors() async throws {
         let supervisor = supervisor(delayMs: 50)
         try await supervisor.start()

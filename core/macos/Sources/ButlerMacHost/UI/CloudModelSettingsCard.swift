@@ -47,6 +47,22 @@ struct CloudModelSettingsCard: View {
                         tone: viewModel.cloudInferenceEnabled ? .success : .neutral
                     )
                 }
+                if viewModel.hasAnthropicCredential && viewModel.hasGeminiCredential {
+                    Picker(ButlerCopy.cloudFastLabel, selection: Binding(
+                        get: { viewModel.cloudFastProvider },
+                        set: { next in Task { await viewModel.setCloudFastProvider(next) } }
+                    )) {
+                        Text(ButlerCopy.cloudFastAnthropic).tag("anthropic")
+                        Text(ButlerCopy.cloudFastGemini).tag("gemini")
+                    }
+                    .pickerStyle(.segmented)
+                    .font(ButlerStyle.caption)
+                    .help(ButlerCopy.cloudFastHelp)
+                }
+                Text(ButlerCopy.cloudFastHelp)
+                    .font(ButlerStyle.caption)
+                    .foregroundStyle(ButlerStyle.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     SecureField(ButlerCopy.cloudKeyPlaceholder, text: $viewModel.anthropicKeyInput)
                         .textFieldStyle(.roundedBorder)

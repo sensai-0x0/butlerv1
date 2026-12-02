@@ -259,6 +259,21 @@ public actor EncryptedStore: StorePort {
             }
         }
 
+        migrator.registerMigration("v5_conversations") { db in
+            // D3: every conversation keeps sealed metadata (counts, tokens, models, timestamps);
+            // turn text is written only when the person saves the conversation.
+            try db.create(table: "conversations", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("updated_at_ms", .integer).notNull().indexed()
+                t.column("payload", .blob).notNull()
+            }
+            try db.create(table: "conversation_turns", ifNotExists: true) { t in
+                t.column("id", .text).primaryKey()
+                t.column("conversation_id", .text).notNull().indexed()
+                t.column("at_ms", .integer).notNull()
+                t.column("payload", .blob).notNull()
+            }
+        }
         try migrator.migrate(dbPool)
     }
 
