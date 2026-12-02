@@ -257,7 +257,7 @@ public actor BridgeServerActor {
             }
         }
         connections[connection.id] = nil
-        connection.close()
+        connection.finish()
     }
 
     private func receive(_ envelope: BridgeEnvelope, from connection: BridgeConnection) async {

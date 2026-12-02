@@ -15,6 +15,7 @@ final class BridgeConnection: @unchecked Sendable {
     private let lock = NSLock()
     private var client: BridgeEnvelope.SourceClient?
     private var isClosed = false
+    private var isReleased = false
 
     init(fd: Int32) {
         self.fd = fd
@@ -45,11 +46,12 @@ final class BridgeConnection: @unchecked Sendable {
 
     /// Ends the session: the reader sees EOF, finishes its stream, then releases the fd.
     func close() {
-        let shouldShutdown = lock.withLock { () -> Bool in
-            defer { isClosed = true }
-            return !isClosed
+        // Under the lock so it can't race `finish()` and hit a reused fd number.
+        lock.withLock {
+            guard !isClosed, !isReleased else { return }
+            isClosed = true
+            Darwin.shutdown(fd, SHUT_RDWR)
         }
-        if shouldShutdown { Darwin.shutdown(fd, SHUT_RDWR) }
     }
 
     enum InboundFrame: Sendable {
@@ -62,10 +64,12 @@ final class BridgeConnection: @unchecked Sendable {
     /// a framing error (bad length, truncation) or EOF ends the stream.
     func frames() -> AsyncStream<InboundFrame> {
         AsyncStream(bufferingPolicy: .unbounded) { continuation in
+            // The reader only ends the stream. The owner calls `finish()` after it has answered
+            // every frame, so a client that half-closes (as butler-bridge-host does when
+            // Chrome's stdin ends) still receives its replies.
             let thread = Thread { [self] in
                 readLoop(into: continuation)
                 continuation.finish()
-                releaseDescriptor()
             }
             thread.name = "butler.bridge.reader"
             thread.start()
@@ -102,10 +106,16 @@ final class BridgeConnection: @unchecked Sendable {
         }
     }
 
-    private func releaseDescriptor() {
-        lock.withLock { isClosed = true }
-        // Let queued writes finish (they no-op once closed) before the fd number can be reused.
+    /// Flushes queued replies, then releases the socket. Call once, after `frames()` ends.
+    func finish() {
+        // Pending writes run first (unless the connection was already closed), so replies to
+        // the last frames still go out; only then can the fd number be reused.
         writeQueue.sync {}
-        Darwin.close(fd)
+        lock.withLock {
+            guard !isReleased else { return }
+            isReleased = true
+            isClosed = true
+            Darwin.close(fd)
+        }
     }
 }
