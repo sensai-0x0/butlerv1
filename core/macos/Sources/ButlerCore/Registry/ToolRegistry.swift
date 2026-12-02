@@ -419,6 +419,23 @@ public final class ToolRegistry: Sendable {
                 permissions: ["activeTab"],
                 approvalPolicy: "preview_and_approval",
                 undo: "discard_draft"
+            ),
+
+            // Guided Goals (ADR-0009): the only effect a goal has outside Butler's store.
+            makeTool(
+                name: "goals.export_document",
+                connector: "goals",
+                description: "Write a goal document as a new Markdown file in an authorized folder; never overwrites",
+                requiredArgs: ["goal_id", "document_id", "folder"],
+                argProps: [
+                    "goal_id": ["type": .string("string"), "minLength": .int(1)],
+                    "document_id": ["type": .string("string"), "minLength": .int(1)],
+                    "folder": ["type": .string("string"), "minLength": .int(1)]
+                ],
+                risk: .lowRiskWrite,
+                permissions: ["notes.write"],
+                approvalPolicy: "preview_and_approval",
+                undo: "delete_created_draft"
             )
         ]
     }

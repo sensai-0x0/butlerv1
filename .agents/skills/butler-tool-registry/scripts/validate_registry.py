@@ -34,6 +34,7 @@ CANONICAL_ALLOWLIST = {
     "web.read_page_context": ("read", "explicit_invocation"),
     "web.open_url": ("read", "user_action"),
     "web.draft_content": ("low_risk_write", "preview_and_approval"),
+    "goals.export_document": ("low_risk_write", "preview_and_approval"),
 }
 
 FORBIDDEN_TOOL_PREFIXES = ("email.send", "payment.", "database.delete", "shell.exec")

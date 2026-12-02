@@ -1,0 +1,115 @@
+# Guided Goals blueprint: plan and launch a project (dependency-heavy shape, spec §9).
+id: project-launch
+version: 1.0.0
+name: Launch a project
+category: project
+summary: >-
+  Turn a project idea into scope, requirements, a task plan with milestones, a risk log, and a
+  launch checklist, with a review before delivery starts.
+outcomes:
+  - Project charter
+  - Requirements
+  - Task plan and milestones
+  - Risk log
+  - Launch checklist
+discovery:
+  - {id: project_goal, prompt: "What should this project achieve?", kind: longText, required: true}
+  - {id: stakeholders, prompt: "Who are the stakeholders and decision makers?", kind: longText, required: true}
+  - {id: deadline, prompt: "When must it be delivered?", help: "Use YYYY-MM-DD.", kind: date, required: false}
+  - {id: team_size, prompt: "How many people will work on it?", kind: number, required: false}
+  - {id: budget, prompt: "What is the budget?", kind: currency, required: false}
+  - id: delivery_style
+    prompt: How will the work be delivered?
+    kind: choice
+    choices: [Fixed scope, Iterative]
+    required: true
+  - {id: known_constraints, prompt: "What constraints or dependencies do you already know about?", kind: longText, required: false}
+documents:
+  - id: charter
+    name: Project charter
+    kind: markdown
+    sections:
+      - {id: purpose, title: "Purpose and outcomes"}
+      - {id: scope, title: "In scope and out of scope"}
+      - {id: stakeholders, title: "Stakeholders and decisions"}
+  - id: requirements
+    name: Requirements
+    kind: table
+    sections:
+      - {id: must_have, title: "Must have"}
+      - {id: should_have, title: "Should have"}
+      - {id: acceptance, title: "Acceptance criteria"}
+  - id: iteration_plan
+    name: Iteration plan
+    kind: markdown
+    sections:
+      - {id: cadence, title: "Cadence and ceremonies"}
+      - {id: first_iterations, title: "First three iterations"}
+  - id: task_plan
+    name: Task plan and milestones
+    kind: table
+    sections:
+      - {id: work_breakdown, title: "Work breakdown"}
+      - {id: milestones, title: "Milestones", guidance: "One milestone per line with its date, e.g. 'Beta: 2027-03-01'."}
+      - {id: dependencies, title: "Dependencies"}
+  - id: risk_log
+    name: Risk log
+    kind: table
+    sections:
+      - {id: risks, title: "Risks"}
+      - {id: owners, title: "Owners and mitigations"}
+  - id: launch_checklist
+    name: Launch checklist
+    kind: checklist
+    sections:
+      - {id: readiness, title: "Confirm delivery readiness with stakeholders"}
+      - {id: communications, title: "Send the launch communications"}
+      - {id: handover, title: "Hand over support and operations"}
+stages:
+  - id: scope
+    name: Scope and charter
+    summary: Agree why the project exists, what is in and out, and who decides.
+    dependsOn: []
+    tasks:
+      - {id: draft_charter, name: "Draft the charter", capability: draftSection, required: true, inputs: ["answer:project_goal", "answer:stakeholders", "answer:deadline", "answer:budget"]}
+    outputs: [charter]
+  - id: requirements
+    name: Requirements
+    summary: List what the result must and should do, and how you will know it is done.
+    dependsOn: [scope]
+    tasks:
+      - {id: gather_requirements, name: "Gather requirements", capability: questionnaire, required: true, inputs: ["document:charter"]}
+      - {id: draft_requirements, name: "Draft requirements", capability: draftSection, required: true, inputs: ["document:charter", "answer:known_constraints"]}
+    outputs: [requirements]
+  - id: iterations
+    name: Iteration plan
+    summary: Set the cadence and plan the first iterations. Only for iterative delivery.
+    dependsOn: [requirements]
+    when: {answer: delivery_style, in: [Iterative]}
+    tasks:
+      - {id: plan_iterations, name: "Plan iterations", capability: templateFill, required: true, inputs: ["document:requirements", "answer:team_size"]}
+    outputs: [iteration_plan]
+  - id: planning
+    name: Tasks and milestones
+    summary: Break the work down, set milestones, and map dependencies.
+    dependsOn: [requirements, iterations]
+    tasks:
+      - {id: draft_task_plan, name: "Draft the task plan", capability: templateFill, required: true, inputs: ["document:requirements", "answer:deadline", "answer:team_size"]}
+    outputs: [task_plan]
+  - id: risks
+    name: Risks
+    summary: Identify delivery risks, owners, and mitigations.
+    dependsOn: [planning]
+    tasks:
+      - {id: draft_risks, name: "Draft the risk log", capability: draftSection, required: true, inputs: ["document:task_plan", "answer:known_constraints"]}
+    outputs: [risk_log]
+  - id: launch
+    name: Launch readiness
+    summary: Check the plan agrees with itself, then prepare the launch checklist.
+    dependsOn: [risks]
+    tasks:
+      - {id: reconcile, name: "Check the documents agree", capability: reconcileDocuments, required: true, inputs: ["document:task_plan", "document:requirements"]}
+      - {id: launch_checklist, name: "Prepare the launch checklist", capability: checklist, required: true, inputs: ["document:task_plan", "document:risk_log"]}
+    outputs: [launch_checklist]
+governance:
+  maxRevisionsPerStage: 5

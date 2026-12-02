@@ -1,0 +1,589 @@
+{
+  "id": "establish-business",
+  "version": "1.0.0",
+  "name": "Establish a business",
+  "category": "business",
+  "summary": "Go from a business idea to a reviewed business plan and launch roadmap: discovery, business model, market research, services, go-to-market, operations, financials, risks, and the assembled plan.",
+  "outcomes": [
+    "Business concept brief",
+    "Business model canvas",
+    "Market research report",
+    "Service portfolio",
+    "Go-to-market plan",
+    "Operating model",
+    "Financial model and assumptions register",
+    "Risk register",
+    "Business plan and launch roadmap"
+  ],
+  "discovery": [
+    {
+      "id": "business_idea",
+      "prompt": "What business do you want to start?",
+      "help": "A sentence or two is enough. Mention what you sell and who it is for.",
+      "kind": "longText",
+      "required": true
+    },
+    {
+      "id": "operating_region",
+      "prompt": "Where will the business operate?",
+      "help": "Country and state or city. This decides which registrations and taxes apply.",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "id": "structure",
+      "prompt": "How will the business be structured?",
+      "help": "Not sure? Choose \"Not decided yet\" and Butler will add a stage to compare the options.",
+      "kind": "choice",
+      "choices": [
+        "Sole trader",
+        "Company",
+        "Partnership",
+        "Not decided yet"
+      ],
+      "required": true
+    },
+    {
+      "id": "customers",
+      "prompt": "Who are your intended customers?",
+      "kind": "longText",
+      "required": false
+    },
+    {
+      "id": "services",
+      "prompt": "What will you offer at launch?",
+      "kind": "longText",
+      "required": false
+    },
+    {
+      "id": "budget",
+      "prompt": "What is your starting budget?",
+      "kind": "currency",
+      "required": false
+    },
+    {
+      "id": "commitment",
+      "prompt": "Is this full-time or a side venture?",
+      "kind": "choice",
+      "choices": [
+        "Full-time",
+        "Side venture"
+      ],
+      "required": false
+    },
+    {
+      "id": "target_launch_date",
+      "prompt": "When would you like to launch?",
+      "help": "Use YYYY-MM-DD.",
+      "kind": "date",
+      "required": false
+    },
+    {
+      "id": "market_sources",
+      "prompt": "Paste any market research, competitor notes, or links you already have.",
+      "help": "Butler only uses what you give it. It does not search the web.",
+      "kind": "longText",
+      "required": false
+    }
+  ],
+  "documents": [
+    {
+      "id": "concept_brief",
+      "name": "Business concept brief",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "concept",
+          "title": "The business",
+          "guidance": "What the business does and for whom, in two short paragraphs."
+        },
+        {
+          "id": "objectives",
+          "title": "Founder objectives",
+          "guidance": "What success looks like in the first year."
+        },
+        {
+          "id": "constraints",
+          "title": "Constraints",
+          "guidance": "Budget, time, location, and anything that limits the plan."
+        }
+      ]
+    },
+    {
+      "id": "structure_options",
+      "name": "Business structure options",
+      "kind": "table",
+      "sections": [
+        {
+          "id": "comparison",
+          "title": "Options compared",
+          "guidance": "Sole trader, company, and partnership compared on liability, tax, cost, and admin."
+        },
+        {
+          "id": "questions",
+          "title": "Questions for your adviser"
+        }
+      ]
+    },
+    {
+      "id": "business_model_canvas",
+      "name": "Business model canvas",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "value_proposition",
+          "title": "Value proposition"
+        },
+        {
+          "id": "customer_segments",
+          "title": "Customer segments"
+        },
+        {
+          "id": "revenue_model",
+          "title": "Revenue model",
+          "guidance": "How you charge. Write figures as lines like 'Hourly rate: 150'."
+        },
+        {
+          "id": "key_resources",
+          "title": "Key resources and partners"
+        }
+      ]
+    },
+    {
+      "id": "market_research",
+      "name": "Market research report",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "demand",
+          "title": "Demand and customer needs"
+        },
+        {
+          "id": "competitors",
+          "title": "Competitors"
+        },
+        {
+          "id": "positioning",
+          "title": "Positioning and gaps"
+        }
+      ]
+    },
+    {
+      "id": "service_portfolio",
+      "name": "Service portfolio",
+      "kind": "table",
+      "sections": [
+        {
+          "id": "packages",
+          "title": "Service packages",
+          "guidance": "Each package with scope and price. Write prices as lines like 'Hourly rate: 150'."
+        },
+        {
+          "id": "differentiation",
+          "title": "Differentiation"
+        }
+      ]
+    },
+    {
+      "id": "go_to_market",
+      "name": "Go-to-market plan",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "channels",
+          "title": "Acquisition channels"
+        },
+        {
+          "id": "sales_process",
+          "title": "Sales process"
+        },
+        {
+          "id": "first_ninety_days",
+          "title": "First 90 days"
+        }
+      ]
+    },
+    {
+      "id": "operating_model",
+      "name": "Operating model",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "delivery",
+          "title": "How work is delivered"
+        },
+        {
+          "id": "systems",
+          "title": "Systems and tools"
+        },
+        {
+          "id": "suppliers",
+          "title": "Suppliers and resources"
+        }
+      ]
+    },
+    {
+      "id": "financial_model",
+      "name": "Financial model and assumptions register",
+      "kind": "table",
+      "sections": [
+        {
+          "id": "assumptions",
+          "title": "Assumptions register",
+          "guidance": "One assumption per line, e.g. 'Hourly rate: 150', with its source."
+        },
+        {
+          "id": "startup_costs",
+          "title": "Start-up costs"
+        },
+        {
+          "id": "forecast",
+          "title": "Twelve-month forecast"
+        },
+        {
+          "id": "scenarios",
+          "title": "Scenarios",
+          "guidance": "Conservative, expected, and optimistic cases."
+        }
+      ]
+    },
+    {
+      "id": "risk_register",
+      "name": "Risk register",
+      "kind": "table",
+      "sections": [
+        {
+          "id": "risks",
+          "title": "Risks",
+          "guidance": "Operational, commercial, legal, and financial risks with likelihood and impact."
+        },
+        {
+          "id": "mitigations",
+          "title": "Mitigations"
+        }
+      ]
+    },
+    {
+      "id": "business_plan",
+      "name": "Business plan",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "executive_summary",
+          "title": "Executive summary"
+        },
+        {
+          "id": "plan_body",
+          "title": "The plan",
+          "guidance": "Reconcile the research, strategy, and financials into one account."
+        },
+        {
+          "id": "roadmap",
+          "title": "Launch roadmap"
+        }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "discovery",
+      "name": "Discovery and objectives",
+      "summary": "Define the business, your objectives, constraints, and what success means.",
+      "dependsOn": [],
+      "tasks": [
+        {
+          "id": "clarify_objectives",
+          "name": "Clarify objectives",
+          "capability": "questionnaire",
+          "required": true,
+          "inputs": [
+            "answer:business_idea",
+            "answer:commitment"
+          ]
+        },
+        {
+          "id": "draft_brief",
+          "name": "Draft the concept brief",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "answer:business_idea",
+            "answer:operating_region",
+            "answer:budget",
+            "answer:commitment",
+            "answer:target_launch_date"
+          ]
+        }
+      ],
+      "outputs": [
+        "concept_brief"
+      ]
+    },
+    {
+      "id": "structure_choice",
+      "name": "Choose a business structure",
+      "summary": "Compare structures before committing. Only included when the structure is not decided.",
+      "dependsOn": [
+        "discovery"
+      ],
+      "when": {
+        "answer": "structure",
+        "in": [
+          "Not decided yet"
+        ]
+      },
+      "tasks": [
+        {
+          "id": "compare_structures",
+          "name": "Compare structures",
+          "capability": "templateFill",
+          "required": true,
+          "inputs": [
+            "answer:operating_region",
+            "document:concept_brief"
+          ]
+        }
+      ],
+      "outputs": [
+        "structure_options"
+      ],
+      "professionalReview": [
+        "legal",
+        "tax"
+      ]
+    },
+    {
+      "id": "business_model",
+      "name": "Business model",
+      "summary": "Define services, customers, value proposition, pricing, and how you make money.",
+      "dependsOn": [
+        "discovery"
+      ],
+      "tasks": [
+        {
+          "id": "draft_canvas",
+          "name": "Draft the business model canvas",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "document:concept_brief",
+            "answer:customers",
+            "answer:services",
+            "answer:structure"
+          ]
+        }
+      ],
+      "outputs": [
+        "business_model_canvas"
+      ]
+    },
+    {
+      "id": "market_research",
+      "name": "Market research",
+      "summary": "Understand demand, competitors, and positioning from the material you provide.",
+      "dependsOn": [
+        "business_model"
+      ],
+      "tasks": [
+        {
+          "id": "summarise_market",
+          "name": "Summarise your market material",
+          "capability": "summariseSources",
+          "required": true,
+          "inputs": [
+            "answer:market_sources",
+            "answer:customers",
+            "document:business_model_canvas"
+          ]
+        }
+      ],
+      "outputs": [
+        "market_research"
+      ]
+    },
+    {
+      "id": "service_strategy",
+      "name": "Service and product strategy",
+      "summary": "Define service packages, delivery, and differentiation.",
+      "dependsOn": [
+        "market_research"
+      ],
+      "tasks": [
+        {
+          "id": "draft_portfolio",
+          "name": "Draft the service portfolio",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "document:business_model_canvas",
+            "document:market_research",
+            "answer:services"
+          ]
+        }
+      ],
+      "outputs": [
+        "service_portfolio"
+      ]
+    },
+    {
+      "id": "go_to_market",
+      "name": "Marketing and sales strategy",
+      "summary": "Choose acquisition channels, a sales process, and a first-90-days plan.",
+      "dependsOn": [
+        "market_research",
+        "service_strategy"
+      ],
+      "tasks": [
+        {
+          "id": "draft_gtm",
+          "name": "Draft the go-to-market plan",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "document:market_research",
+            "document:service_portfolio",
+            "answer:customers"
+          ]
+        }
+      ],
+      "outputs": [
+        "go_to_market"
+      ]
+    },
+    {
+      "id": "operations",
+      "name": "Operations and delivery",
+      "summary": "Establish systems, resources, suppliers, and how work gets done.",
+      "dependsOn": [
+        "service_strategy"
+      ],
+      "tasks": [
+        {
+          "id": "draft_operations",
+          "name": "Draft the operating model",
+          "capability": "templateFill",
+          "required": true,
+          "inputs": [
+            "document:service_portfolio",
+            "answer:commitment",
+            "answer:operating_region"
+          ]
+        }
+      ],
+      "outputs": [
+        "operating_model"
+      ]
+    },
+    {
+      "id": "financials",
+      "name": "Financial planning",
+      "summary": "Model revenue, costs, cash flow, start-up costs, and scenarios.",
+      "dependsOn": [
+        "go_to_market",
+        "operations"
+      ],
+      "tasks": [
+        {
+          "id": "build_model",
+          "name": "Build the financial model",
+          "capability": "templateFill",
+          "required": true,
+          "inputs": [
+            "document:service_portfolio",
+            "document:operating_model",
+            "document:go_to_market",
+            "answer:budget"
+          ]
+        }
+      ],
+      "outputs": [
+        "financial_model"
+      ],
+      "professionalReview": [
+        "tax",
+        "finance"
+      ]
+    },
+    {
+      "id": "risks",
+      "name": "Risk and governance",
+      "summary": "Identify operational, commercial, legal, and financial risks and how to handle them.",
+      "dependsOn": [
+        "financials"
+      ],
+      "tasks": [
+        {
+          "id": "draft_risks",
+          "name": "Draft the risk register",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "document:financial_model",
+            "document:operating_model",
+            "answer:operating_region"
+          ]
+        }
+      ],
+      "outputs": [
+        "risk_register"
+      ],
+      "professionalReview": [
+        "legal",
+        "insurance"
+      ]
+    },
+    {
+      "id": "plan_assembly",
+      "name": "Business plan assembly and review",
+      "summary": "Check the documents agree, then assemble the plan and launch roadmap.",
+      "dependsOn": [
+        "risks"
+      ],
+      "tasks": [
+        {
+          "id": "reconcile",
+          "name": "Check the documents agree",
+          "capability": "reconcileDocuments",
+          "required": true,
+          "inputs": [
+            "document:service_portfolio",
+            "document:financial_model",
+            "document:business_model_canvas"
+          ]
+        },
+        {
+          "id": "assemble_plan",
+          "name": "Assemble the business plan",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "document:concept_brief",
+            "document:market_research",
+            "document:service_portfolio",
+            "document:go_to_market",
+            "document:operating_model",
+            "document:financial_model",
+            "document:risk_register",
+            "answer:target_launch_date"
+          ]
+        }
+      ],
+      "outputs": [
+        "business_plan"
+      ]
+    }
+  ],
+  "links": [
+    {
+      "title": "business.gov.au — Plan and start",
+      "url": "https://business.gov.au/planning"
+    },
+    {
+      "title": "Australian Taxation Office — Starting a business",
+      "url": "https://www.ato.gov.au/businesses-and-organisations/starting-registering-or-closing-a-business"
+    }
+  ],
+  "governance": {
+    "maxRevisionsPerStage": 5
+  }
+}

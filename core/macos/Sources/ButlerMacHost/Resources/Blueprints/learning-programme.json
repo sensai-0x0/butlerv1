@@ -1,0 +1,279 @@
+{
+  "id": "learning-programme",
+  "version": "1.0.0",
+  "name": "Build a learning programme",
+  "category": "learning",
+  "summary": "Assess where you are, design a curriculum toward a clear goal, schedule the work, and set checkpoints that adapt the plan as you progress.",
+  "outcomes": [
+    "Starting-point assessment",
+    "Curriculum",
+    "Study schedule",
+    "Progress checkpoints"
+  ],
+  "discovery": [
+    {
+      "id": "subject",
+      "prompt": "What do you want to learn?",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "id": "goal_level",
+      "prompt": "What should you be able to do at the end?",
+      "kind": "longText",
+      "required": true
+    },
+    {
+      "id": "current_level",
+      "prompt": "How would you describe your current level?",
+      "kind": "choice",
+      "choices": [
+        "New to it",
+        "Some experience",
+        "Experienced"
+      ],
+      "required": true
+    },
+    {
+      "id": "hours_per_week",
+      "prompt": "How many hours a week can you spend?",
+      "kind": "number",
+      "required": true
+    },
+    {
+      "id": "finish_by",
+      "prompt": "When would you like to finish?",
+      "help": "Use YYYY-MM-DD.",
+      "kind": "date",
+      "required": false
+    },
+    {
+      "id": "resources",
+      "prompt": "List any courses, books, or materials you want to use.",
+      "kind": "longText",
+      "required": false
+    }
+  ],
+  "documents": [
+    {
+      "id": "baseline",
+      "name": "Starting-point assessment",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "strengths",
+          "title": "What you already know"
+        },
+        {
+          "id": "gaps",
+          "title": "Gaps to close"
+        }
+      ]
+    },
+    {
+      "id": "foundations",
+      "name": "Foundations primer",
+      "kind": "checklist",
+      "sections": [
+        {
+          "id": "vocabulary",
+          "title": "Learn the core vocabulary"
+        },
+        {
+          "id": "first_exercise",
+          "title": "Complete a first guided exercise"
+        }
+      ]
+    },
+    {
+      "id": "curriculum",
+      "name": "Curriculum",
+      "kind": "markdown",
+      "sections": [
+        {
+          "id": "modules",
+          "title": "Modules in order"
+        },
+        {
+          "id": "practice",
+          "title": "Practice and projects"
+        },
+        {
+          "id": "materials",
+          "title": "Materials"
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "name": "Study schedule",
+      "kind": "table",
+      "sections": [
+        {
+          "id": "weekly_plan",
+          "title": "Weekly plan",
+          "guidance": "State the load as a line, e.g. 'Hours per week: 5'."
+        },
+        {
+          "id": "milestones",
+          "title": "Milestones"
+        }
+      ]
+    },
+    {
+      "id": "checkpoints",
+      "name": "Progress checkpoints",
+      "kind": "checklist",
+      "sections": [
+        {
+          "id": "checkpoint_one",
+          "title": "First checkpoint and self-test"
+        },
+        {
+          "id": "checkpoint_two",
+          "title": "Midpoint review and plan adjustment"
+        },
+        {
+          "id": "final_check",
+          "title": "Final demonstration of the goal"
+        }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "assessment",
+      "name": "Starting point",
+      "summary": "Work out what you already know and what to close.",
+      "dependsOn": [],
+      "tasks": [
+        {
+          "id": "self_assessment",
+          "name": "Answer the self-assessment",
+          "capability": "questionnaire",
+          "required": true,
+          "inputs": [
+            "answer:subject",
+            "answer:current_level"
+          ]
+        },
+        {
+          "id": "draft_baseline",
+          "name": "Draft the assessment",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "answer:subject",
+            "answer:current_level",
+            "answer:goal_level"
+          ]
+        }
+      ],
+      "outputs": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "foundations",
+      "name": "Foundations",
+      "summary": "A short primer for beginners before the main curriculum.",
+      "dependsOn": [
+        "assessment"
+      ],
+      "when": {
+        "answer": "current_level",
+        "in": [
+          "New to it"
+        ]
+      },
+      "tasks": [
+        {
+          "id": "primer",
+          "name": "Prepare the primer",
+          "capability": "checklist",
+          "required": true,
+          "inputs": [
+            "document:baseline"
+          ]
+        }
+      ],
+      "outputs": [
+        "foundations"
+      ]
+    },
+    {
+      "id": "curriculum",
+      "name": "Curriculum",
+      "summary": "Order the modules, practice, and materials toward your goal.",
+      "dependsOn": [
+        "assessment",
+        "foundations"
+      ],
+      "tasks": [
+        {
+          "id": "draft_curriculum",
+          "name": "Draft the curriculum",
+          "capability": "draftSection",
+          "required": true,
+          "inputs": [
+            "document:baseline",
+            "answer:goal_level",
+            "answer:resources"
+          ]
+        }
+      ],
+      "outputs": [
+        "curriculum"
+      ]
+    },
+    {
+      "id": "schedule",
+      "name": "Schedule",
+      "summary": "Fit the curriculum into the time you have.",
+      "dependsOn": [
+        "curriculum"
+      ],
+      "tasks": [
+        {
+          "id": "draft_schedule",
+          "name": "Draft the schedule",
+          "capability": "templateFill",
+          "required": true,
+          "inputs": [
+            "document:curriculum",
+            "answer:hours_per_week",
+            "answer:finish_by"
+          ]
+        }
+      ],
+      "outputs": [
+        "schedule"
+      ]
+    },
+    {
+      "id": "checkpoints",
+      "name": "Checkpoints",
+      "summary": "Set checkpoints that tell you when to adjust the plan.",
+      "dependsOn": [
+        "schedule"
+      ],
+      "tasks": [
+        {
+          "id": "set_checkpoints",
+          "name": "Set checkpoints",
+          "capability": "checklist",
+          "required": true,
+          "inputs": [
+            "document:schedule"
+          ]
+        }
+      ],
+      "outputs": [
+        "checkpoints"
+      ]
+    }
+  ],
+  "governance": {
+    "maxRevisionsPerStage": 8
+  }
+}
