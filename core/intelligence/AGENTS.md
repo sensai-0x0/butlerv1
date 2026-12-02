@@ -10,6 +10,7 @@ Butler's **product** intelligence runtime: a Python sidecar that Butler for Mac 
 | `api/server.py`, `api/host_client.py` | Frame loop, dispatch, deadlines, cancellation, and calls back to the host |
 | `providers/` | `ModelProvider` protocol, `fake` (tests), `anthropic` (D1), retries, structured-output validation |
 | `runtime/model_router.py` | Named profiles (`chat.default`, `extract.structured`) → provider + model |
+| `observability/`, `providers/traced.py` | Developer-only LangSmith tracing (ADR-0005). Shape-only by default, and the SDK is the optional `tracing` extra. |
 | `dev_call.py` | Developer-only harness. It is never spawned by Butler for Mac. |
 
 ## Rules

@@ -161,7 +161,7 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 - [ ] **P7.3 Regression thresholds**: wire them into `butler-verify-gate`, failing on a drop below threshold or a regression greater than 0.05 (mirrors `butler-intel eval`).
 - [ ] **P7.4 Resilience tests**: provider outage, rate limit storm, sidecar OOM, slow stream with a deadline, Keychain locked, consent revoked mid-stream.
 - [ ] **P7.5 Privacy review**: assess provider retention and data-use terms, document the result in `security.md`, and show it in the consent copy.
-- [ ] **P7.6 Optional dev tracing** (LangSmith or similar) behind a dev-only flag. Butler's own audit records stay the source of truth.
+- [x] **P7.6 Optional dev tracing** (LangSmith or similar) behind a dev-only flag. Butler's own audit records stay the source of truth. *(Done early: ADR-0005, `providers/traced.py`, `observability/`, stub-session tests.)*
 - [ ] **P7.7 Release checklist**: add runtime rows to the architecture guide's release gates (latency p95 to first token, cancel latency, crash recovery, a11y of the conversation UI).
 
 ---

@@ -50,7 +50,16 @@ def test_no_print_or_raw_stdout_writes_in_runtime() -> None:
 
 
 def test_runtime_never_reads_provider_keys_from_environment() -> None:
+    env_users = {"dev_call.py", "langsmith_sink.py"}
     for path in RUNTIME_SRC.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "ANTHROPIC_API_KEY" not in text, path
-        assert "os.environ" not in text or path.name == "dev_call.py", path
+        assert "LANGSMITH_API_KEY" not in text, path
+        assert "os.environ" not in text or path.name in env_users, path
+
+
+def test_langsmith_sink_only_pins_the_revision_id() -> None:
+    """The one environment write in the runtime stops the SDK shelling out to `git describe`."""
+    text = (RUNTIME_SRC / "observability" / "langsmith_sink.py").read_text(encoding="utf-8")
+    uses = [line.strip() for line in text.splitlines() if "os.environ" in line]
+    assert uses == ['os.environ.setdefault("LANGSMITH_REVISION_ID", f"butler-runtime-{__version__}")']

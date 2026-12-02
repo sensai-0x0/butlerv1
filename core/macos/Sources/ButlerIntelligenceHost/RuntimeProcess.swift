@@ -41,18 +41,22 @@ public struct RuntimeLaunchConfiguration: Sendable {
 
     /// Dev builds (D2): run the package from the repo through uv. Packaging inside the signed
     /// app is an open decision, so release builds must supply their own configuration.
+    /// `tracing` enables developer-only LangSmith tracing (ADR-0005); it is never set in release builds.
     public static func developmentUV(
         uvExecutable: URL,
         intelligencePackage: URL,
         provider: String,
         hostVersion: String,
         extraArguments: [String] = [],
+        tracing: LangSmithTracingOptions? = nil,
         inheritedEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) -> RuntimeLaunchConfiguration {
-        RuntimeLaunchConfiguration(
+        let extras = tracing == nil ? [] : ["--extra", "tracing"]
+        return RuntimeLaunchConfiguration(
             executableURL: uvExecutable,
-            arguments: ["run", "--project", intelligencePackage.path, "--quiet", "python", "-m", "butler_runtime",
-                        "--provider", provider] + extraArguments,
+            arguments: ["run", "--project", intelligencePackage.path, "--quiet"] + extras
+                + ["python", "-m", "butler_runtime", "--provider", provider]
+                + (tracing?.arguments ?? []) + extraArguments,
             workingDirectory: intelligencePackage,
             inheritedEnvironment: inheritedEnvironment,
             hostVersion: hostVersion
@@ -64,6 +68,32 @@ public struct RuntimeLaunchConfiguration: Sendable {
         ["\(home)/.local/bin/uv", "/opt/homebrew/bin/uv", "/usr/local/bin/uv", "\(home)/.cargo/bin/uv"]
             .first { fileManager.isExecutableFile(atPath: $0) }
             .map { URL(fileURLWithPath: $0) }
+    }
+}
+
+/// Developer-only LangSmith tracing of model calls (ADR-0005). The key stays in an owner-only file;
+/// only its path is passed. Content (prompts, completions) is excluded unless `includeContent`.
+public struct LangSmithTracingOptions: Sendable, Equatable {
+    public var project: String
+    public var keyFile: URL
+    public var endpoint: URL?
+    public var workspaceID: UUID?
+    public var includeContent: Bool
+
+    public init(project: String, keyFile: URL, endpoint: URL? = nil, workspaceID: UUID? = nil, includeContent: Bool = false) {
+        self.project = project
+        self.keyFile = keyFile
+        self.endpoint = endpoint
+        self.workspaceID = workspaceID
+        self.includeContent = includeContent
+    }
+
+    public var arguments: [String] {
+        var args = ["--langsmith-project", project, "--langsmith-key-file", keyFile.path]
+        if let endpoint { args += ["--langsmith-endpoint", endpoint.absoluteString] }
+        if let workspaceID { args += ["--langsmith-workspace-id", workspaceID.uuidString.lowercased()] }
+        if includeContent { args.append("--langsmith-include-content") }
+        return args
     }
 }
 

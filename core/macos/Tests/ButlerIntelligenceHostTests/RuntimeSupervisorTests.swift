@@ -23,6 +23,30 @@ import Testing
         #expect(config.environment["ANTHROPIC_API_KEY"] == nil)
     }
 
+    @Test func langSmithTracingAddsExtraAndFlagsButNeverTheKey() {
+        let tracing = LangSmithTracingOptions(
+            project: "butler-runtime-dev",
+            keyFile: URL(fileURLWithPath: "/Users/dev/.config/butler/langsmith.key"),
+            workspaceID: UUID(uuidString: "564F905B-013C-41A5-861C-FBCE2A96EB54")
+        )
+        let config = RuntimeLaunchConfiguration.developmentUV(
+            uvExecutable: URL(fileURLWithPath: "/opt/uv"), intelligencePackage: URL(fileURLWithPath: "/repo/core/intelligence"),
+            provider: "anthropic", hostVersion: "1", tracing: tracing, inheritedEnvironment: ["LANGSMITH_API_KEY": "nope"]
+        )
+        #expect(config.arguments.starts(with: ["run", "--project", "/repo/core/intelligence", "--quiet", "--extra", "tracing"]))
+        #expect(Array(config.arguments.suffix(6)) == [
+            "--langsmith-project", "butler-runtime-dev",
+            "--langsmith-key-file", "/Users/dev/.config/butler/langsmith.key",
+            "--langsmith-workspace-id", "564f905b-013c-41a5-861c-fbce2a96eb54",
+        ])
+        #expect(!config.arguments.contains("--langsmith-include-content"))
+        #expect(config.environment["LANGSMITH_API_KEY"] == nil)
+        let untraced = RuntimeLaunchConfiguration.developmentUV(
+            uvExecutable: URL(fileURLWithPath: "/opt/uv"), intelligencePackage: URL(fileURLWithPath: "/repo"),
+            provider: "fake", hostVersion: "1")
+        #expect(!untraced.arguments.contains("--extra") && !untraced.arguments.contains { $0.hasPrefix("--langsmith") })
+    }
+
     @Test func backoffGrowsAndIsCapped() {
         let policy = RestartPolicy(baseDelay: .milliseconds(100), maxDelay: .seconds(1), maxCrashes: 5, window: .seconds(60))
         #expect(policy.delay(afterCrash: 1) == .milliseconds(100))

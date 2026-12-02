@@ -17,6 +17,36 @@ Product evals live in `core/intelligence/evals/`. They are separate from `engine
 | Swift | `core/macos/Tests/ButlerIntelligenceHostTests/` | Framing round-trip, oversize rejection, timeout, cancel mid-stream, crash → restart → typed failure, and generation drop |
 | Integration | Swift test that spawns the real Python runtime with the fake provider | Handshake, stream, and cancel end to end (skipped when `uv` is missing) |
 
+## Developer tracing with LangSmith (ADR-0005)
+
+`providers/traced.py` wraps each provider and opens one LangSmith `llm` run per `generate` or `stream` call. The run carries:
+
+- metadata: `ls_provider`, `ls_model_name`, `profile`, `request_id`, `prompt_version`, `session_id`, `context_ref_ids`, `effort`, `runtime_version`
+- `latency_ms`, plus `first_token_ms` and `deltas` for streams
+- an error label: a `RuntimeError` code, `cancelled`, or an exception class name
+
+Outputs carry `usage_metadata`, so LangSmith shows token counts. Inputs and outputs are shape-only unless `--langsmith-include-content` is passed.
+
+```sh
+# runtime spawned by a dev build (Swift: LangSmithTracingOptions → developmentUV(tracing:))
+uv run --project core/intelligence --extra tracing python -m butler_runtime --provider anthropic \
+  --langsmith-project butler-runtime-dev --langsmith-key-file ~/.config/butler/langsmith.key \
+  [--langsmith-workspace-id <uuid>] [--langsmith-endpoint https://...] [--langsmith-include-content]
+
+# one traced call from the CLI harness
+BUTLER_RUNTIME_DEV_KEY_FILE=~/.config/butler/anthropic.key \
+BUTLER_RUNTIME_LANGSMITH_PROJECT=butler-runtime-dev BUTLER_RUNTIME_LANGSMITH_KEY_FILE=~/.config/butler/langsmith.key \
+  uv run --project core/intelligence --extra tracing python -m butler_runtime.dev_call "Say hello"
+```
+
+`tests/test_tracing.py` verifies the configuration without any network:
+
+- A recording sink checks span lifecycle, redaction, error labels, and that a mid-stream cancel closes the span.
+- A stub `requests.Session` behind the real `langsmith.Client` checks the endpoint, the `x-api-key` and `X-Tenant-Id` headers, the project, `run_type: llm`, `usage_metadata`, and that no prompt text is sent by default.
+- Other tests check that tracing spawns no subprocess, that a LangSmith outage leaves model calls unaffected, and that the key never appears in logs.
+
+This is separate from the Claude Code LangSmith plugin, which traces *development sessions* (`~/.claude/langsmith.json`). That plugin shares no config or keys with the runtime.
+
 ## Planned (P7)
 
 - **Trace record** per request: ids, provider and model, prompt version, context ref ids, tool calls, latency, tokens, outcome, and error class. Shape only. Stored on the `TelemetryEvent` path.

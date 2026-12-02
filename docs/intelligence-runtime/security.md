@@ -29,6 +29,10 @@ updated: 2026-12-02
 
 The runtime and supervisor log shape only: request id, method, model profile, provider and model, token counts, latency, and error class. They never log prompts, completions, context snippets, tool arguments, or keys. The Python logger writes to stderr, and a test asserts that a secret given to the runtime never appears in stderr.
 
+## Developer tracing (ADR-0005)
+
+LangSmith tracing is the runtime's only egress besides the provider call. It is off by default, needs an explicit project and an owner-only key file, and sends shape and usage only unless `--langsmith-include-content` is passed. The runtime pins `LANGSMITH_REVISION_ID` so the SDK never runs `git`. Release builds never enable tracing.
+
 ## Residual risks (to be addressed in P3.6 and P7.5)
 
 - The runtime is an unsandboxed child process of a non-sandboxed app. It inherits the user's file access. Mitigations are planned: a restricted working directory, closed inherited fds, and resource limits.
