@@ -6,9 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12"
 # PostgreSQL is the system of record (ADR-0011). Only the CLI and the flush worker import
 # psycopg. Claude Code hooks import the stdlib-only modules (domain, journal, snapshot,
-# retrieval, redaction) straight from src/ without a virtualenv; tests/test_layering.py
-# keeps it that way.
-dependencies = ["psycopg[binary]>=3.2,<4"]
+# retrieval, redaction) straight from src/ without a virtualenv;
+# tests/test_hooks_and_layering.py keeps it that way.
+dependencies = [
+    "langsmith>=0.16.4",
+    "psycopg[binary]>=3.2,<4",
+]
 
 [project.scripts]
 butler-intel = "butler_intelligence.cli:main"
