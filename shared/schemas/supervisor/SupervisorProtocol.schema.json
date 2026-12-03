@@ -278,6 +278,7 @@
           "type": "string"
         },
         "signing_key_id": {
+          "description": "Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key.",
           "pattern": "^[0-9a-f]{64}$",
           "title": "Signing Key Id",
           "type": "string"
@@ -1666,9 +1667,17 @@
           "type": "integer"
         },
         "bundle_version": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Bundle Version",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bundle Version"
         }
       },
       "required": [
@@ -1676,8 +1685,7 @@
         "model",
         "model_tier",
         "input_tokens",
-        "output_tokens",
-        "bundle_version"
+        "output_tokens"
       ],
       "title": "HostModelGenerateResult",
       "type": "object"
@@ -2096,6 +2104,16 @@
           "minimum": 0,
           "title": "Dead Lettered",
           "type": "integer"
+        },
+        "reflect_due": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Reflect Due",
+          "type": "array"
         }
       },
       "required": [

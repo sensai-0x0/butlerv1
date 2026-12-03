@@ -39,6 +39,7 @@ Every frame has `protocolVersion: 1` and a unique `id`, plus exactly one of:
 | `runtime.shutdown` | host → runtime | `{}` → `{ok: true}`. In-flight requests are cancelled, then the process exits 0. |
 | `host.credentials.get` | runtime → host | `{provider}` → `{provider, secret}`. Allowed only for the active provider while cloud consent is on. |
 | `host.memory.search` | runtime → host | `{query, limit≤20, memoryTiers?, requestId?}` → `{items: [{id, snippet, sourceRef, sensitivity, memoryTier?}]}`. Read-only and consent-scoped. `memoryTiers` (episodic, semantic, procedural; never working) restricts the search (ADR-0021). `requestId` names the model request the search serves; Butler uses it only to join the Supervisor's shape-only observation to that turn. |
+| (profile) `supervise.reflect` | host → runtime | Standard tier, prompt `supervise-v1`. Sent by Butler.app on the Supervisor's behalf (`host.model.generate`); the runtime never adds product-memory context to `supervise.*` calls. |
 | `host.tool.propose` | runtime → host | `{toolCallId, name, arguments, requestId?}` → `{status, output}`. Goes through the Swift `ToolRegistry` gate. `requestId` as for `host.memory.search`. |
 
 ## Supervision fields (ADR-0021, ADR-0022)

@@ -22,6 +22,7 @@ public final class SupervisorController: ObservableObject {
 
     @Published public private(set) var status: Status = .off
     @Published public private(set) var delivered = 0
+    @Published public private(set) var reflections = 0
     @Published public var enabled: Bool {
         didSet {
             defaults.set(enabled, forKey: Self.enabledKey)
@@ -37,6 +38,10 @@ public final class SupervisorController: ObservableObject {
     private let configuration: ConfigurationFactory
     private let defaults: UserDefaults
     private let drainInterval: Duration
+    private let hostHandler: SupervisorClient.HostHandler?
+    private let idleAfter: TimeInterval
+    /// Sessions seen in delivered events and when they were last active; reflected on once idle (S5).
+    private var lastSeen: [String: Date] = [:]
     private var handle: RuntimeProcessHandle?
     private var client: SupervisorClient?
     private var drainTask: Task<Void, Never>?
@@ -48,7 +53,10 @@ public final class SupervisorController: ObservableObject {
     public init(store: EncryptedStore, keychain: KeychainService, consent: CloudInferenceConsentStore,
                 launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
                 configuration: @escaping ConfigurationFactory = SupervisorController.developmentConfiguration,
-                defaults: UserDefaults = .standard, drainInterval: Duration = .seconds(5)) {
+                defaults: UserDefaults = .standard, drainInterval: Duration = .seconds(5),
+                hostHandler: SupervisorClient.HostHandler? = nil, idleAfter: TimeInterval = 30 * 60) {
+        self.hostHandler = hostHandler
+        self.idleAfter = idleAfter
         self.store = store
         self.keychain = keychain
         self.consent = consent
@@ -59,7 +67,14 @@ public final class SupervisorController: ObservableObject {
         self.enabled = defaults.bool(forKey: Self.enabledKey)
     }
 
-    public var feed: SupervisorFeed { SupervisorFeed(store: store, toggle: toggle) }
+    public var feed: SupervisorFeed {
+        SupervisorFeed(store: store, toggle: toggle, onSessionEnd: { [weak self] ref in
+            Task { @MainActor in await self?.sessionEnded(ref) }
+        })
+    }
+
+    /// Reflection needs the model, so it is asked for only when Butler can serve host.model.generate.
+    var mode: String { hostHandler == nil ? "observe" : "reflect" }
 
     /// Reconcile with the setting and consent. Safe to call after any change, from anywhere: calls are serialised,
     /// and a call that arrives mid-transition is folded into one more pass, so two processes are never launched.
@@ -89,11 +104,11 @@ public final class SupervisorController: ObservableObject {
         toggle.set(true)
         do {
             let handle = try launcher.launch(launch)
-            let client = SupervisorClient(transport: handle.transport)
+            let client = SupervisorClient(transport: handle.transport, hostHandler: hostHandler)
             await client.start()
             let info = try await client.hello(storeKey: try await key(Self.storeKeyAccount),
                                               approvalPublicKey: try await approvalPublicKey(),
-                                              workspaceID: store.supervisorWorkspaceID, mode: "observe",
+                                              workspaceID: store.supervisorWorkspaceID, mode: mode,
                                               policySHA256: SupervisorPolicy.pinnedSHA256, hostVersion: launch.hostVersion)
             self.handle = handle
             self.client = client
@@ -142,6 +157,7 @@ public final class SupervisorController: ObservableObject {
     private func drainLoop() async {
         while !Task.isCancelled {
             await drainOnce()
+            await reflectOnIdleSessions()
             try? await Task.sleep(for: drainInterval)
         }
     }
@@ -154,9 +170,11 @@ public final class SupervisorController: ObservableObject {
         guard let batch = try? await store.pendingSupervisorEvents(limit: 100, nowMs: nowMs), !batch.isEmpty else { return 0 }
         let seqs = batch.map(\.seq)
         do {
-            _ = try await client.ingest(batch.map(\.event))
+            let outcome = try await client.ingest(batch.map(\.event))
             try await store.markSupervisorEventsDelivered(seqs)
             delivered += batch.count
+            noteSessions(batch.map(\.event))
+            for session in outcome.reflectDue { await reflect(session) }
             return batch.count
         } catch {
             let attempts = batch.map(\.attempts).max() ?? 0
@@ -164,6 +182,40 @@ public final class SupervisorController: ObservableObject {
             try? await store.deferSupervisorEvents(seqs, untilMs: nowMs + backoffMs)
             return 0
         }
+    }
+
+    // MARK: Reflection triggers (S5): session end, idle sessions, and what ingest reports as due
+
+    private func noteSessions(_ events: [SupervisorEvent]) {
+        for event in events {
+            let at = SupervisorCanonical.date(event.occurredAt) ?? Date()
+            for ref in event.objects where ref.objectType == .session {
+                lastSeen[ref.objectId] = max(lastSeen[ref.objectId] ?? .distantPast, at)
+            }
+        }
+    }
+
+    /// Reflects on sessions that have been quiet for `idleAfter`; each is forgotten once asked.
+    @discardableResult
+    public func reflectOnIdleSessions(now: Date = Date()) async -> Int {
+        let idle = lastSeen.filter { now.timeIntervalSince($0.value) >= idleAfter }.map(\.key).sorted()
+        for session in idle {
+            lastSeen[session] = nil
+            await reflect(session)
+        }
+        return idle.count
+    }
+
+    func sessionEnded(_ ref: String) async {
+        await drainOnce()  // deliver the session's last events first
+        lastSeen[ref] = nil
+        await reflect(ref)
+    }
+
+    /// Deferrals (interval, budget, mode, nothing new) are normal; failures are retried by a later trigger.
+    private func reflect(_ session: String) async {
+        guard hostHandler != nil, let client else { return }
+        if case .reflected? = try? await client.reflect(session: session) { reflections += 1 }
     }
 
     // MARK: Keys and configuration

@@ -81,6 +81,7 @@
       "type": "string"
     },
     "signing_key_id": {
+      "description": "Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key.",
       "pattern": "^[0-9a-f]{64}$",
       "title": "Signing Key Id",
       "type": "string"

@@ -97,6 +97,8 @@ def test_context_is_for_chat_and_reason_unless_overridden() -> None:
     assert not wants_context(req(profile="summarize.fast"))
     assert not wants_context(req(metadata={"useContext": False}))
     assert wants_context(req(profile="draft.standard", metadata={"useContext": True}))
+    # The Supervisor never reads product memory, whatever the caller asks (ADR-0020).
+    assert not wants_context(req(profile="supervise.reflect", metadata={"useContext": True}))
 
 
 def test_select_drops_sensitive_dedupes_and_caps() -> None:
@@ -224,3 +226,16 @@ async def test_host_calls_outside_a_model_call_carry_no_request_id() -> None:
         assert params.to_wire()["requestId"] == "r-9"
     finally:
         current_request_id.reset(token)
+
+
+async def test_supervise_reflect_answers_structured_with_the_fake_provider() -> None:
+    schema = {"type": "object", "required": ["observations", "failures"], "additionalProperties": False,
+              "properties": {"observations": {"type": "array"}, "failures": {"type": "array"}}}
+    service = IntelligenceService(ModelRouter(DEFAULT_PROFILES, CapabilityRegistry({"fake": FakeProvider()}),
+                                              tiers=FAKE_TIERS))
+    request = ModelRequest.model_validate({"requestId": "sup-1", "modelProfile": "supervise.reflect",
+                                           "messages": [{"role": "user", "content": [{"type": "text", "text": "{}"}]}],
+                                           "responseSchema": schema})
+    response = await service.generate(request, FakeHost())
+    assert response.structured_output == {"observations": [], "failures": []}
+    assert response.tier == "standard" and response.prompt_version == "supervise-v1"

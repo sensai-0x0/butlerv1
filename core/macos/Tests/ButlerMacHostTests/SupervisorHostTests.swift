@@ -85,7 +85,8 @@ struct SupervisorControllerTests {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    func controller(store: EncryptedStore, dir: URL, consent: Bool, keychain: KeychainService) -> SupervisorController {
+    func controller(store: EncryptedStore, dir: URL, consent: Bool, keychain: KeychainService,
+                    hostHandler: SupervisorClient.HostHandler? = nil) -> SupervisorController {
         let package = Self.root.appendingPathComponent("core/intelligence/supervisor")
         let policy = Self.root.appendingPathComponent("docs/supervisor/policy.json")
         let config = RuntimeLaunchConfiguration(
@@ -95,7 +96,8 @@ struct SupervisorControllerTests {
             workingDirectory: dir.appendingPathComponent("cwd"), hostVersion: "test", helloTimeout: .seconds(120))
         let defaults = UserDefaults(suiteName: "butler.supervisor.tests.\(UUID().uuidString)")!
         return SupervisorController(store: store, keychain: keychain, consent: ConsentFlag(consent),
-                                    configuration: { config }, defaults: defaults, drainInterval: .seconds(3600))
+                                    configuration: { config }, defaults: defaults, drainInterval: .seconds(3600),
+                                    hostHandler: hostHandler)
     }
 
     @Test func offByDefaultAndNeedsConsent() async throws {
@@ -132,4 +134,51 @@ struct SupervisorControllerTests {
         await controller.refresh()
         #expect(controller.status == .off && !controller.feed.enabled)
     }
+
+    @Test func reflectsWhenIngestSaysASessionIsDue() async throws {
+        let (store, dir) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let keychain = KeychainService(service: "com.metacogna.butler.suptests.\(UUID().uuidString)")
+        defer { Task { for account in ["butler.supervisor.store", "butler.supervisor.approval"] {
+            try? await keychain.deleteSecret(account: account)
+        } } }
+        let asked = Counter()
+        let controller = controller(store: store, dir: dir, consent: true, keychain: keychain, hostHandler: { _, _ in
+            await asked.add()
+            return .success(["output": .object(Dictionary(uniqueKeysWithValues: ["observations", "outcomes", "failures",
+                "corrections", "uncertainties", "candidate_lessons"].map { ($0, JSONValue.array([])) })),
+                             "model": .string("fake-standard"), "model_tier": .string("standard"),
+                             "input_tokens": .int(1), "output_tokens": .int(1)])
+        })
+        controller.enabled = true
+        await controller.refresh()
+        guard case .running = controller.status else {
+            Issue.record("status \(controller.status)")
+            return
+        }
+        let feed = controller.feed
+        for n in 1...2 {
+            let failed = RuntimeCallTrace(method: trace.method, profile: trace.profile, requestId: "r\(n)", sessionId: "s1",
+                                      provider: trace.provider, model: trace.model, tier: trace.tier,
+                                      promptVersion: trace.promptVersion, toolRounds: 0, sourceCount: 0, contextRefCount: 0,
+                                      inputTokens: 1, outputTokens: 0, costMicrosUSD: nil, latencyMs: 30_000,
+                                      firstEventMs: nil, outcome: .timeout, errorCode: "timeout")
+            await feed.record { [try $0.events(for: failed), [try $0.correction(.retry, sessionID: "s1", requestID: nil)]]
+                .flatMap { $0 } }
+        }
+        #expect(await controller.drainOnce() == 4)
+        let calls = await asked.value
+        #expect(controller.reflections == 1 && calls == 1)
+        feed.sessionEnded("s1")  // within the interval: the Supervisor defers, nothing new is written
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(controller.reflections == 1)
+        controller.enabled = false
+        await controller.refresh()
+    }
 }
+
+private actor Counter {
+    var value = 0
+    func add() { value += 1 }
+}
+

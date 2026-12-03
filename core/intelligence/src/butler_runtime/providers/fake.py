@@ -83,6 +83,9 @@ class FakeProvider:
             return self._profile_scripts[request.model_profile], delay
         if request.model_profile == "reflect.card":
             return FakeScript(structured=_default_card(said)), 0.0
+        if request.model_profile.startswith("supervise.") and request.response_schema is not None:
+            empty = {name: [] for name in request.response_schema.get("required", ())}
+            return FakeScript(structured=json.dumps(empty)), 0.0
         if self._script is not None:
             return self._script, delay
         if said.startswith("#fault:"):

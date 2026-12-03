@@ -91,6 +91,8 @@ def check_python_supervisor(repo_root: Path, run_tests: bool) -> dict:
     ]
     if run_tests:
         commands.append(["uv", "run", "--group", "dev", "pytest", "--cov", "-q", "-p", "no:cacheprovider"])
+        # S5: the labelled supervisor_reflection eval (detection, grounding, labels, privacy) must score 1.0.
+        commands.append(["uv", "run", "butler-supervisor-eval"])
     for cmd in commands:
         try:
             proc = subprocess.run(cmd, cwd=pkg, text=True, capture_output=True, check=False, timeout=900)

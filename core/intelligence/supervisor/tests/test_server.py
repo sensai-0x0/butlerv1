@@ -68,8 +68,8 @@ def test_handshake_ingest_status_shutdown(server: SupervisorServer) -> None:
     assert code == 0
     by = {r["in_reply_to"]: r for r in replies}
     assert by["h"]["result"]["store_revision"] == "0001"
-    assert by["i1"]["result"] == {"accepted": 3, "duplicates": 0, "dead_lettered": 2}
-    assert by["i2"]["result"] == {"accepted": 0, "duplicates": 1, "dead_lettered": 0}
+    assert by["i1"]["result"] == {"accepted": 3, "duplicates": 0, "dead_lettered": 2, "reflect_due": []}
+    assert by["i2"]["result"] == {"accepted": 0, "duplicates": 1, "dead_lettered": 0, "reflect_due": []}
     status = by["s"]["result"]
     assert status["events"] == 3 and status["dead_letters"] == 2 and status["mode"] == "observe"
     assert "after" not in by  # nothing is served after shutdown
@@ -78,11 +78,15 @@ def test_handshake_ingest_status_shutdown(server: SupervisorServer) -> None:
 def test_methods_need_hello_and_later_phases_say_so(server: SupervisorServer) -> None:
     _, replies = run(server, request("s", "supervisor.status"), hello(),
                      request("r", "supervisor.reflect", {"scope": "session", "scope_id": "x"}),
+                     request("rb", "supervisor.reflect", {"scope": "workflow"}),
+                     request("l", "supervisor.proposals.list", {}),
                      request("i", "supervisor.ingest", {"events": []}),
                      request("p", "supervisor.status", {"unexpected": 1}))
     errors = {r["in_reply_to"]: r.get("error", {}).get("code") for r in replies}
-    assert errors == {"s": "invalid_request", "h": None, "r": "not_allowed", "i": "invalid_request",
-                      "p": "invalid_request"}
+    assert errors == {"s": "invalid_request", "h": None, "r": None, "rb": "invalid_request", "l": "not_allowed",
+                      "i": "invalid_request", "p": "invalid_request"}
+    reflect = next(r for r in replies if r["in_reply_to"] == "r")
+    assert reflect["result"] == {"deferred_reason": "mode"}  # observe mode never reflects
 
 
 def test_policy_pin_and_store_binding(store_dir: Path, tmp_path: Path) -> None:

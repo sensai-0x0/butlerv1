@@ -38,7 +38,7 @@ class ApprovalDecision(StrictModel):
     decided_at: Timestamp
     expires_at: Timestamp
     authentication_reference: Literal["local_authentication:biometry", "local_authentication:password", "test_stub"]
-    signing_key_id: Sha256
+    signing_key_id: Sha256 = Field(description="Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key.")
     signature: Annotated[str, Field(pattern=ED25519_SIGNATURE_PATTERN)]
 
     @model_validator(mode="after")
@@ -113,3 +113,13 @@ def audit_entry_hash(entry: AuditEvent | dict) -> str:
     data = entry.model_dump(mode="json") if isinstance(entry, AuditEvent) else dict(entry)
     data.pop("entry_hash", None)
     return sha256_hex(data)
+
+
+def signing_key_id(public_key: bytes) -> str:
+    """The id an ApprovalDecision names its key by: SHA-256 of the raw 32-byte Ed25519 public key, lowercase hex.
+    Butler.app derives it the same way (`SupervisorApprovalKey.keyID`)."""
+    if len(public_key) != 32:
+        raise ValueError("an Ed25519 public key is 32 bytes")
+    import hashlib
+
+    return hashlib.sha256(public_key).hexdigest()
