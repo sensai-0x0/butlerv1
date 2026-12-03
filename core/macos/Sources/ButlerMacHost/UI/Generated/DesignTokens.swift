@@ -31,6 +31,12 @@ public enum DesignTokens {
         public static let panel: TimeInterval = 0.2
         public static let chipRise: CGFloat = 4
         public static let cardScaleFrom: CGFloat = 0.98
+        /// Movement: views, width, sheets
+        public static let springResponse: Double = 0.35
+        public static let springDamping: Double = 0.82
+        /// Answers to a press: toggles, buttons, toasts
+        public static let popResponse: Double = 0.3
+        public static let popDamping: Double = 0.62
     }
     public enum Size {
         public static let chipHeight: CGFloat = 30
@@ -45,6 +51,9 @@ public enum DesignTokens {
         public static let contentMaxWidth: CGFloat = 920
         public static let consoleMinWidth: CGFloat = 980
         public static let consoleMinHeight: CGFloat = 680
+        public static let quickBarWidth: CGFloat = 720
+        public static let quickBarInputHeight: CGFloat = 56
+        public static let quickBarItemHeight: CGFloat = 60
     }
     public enum Palette {
         /// Butler identity and primary action (enso green)

@@ -15,10 +15,14 @@ public struct HotkeyCombo: Hashable, Sendable, Identifiable {
     public static let commandShiftB = HotkeyCombo(id: "command-shift-b", keyCode: UInt32(kVK_ANSI_B), modifiers: UInt32(cmdKey | shiftKey), label: "⌘⇧B")
     public static let controlSpace = HotkeyCombo(id: "control-option-space", keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥Space")
 
-    public static let choices: [HotkeyCombo] = [.optionSpace, .controlSpace, .commandShiftB]
+    /// Butler bar default (ADR-0014); needs no permission.
+    public static let commandShiftSpace = HotkeyCombo(id: "command-shift-space", keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey), label: "⌘⇧Space")
 
-    public static func choice(id: String?) -> HotkeyCombo? {
-        choices.first { $0.id == id }
+    public static let choices: [HotkeyCombo] = [.optionSpace, .controlSpace, .commandShiftB]
+    public static let quickBarChoices: [HotkeyCombo] = [.commandShiftSpace, .controlSpace]
+
+    public static func choice(id: String?, among list: [HotkeyCombo] = choices) -> HotkeyCombo? {
+        list.first { $0.id == id }
     }
 }
 
@@ -35,25 +39,40 @@ public enum HotkeyPreference {
     }
 
     /// The preferred combo first, then the remaining choices in order.
-    public static func attemptOrder(preferred: HotkeyCombo) -> [HotkeyCombo] {
-        [preferred] + HotkeyCombo.choices.filter { $0 != preferred }
+    public static func attemptOrder(preferred: HotkeyCombo, among list: [HotkeyCombo] = HotkeyCombo.choices) -> [HotkeyCombo] {
+        [preferred] + list.filter { $0 != preferred }
     }
 }
 
 /// Registers a global shortcut via Carbon `RegisterEventHotKey`, which needs no Accessibility
 /// or Input Monitoring permission. Falls back through `HotkeyPreference.attemptOrder` when a
 /// combo is already taken, and reports which one is active.
+///
+/// Several managers can coexist: each owns a `slot` (the hot key ID) and ignores the others' presses.
 @MainActor
 public final class CarbonHotkeyManager {
+    /// Selection assist (the original shortcut).
+    public static let assistSlot: UInt32 = 1
+    /// The Butler bar.
+    public static let quickBarSlot: UInt32 = 2
+
     nonisolated(unsafe) private var hotKeyRef: EventHotKeyRef?
     nonisolated(unsafe) private var eventHandler: EventHandlerRef?
     private let handler: @MainActor () -> Void
+    private let fallbacks: [HotkeyCombo]
+    nonisolated let slot: UInt32
+    nonisolated static let signature: OSType = 0x4254_4C52 // 'BTLR'
 
     public private(set) var active: HotkeyCombo?
     public private(set) var wanted: HotkeyCombo
 
-    public init(preferred: HotkeyCombo = HotkeyPreference.preferred(), handler: @escaping @MainActor () -> Void) {
+    public init(slot: UInt32 = assistSlot,
+                preferred: HotkeyCombo = HotkeyPreference.preferred(),
+                fallbacks: [HotkeyCombo] = HotkeyCombo.choices,
+                handler: @escaping @MainActor () -> Void) {
+        self.slot = slot
         self.handler = handler
+        self.fallbacks = fallbacks
         self.wanted = preferred
         installHandler()
         register(preferred: preferred)
@@ -71,8 +90,8 @@ public final class CarbonHotkeyManager {
         if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
         hotKeyRef = nil
         active = nil
-        for combo in HotkeyPreference.attemptOrder(preferred: preferred) {
-            let hotKeyID = EventHotKeyID(signature: 0x4254_4C52, id: 1) // 'BTLR'
+        for combo in HotkeyPreference.attemptOrder(preferred: preferred, among: fallbacks) {
+            let hotKeyID = EventHotKeyID(signature: Self.signature, id: slot)
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref)
             if status == noErr, let ref {
@@ -95,9 +114,16 @@ public final class CarbonHotkeyManager {
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
         InstallEventHandler(
             GetApplicationEventTarget(),
-            { _, _, userData -> OSStatus in
-                guard let userData else { return noErr }
+            { _, event, userData -> OSStatus in
+                guard let event, let userData else { return OSStatus(eventNotHandledErr) }
+                var pressed = EventHotKeyID()
+                let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                               nil, MemoryLayout<EventHotKeyID>.size, nil, &pressed)
                 let manager = Unmanaged<CarbonHotkeyManager>.fromOpaque(userData).takeUnretainedValue()
+                // Another manager's shortcut: let the next handler take it.
+                guard status == noErr, pressed.signature == CarbonHotkeyManager.signature, pressed.id == manager.slot else {
+                    return OSStatus(eventNotHandledErr)
+                }
                 Task { @MainActor in manager.handler() }
                 return noErr
             },

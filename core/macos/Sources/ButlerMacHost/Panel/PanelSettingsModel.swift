@@ -12,6 +12,14 @@ public final class PanelSettingsModel: ObservableObject {
     /// "Business plan · 1 decision waiting", or nil (guided-goals G6.5).
     @Published public private(set) var goalCue: String?
 
+    /// Butler bar (ADR-0014): its shortcut, and whether double-Control is on and still needs access.
+    @Published public private(set) var quickBarShortcut = ""
+    @Published public private(set) var doubleControlOn = false
+    @Published public private(set) var doubleControlNeedsAccess = false
+
+    /// Returns whether Accessibility still has to be granted.
+    var onDoubleControlChange: (Bool) -> Bool = { _ in false }
+    var onOpenAccessibilitySettings: () -> Void = {}
     var onHotkeyChange: (HotkeyCombo) -> String? = { _ in nil }
     var onTogglePause: () -> Void = {}
     var onOpenConsole: () -> Void = {}
@@ -25,6 +33,17 @@ public final class PanelSettingsModel: ObservableObject {
         HotkeyPreference.setPreferred(combo)
         hotkey = combo
         hotkeyNote = onHotkeyChange(combo)
+    }
+
+    func setDoubleControl(_ enabled: Bool) {
+        doubleControlOn = enabled
+        doubleControlNeedsAccess = enabled && onDoubleControlChange(enabled)
+    }
+
+    func setQuickBarState(shortcut: String, doubleControl: Bool, needsAccess: Bool) {
+        quickBarShortcut = shortcut
+        doubleControlOn = doubleControl
+        doubleControlNeedsAccess = needsAccess
     }
 
     func setPaused(_ value: Bool) {

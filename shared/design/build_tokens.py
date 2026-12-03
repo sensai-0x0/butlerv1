@@ -54,6 +54,23 @@ def check_contrast(tokens: dict) -> list[str]:
     return errors
 
 
+def spring_curve(spring: dict, samples: int = 24) -> str:
+    """CSS linear() easing that traces a damped spring (response in seconds, damping ratio)."""
+    import math
+
+    omega = 2 * math.pi / spring["response"]
+    zeta = spring["damping"]
+    damped = omega * math.sqrt(1 - zeta * zeta)
+    duration = spring["response"] * 1.75
+    points = []
+    for i in range(samples + 1):
+        t = duration * i / samples
+        x = 1 - math.exp(-zeta * omega * t) * (math.cos(damped * t) + zeta * omega / damped * math.sin(damped * t))
+        points.append(f"{x:.4f}".rstrip("0").rstrip("."))
+    points[-1] = "1"
+    return "linear(" + ", ".join(points) + ")"
+
+
 def swift_color(value: str) -> str:
     r, g, b = hex_rgb(value)
     return f"NSColor(srgbRed: {r:.4f}, green: {g:.4f}, blue: {b:.4f}, alpha: 1)"
@@ -81,6 +98,12 @@ def build_swift(tokens: dict) -> str:
         f"        public static let panel: TimeInterval = {m['panel'] / 1000}",
         f"        public static let chipRise: CGFloat = {m['chipRise']}",
         f"        public static let cardScaleFrom: CGFloat = {m['cardScaleFrom']}",
+        f"        /// {m['spring']['meaning']}",
+        f"        public static let springResponse: Double = {m['spring']['response']}",
+        f"        public static let springDamping: Double = {m['spring']['damping']}",
+        f"        /// {m['pop']['meaning']}",
+        f"        public static let popResponse: Double = {m['pop']['response']}",
+        f"        public static let popDamping: Double = {m['pop']['damping']}",
         "    }",
         "    public enum Size {",
     ]
@@ -110,6 +133,12 @@ def build_css(tokens: dict) -> str:
     m = tokens["motion"]
     scale += [f"  --motion-{k}: {m[k]}ms;" for k in ("fast", "base", "panel")]
     scale += [f"  --motion-chip-rise: {m['chipRise']}px;", f"  --motion-card-scale: {m['cardScaleFrom']};", "  --motion-easing: ease-out;"]
+    scale += [
+        f"  --motion-spring: {spring_curve(m['spring'])};",
+        f"  --motion-spring-duration: {round(m['spring']['response'] * 1.75 * 1000)}ms;",
+        f"  --motion-pop: {spring_curve(m['pop'])};",
+        f"  --motion-pop-duration: {round(m['pop']['response'] * 1.75 * 1000)}ms;",
+    ]
     return "\n".join(
         [
             f"/* {HEADER} */",
@@ -136,7 +165,9 @@ def build_ts(tokens: dict) -> str:
     body = {
         "spacing": {f"s{k}": v for k, v in tokens["spacing"].items()},
         "radius": tokens["radius"],
-        "motion": {"fast": m["fast"] / 1000, "base": m["base"] / 1000, "panel": m["panel"] / 1000, "chipRise": m["chipRise"]},
+        "motion": {"fast": m["fast"] / 1000, "base": m["base"] / 1000, "panel": m["panel"] / 1000, "chipRise": m["chipRise"],
+                   "spring": {k: m["spring"][k] for k in ("response", "damping")},
+                   "pop": {k: m["pop"][k] for k in ("response", "damping")}},
         "size": tokens["size"],
         "color": colors,
     }

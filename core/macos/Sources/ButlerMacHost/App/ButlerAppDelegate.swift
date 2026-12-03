@@ -43,12 +43,19 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var privacyWatch: AnyCancellable?
     private var enabledWatch: AnyCancellable?
     private var goalCueUpdates: AnyCancellable?
+    var quickBarUpdates: AnyCancellable?
+    let quickBarPreferences = QuickBarPreferences()
+    lazy var quickBar = QuickBarCoordinator(
+        preferences: quickBarPreferences, permission: permission,
+        context: { [unowned self] in quickBarContext() },
+        perform: { [weak self] intent in self?.performQuickBar(intent) }
+    )
 
     private let permission = AccessibilityPermission()
     private let appPolicy = AppPolicy()
     private lazy var assist = SelectionAssistController(permission: permission, policy: appPolicy)
-    private let panelSettings = PanelSettingsModel()
-    private lazy var routineLibrary = RoutineLibrary(store: viewModel.store)
+    let panelSettings = PanelSettingsModel()
+    lazy var routineLibrary = RoutineLibrary(store: viewModel.store)
     private lazy var routineRunner = RoutineRunner(library: routineLibrary, assist: assist, notes: viewModel.notesConnector)
     private lazy var memoryIndex = LocalMemoryIndex(store: viewModel.store, notes: viewModel.notesConnector)
     private lazy var goalCenter: SuggestedGoalCenter = makeGoalCenter()
@@ -57,8 +64,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store,
         callObserver: RuntimeTraceRecorder(store: viewModel.store).observer
     )
-    private lazy var conversation: ConversationViewModel = makeConversation()
-    private lazy var butlerPanel = ButlerPanelController(
+    lazy var conversation: ConversationViewModel = makeConversation()
+    lazy var butlerPanel = ButlerPanelController(
         model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
         settings: panelSettings,
         library: routineLibrary,
@@ -71,7 +78,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         self?.butlerPanel.showRoutine(routine)
     }
 
-    private let viewModel: ButlerConsoleViewModel
+    let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
 
     private func makeGoalCenter() -> SuggestedGoalCenter {
@@ -136,8 +143,12 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             Task { await self.viewModel.goals.open(goalID: cue.goalID) }
         }
         goalCueUpdates = viewModel.goals.objectWillChange.sink { [weak self] _ in
-            Task { @MainActor in self?.panelSettings.setGoalCue(self?.viewModel.goals.nextDecisionCue?.text) }
+            Task { @MainActor in
+                self?.panelSettings.setGoalCue(self?.viewModel.goals.nextDecisionCue?.text)
+                self?.quickBar.refresh()
+            }
         }
+        setupQuickBar()
         // AXIsProcessTrusted() never prompts, so starting here keeps launch free of TCC prompts.
         assist.start()
         assist.onApplied = { [weak self] app in
@@ -297,6 +308,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
 
         let shortcut = hotkeyManager?.active.map { " (\($0.label))" } ?? ""
         menu.addItem(NSMenuItem(title: ButlerCopy.menuOpen + shortcut, action: #selector(openButlerPanel), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "\(ButlerCopy.quickbarMenu) (\(quickBar.shortcutLabel))", action: #selector(toggleQuickBar), keyEquivalent: ""))
         if let candidate = viewModel.activeCandidate {
             menu.addItem(NSMenuItem(title: "Butler · 1 — \(candidate.targetSummary)", action: #selector(openConsoleFromMenu), keyEquivalent: ""))
         }
@@ -318,6 +330,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openButlerPanel() { butlerPanel.show() }
+    @objc private func toggleQuickBar() { quickBar.toggle() }
     @objc private func openWhatButlerSees() { butlerPanel.show(full: true) }
     @objc private func openButlerSettings() { butlerPanel.show(full: true, settingsTab: true) }
 
@@ -348,6 +361,10 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             if panel?.isVisible != true { toggleConsole() }
         }
     }
+
+    func toggleButlerEnabled() { toggleButlerEnabledFromMenu() }
+    func refreshBadge() { refreshStatusBadge() }
+    func openConsole() { openConsoleFromMenu() }
 
     @objc private func toggleButlerEnabledFromMenu() {
         Task {

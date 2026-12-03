@@ -7,6 +7,7 @@ Applies to all work under `macos/`, `ButlerCore`, `ButlerMacHost`, `ButlerBridge
 - Never steal keyboard focus on launch, passive context changes, or candidate expiry.
 - Use `NSPanel` with `.nonactivatingPanel` for passive cues; when explicitly opened (`Butler · 1` or global shortcut), `Escape` must close the preview without dismissing the suggestion and restore focus to the prior window.
 - Register global hotkeys using Carbon `RegisterEventHotKey` (or `KeyboardShortcuts`)—**never** `CGEvent.tapCreate`, which triggers invasive Accessibility/Input Monitoring TCC prompts.
+- One exception (ADR-0014): the opt-in double-Control gesture for the Butler bar may use a `.flagsChanged`-only global monitor, in `core/macos/desktop-popup/Sources/ButlerQuickBar/Hotkey/DoubleControlMonitor.swift` only, and only while Accessibility is already granted. `macos-guard.py` enforces the path and the mask. See `core/macos/desktop-popup/AGENTS.md`.
 
 ## 2. Zero Startup TCC Prompts & Surveillance Prohibition
 - Request **zero** TCC permissions (Accessibility, Screen Recording, Automation) at startup.

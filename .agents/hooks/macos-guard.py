@@ -27,7 +27,7 @@ DENY_PATTERNS = [
         "Passive microphone/audio monitoring APIs are forbidden in v1.",
     ),
     (
-        re.compile(r"\bCGEvent\.tapCreate\b|\bNSEvent\.addGlobalMonitorForEvents\b"),
+        EVENT_MONITOR_PATTERN := re.compile(r"\bCGEvent\.tapCreate\b|\bNSEvent\.addGlobalMonitorForEvents\b"),
         "Global event taps/monitors trigger invasive TCC prompts; use Carbon RegisterEventHotKey instead.",
     ),
     (
@@ -76,8 +76,26 @@ def is_macos_target(path_str: str) -> bool:
     return Path(norm).suffix.lower() in MACOS_EXTENSIONS
 
 
+# ADR-0014: exactly one file may watch Control taps, with a flagsChanged-only global monitor.
+FLAGS_ONLY_MONITOR_PATH = "desktop-popup/Sources/ButlerQuickBar/Hotkey/DoubleControlMonitor.swift"
+GLOBAL_MONITOR_CALL = re.compile(r"\bNSEvent\.addGlobalMonitorForEvents\b")
+FLAGS_ONLY_CALL = re.compile(r"\bNSEvent\.addGlobalMonitorForEvents\(\s*matching:\s*\.flagsChanged\s*\)")
+EVENT_TAP_CALL = re.compile(r"\bCGEvent\.tapCreate\b")
+
+
+def is_flags_only_monitor(text: str, path_str: str) -> bool:
+    if not ("/" + path_str.replace("\\", "/")).endswith("/" + FLAGS_ONLY_MONITOR_PATH):
+        return False
+    if EVENT_TAP_CALL.search(text):
+        return False
+    calls = len(GLOBAL_MONITOR_CALL.findall(text))
+    return calls > 0 and calls == len(FLAGS_ONLY_CALL.findall(text))
+
+
 def inspect_text(text: str, path_str: str) -> tuple[str, str | None]:
     for pattern, reason in DENY_PATTERNS:
+        if pattern is EVENT_MONITOR_PATTERN and is_flags_only_monitor(text, path_str):
+            continue
         if pattern.search(text):
             return "deny", f"[macOS guardrail] {path_str}: {reason}"
     return "allow", None
