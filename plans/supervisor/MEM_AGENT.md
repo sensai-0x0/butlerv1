@@ -1,0 +1,41 @@
+---
+title: mem_agent — value review and amendment overlays in the Supervisor's phase epoch
+status: planned
+decided: 2026-12-03
+builds_on: plans/supervisor/SUPERVISOR_MEMORY.md, ADR-0027
+---
+
+# mem_agent: value review and amendment overlays
+
+## Decisions (user, 2026-12-03)
+1. **Scope.** The mem_agent reviews the **Supervisor's own memory only** (`supervisor.sqlite`). Product memory and engineering memory stay out of reach (ADR-0020, ADR-0023, ADR-0027).
+2. **When.** It runs in the **phase epoch only** (every 7 days or at a milestone) and reviews memory created or changed in that window. Its calls count against the Supervisor's shared budget (`superviseCallsPerDay`, 20).
+3. **Models.** **Opus judges, Sonnet edits.**
+   - `supervise.memory_judge` uses the deep tier, Opus 5.5 at high effort. It scores each memory's value and decides keep, amend, merge or retire.
+   - `supervise.memory_edit` is pinned to Sonnet 5.5 (`claude-sonnet-5-5`) and drafts the amended text. The runtime tiers contain no Sonnet, so this needs a fixed profile, which has no Gemini fallback.
+4. **Amendment overlays.** The original revision is never touched; its sealed hash stays valid.
+   - Each amendment is its own record: the fields it changes, the reason, value before and after, author (judge model, editor model, prompt version), and status (`proposed`, `applied`, `withdrawn`, `rejected`).
+   - Agents read the **effective view**: the original with its applied amendments on top.
+   - Unapproved memory: amendments apply at once.
+   - Approved memory (promoted copies, active semantic and procedural rows): an amendment waits for Touch ID, through a `memory_restructure` proposal.
+   - Withdrawing an amendment brings the original back.
+
+## Phases
+| # | Phase | Owner | Contents |
+|---|---|---|---|
+| 1 | Amendment domain | this plan | `domain/amendments.py`: `MemoryAmendment` (only title, summary and confidence can change; confidence can never be raised above the original's, since model output is never verification), status moves, and a pure `effective(record, amendments)`. The judge's verdict schema (keep, amend, merge or retire, plus a value score and reason) and the editor's output schema, both validated as untrusted model output. |
+| 2 | Storage v3 | this plan | Alembic `0003` and a frozen `schema_v3`: revisioned, sealed `memory_amendments`; a new `amendment` node type and an `amends` link pair. Applied amendments are indexed in FTS, so `search()` matches and returns the effective text, with its signature unchanged. |
+| 3 | mem_agent | this plan | `maintenance/mem_agent.py`, called by the phase loop when a host is available. It selects memory touched in the window, capped per epoch. Then: one judge call; editor calls for "amend" verdicts; writes amendments (applied or proposed); merge and retire verdicts become the existing proposals. Each call is recorded against the budget before it is made. Invalid output skips the item and never changes memory. With no host (CLI or dev), the deterministic loops run as today. |
+| 4 | Governed amendments | this plan | `apply_approved` learns an `/memory/<id>/amendment` operation: an approved proposal applies the amendment. Withdrawals: on approved memory, by proposal; on unapproved memory, the next judge pass can withdraw one that made things worse. |
+| 5 | Runtime, server, Swift | Supervisor session | Profiles `supervise.memory_judge` and `supervise.memory_edit`, plus prompt text. A server method that runs `maintain` with `host_call`, so Butler.app can schedule prunes. Swift accepts the two profiles under supervise consent and budget. |
+| 6 | Checks, eval, docs | this plan | `check` additions: amendment on a missing revision; approved memory amended without approval. Eval cases with scripted fake-provider verdicts. ADR (extends ADR-0027). `MEMORY-LOOPS.md`. |
+
+## Progress
+| Phase | Status | Commit |
+|---|---|---|
+| 1 | pending | |
+| 2 | pending | |
+| 3 | pending | |
+| 4 | pending | |
+| 5 | pending (Supervisor session) | |
+| 6 | pending | |
