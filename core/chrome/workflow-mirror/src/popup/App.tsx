@@ -1,18 +1,20 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { PresenceView } from '@/contracts/messages';
 import type { SettingsPatch } from '@/core/settings';
 import { COPY } from '@/ui/copy.generated';
-import { TRANSITION } from '@/ui/tokens';
-import { ActionsSheet } from './ActionsSheet';
-import { Button } from '@/ui/primitives';
-import { BrandMark } from './BrandMark';
-import { BuildingPanel } from './BuildingPanel';
-import { CandidateCard } from './CandidateCard';
+import { SPRING } from '@/ui/tokens';
+import { BuildingPanel, RecordingColumn } from './BuildingPanel';
+import { EnsoMark } from './EnsoMark';
 import { Footer } from './Footer';
+import { Block, ToastLayer } from './GlassParts';
 import { Home } from './Home';
 import { ModeDial } from './ModeDial';
+import type { Direction } from './navigation';
 import { Onboarding } from './Onboarding';
+import { ensoPresence, popupWidth } from './presence';
+import { SentView } from './SentView';
+import { SettingsView } from './SettingsView';
 import { usePopupStore } from './store';
 
 export function App() {
@@ -23,7 +25,7 @@ export function App() {
 
   useEffect(() => connect(), [connect]);
 
-  if (problem) return <p className="p-4 text-[12.5px]" role="alert">{problem}</p>;
+  if (problem) return <p className="p-4 text-[12px]" role="alert">{problem}</p>;
   if (!view) return <div className="h-24" aria-busy="true" />;
   if (!view.settings.onboarded) {
     return (
@@ -36,13 +38,33 @@ export function App() {
   return <Shell view={view} />;
 }
 
+/** Going deeper slides in from the right and the old view drifts left; back is the mirror. */
+const SLIDE = {
+  enter: (direction: Direction) => ({ x: direction === 'forward' ? '100%' : -80, opacity: direction === 'forward' ? 1 : 0 }),
+  center: { x: 0, opacity: 1 },
+  exit: (direction: Direction) => ({ x: direction === 'forward' ? -80 : '100%', opacity: direction === 'forward' ? 0 : 1 }),
+};
+
+const FADE = { enter: { opacity: 0 }, center: { opacity: 1 }, exit: { opacity: 0 } };
+
 function Shell({ view }: { view: PresenceView }) {
   const screen = usePopupStore((s) => s.screen);
+  const direction = usePopupStore((s) => s.direction);
+  const toast = usePopupStore((s) => s.toast);
   const send = usePopupStore((s) => s.send);
   const setScreen = usePopupStore((s) => s.setScreen);
-  const toggleActions = usePopupStore((s) => s.toggleActions);
+  const toggleSettings = usePopupStore((s) => s.toggleSettings);
+  const showToast = usePopupStore((s) => s.showToast);
+  const reduceMotion = useReducedMotion();
   const patch = (p: SettingsPatch) => send({ type: 'patch-settings', patch: p });
   const paused = !view.settings.enabled;
+  const building = !paused && view.mode === 'building';
+  const presence = ensoPresence(view);
+  // The steps column shows only on Home, so the popup only widens there.
+  const width = popupWidth(screen === 'home' ? view : { ...view, mode: 'listening' });
+
+  // Room grows with the work: the body width drives the popup window's width.
+  useEffect(() => document.body.style.setProperty('--popup-width', `${width}px`), [width]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   // Focus Butler's own root so ⌘K works at once. Scoped to the popup, never to a page.
@@ -50,88 +72,126 @@ function Shell({ view }: { view: PresenceView }) {
   const onShortcut = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      toggleActions();
+      toggleSettings();
     }
   };
 
-  return (
-    <div ref={rootRef} tabIndex={-1} onKeyDown={onShortcut} className="flex flex-col outline-none">
-      <header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
-        <BrandMark />
+  const home = (
+    <>
+      <div className="px-3.5 pt-3">
         <ModeDial
           mode={view.mode}
           stepCount={view.recording.length}
           disabled={paused}
           onChange={(mode) => send({ type: 'set-mode', mode })}
         />
+      </div>
+      {paused ? (
+        <Block tone="quiet">
+          <p className="text-[12px]">{COPY.pausedMessage}</p>
+          <div className="pt-1">
+            <button type="button" className="g-btn g-btn--primary" onClick={() => patch({ enabled: true })}>
+              {COPY.pausedResume}
+            </button>
+          </div>
+        </Block>
+      ) : building ? (
+        <BuildingPanel
+          recording={view.recording}
+          suggestedName={view.suggestedName}
+          onSave={(name) => {
+            send({ type: 'save-recording', name });
+            showToast('Sent to your Mac for review');
+          }}
+          onDiscard={() => {
+            send({ type: 'discard-recording' });
+            showToast('Discarded the recording');
+          }}
+        />
+      ) : (
+        <Home
+          view={view}
+          onChooseSites={() => setScreen('settings')}
+          onShowCursor={(on) => patch({ showCursor: on })}
+          onGo={setScreen}
+          onCandidate={(choice) => send({ type: 'candidate-decision', choice })}
+        />
+      )}
+    </>
+  );
+
+  const views: Record<typeof screen, ReactNode> = {
+    home,
+    sent: (
+      <SentView
+        view={view}
+        onBack={() => setScreen('home')}
+        onOpenActiveReflection={() => send({ type: 'open-active-reflection' })}
+      />
+    ),
+    settings: (
+      <SettingsView
+        settings={view.settings}
+        onPatch={patch}
+        onSitesChanged={() => send({ type: 'sites-changed' })}
+        onClose={() => setScreen('home')}
+      />
+    ),
+  };
+
+  return (
+    <div ref={rootRef} tabIndex={-1} onKeyDown={onShortcut} className="relative flex flex-col outline-none">
+      <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-[var(--g-line)] px-3.5">
+        <EnsoMark state={presence.state} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-semibold">Butler</p>
+          <p className="truncate text-[11px] text-muted" aria-live="polite">
+            {presence.status}
+          </p>
+        </div>
       </header>
 
-      <main className="min-h-[148px]">
-        {screen === 'actions' ? (
-          <ActionsSheet
-            settings={view.settings}
-            onPatch={patch}
-            onSitesChanged={() => send({ type: 'sites-changed' })}
-            onClose={() => setScreen('home')}
-            activeReflection={view.activeReflection}
-            workflowSaved={view.workflowSaved}
-            onOpenActiveReflection={() => send({ type: 'open-active-reflection' })}
-          />
-        ) : (
-          <AnimatePresence mode="popLayout" initial={false}>
+      <div className="flex min-h-[240px]">
+        <main className="relative w-[340px] shrink-0 overflow-hidden">
+          <AnimatePresence initial={false} mode="popLayout" custom={direction}>
             <motion.div
-              key={paused ? 'paused' : view.mode}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={TRANSITION.fast}
-              className="space-y-2 px-1.5 py-2"
+              key={screen}
+              custom={direction}
+              variants={reduceMotion ? FADE : SLIDE}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={reduceMotion ? { duration: 0.12 } : SPRING.move}
             >
-              {paused ? (
-                <Paused onResume={() => patch({ enabled: true })} />
-              ) : view.mode === 'building' ? (
-                <BuildingPanel
-                  recording={view.recording}
-                  suggestedName={view.suggestedName}
-                  onSave={(name) => send({ type: 'save-recording', name })}
-                  onDiscard={() => send({ type: 'discard-recording' })}
-                />
-              ) : (
-                <>
-                  {view.candidate && (
-                    <CandidateCard
-                      candidate={view.candidate}
-                      onOpen={() => send({ type: 'candidate-decision', choice: 'open' })}
-                      onDismiss={() => send({ type: 'candidate-decision', choice: 'dismiss' })}
-                    />
-                  )}
-                  <Home view={view} onChooseSites={() => setScreen('actions')} />
-                </>
-              )}
+              {views[screen]}
             </motion.div>
           </AnimatePresence>
-        )}
-      </main>
+        </main>
+        <AnimatePresence initial={false}>
+          {building && screen === 'home' && (
+            <motion.div
+              key="steps"
+              initial={{ width: 0, opacity: 0 }}
+              animate={{ width: 260, opacity: 1 }}
+              exit={{ width: 0, opacity: 0 }}
+              transition={reduceMotion ? { duration: 0.12 } : SPRING.move}
+              className="overflow-hidden"
+            >
+              <RecordingColumn recording={view.recording} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       <Footer
         bridge={view.bridge}
         offline={view.bridgeOffline}
         paused={paused}
         unsyncedDrafts={view.drafts.unsynced}
-        actionsOpen={screen === 'actions'}
-        onToggleActions={toggleActions}
+        actionsOpen={screen === 'settings'}
+        onToggleActions={toggleSettings}
       />
-    </div>
-  );
-}
-
-function Paused({ onResume }: { onResume: () => void }) {
-  return (
-    <div className="space-y-2 px-2 py-3">
-      <p className="text-[12.5px]">{COPY.pausedMessage}</p>
-      <Button type="button" onClick={onResume} variant="primary">
-        {COPY.pausedResume}
-      </Button>
+      <ToastLayer toast={toast} />
     </div>
   );
 }

@@ -7,21 +7,28 @@ import {
   type PopupRequest,
   type PresenceView,
 } from '@/contracts/messages';
+import { directionTo, TOAST_MS, type Direction, type Screen, type Toast } from './navigation';
 
 type Port = ReturnType<typeof browser.runtime.connect>;
 
-export type Screen = 'home' | 'actions';
+export type { Screen } from './navigation';
 
 export type PopupState = Readonly<{
   /** Latest validated state from the background. Null until the first message. */
   view: PresenceView | null;
   screen: Screen;
+  /** Which way the last view change slid, so the outgoing view leaves the right way. */
+  direction: Direction;
+  /** A short confirmation of what just happened. */
+  toast: Toast | null;
   /** Set when the background sent something the popup could not read. */
   problem: string | null;
   connect: () => () => void;
   send: (request: PopupRequest) => void;
   setScreen: (screen: Screen) => void;
-  toggleActions: () => void;
+  /** ⌘K: open Settings, or return Home from it. */
+  toggleSettings: () => void;
+  showToast: (text: string) => void;
 }>;
 
 let port: Port | null = null;
@@ -33,6 +40,8 @@ let port: Port | null = null;
 export const usePopupStore = create<PopupState>()((set, get) => ({
   view: null,
   screen: 'home',
+  direction: 'forward',
+  toast: null,
   problem: null,
 
   connect: () => {
@@ -61,6 +70,16 @@ export const usePopupStore = create<PopupState>()((set, get) => ({
     port.postMessage(request);
   },
 
-  setScreen: (screen) => set({ screen }),
-  toggleActions: () => set({ screen: get().screen === 'actions' ? 'home' : 'actions' }),
+  setScreen: (screen) => set({ screen, direction: directionTo(get().screen, screen) }),
+  toggleSettings: () => {
+    const next = get().screen === 'settings' ? 'home' : 'settings';
+    set({ screen: next, direction: directionTo(get().screen, next) });
+  },
+  showToast: (text) => {
+    const toast = { id: (get().toast?.id ?? 0) + 1, text };
+    set({ toast });
+    setTimeout(() => {
+      if (get().toast?.id === toast.id) set({ toast: null });
+    }, TOAST_MS);
+  },
 }));

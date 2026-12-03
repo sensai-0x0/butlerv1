@@ -1,0 +1,150 @@
+/* Glass & Enso for the Chrome popup: the same components as Butler for Mac (UI/Glass), drawn
+   from the shared tokens. Chrome has no vibrancy, so the surface is the near-opaque fallback. */
+:root {
+  --g-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --g-line: color-mix(in srgb, var(--ink) 10%, transparent);
+  --g-idle: color-mix(in srgb, var(--ink) 42%, transparent);
+  --g-enso-tint: color-mix(in srgb, var(--accent) 14%, transparent);
+  --g-record-tint: color-mix(in srgb, var(--record) 10%, transparent);
+  --g-move: var(--motion-spring-duration) var(--motion-spring);
+  --g-pop: var(--motion-pop-duration) var(--motion-pop);
+}
+
+/* Buttons: 26 px, radius 7, press down with the pop spring. */
+.g-btn {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform var(--g-pop), background-color 150ms ease;
+}
+.g-btn:active:not(:disabled) { transform: scale(0.96); }
+.g-btn:disabled { cursor: default; opacity: 0.45; }
+.g-btn--primary { background: var(--accent); color: var(--on-accent); }
+.g-btn--record { background: var(--record); color: var(--on-accent); }
+.g-btn--ghost { background: transparent; color: var(--ink); }
+.g-btn--ghost:hover:not(:disabled) { background: var(--g-hover); }
+.g-btn--link { height: auto; padding: 0; background: none; color: var(--accent); }
+
+/* The switch: 32 by 20, enso green when on, the knob springs across. */
+.g-switch-track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 20px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  transition: background-color 200ms ease;
+}
+.g-switch-track[data-on='true'] { background: var(--accent); }
+.g-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  transition: transform var(--g-pop);
+}
+.g-switch-track[data-on='true'] .g-switch-knob { transform: translateX(12px); }
+
+/* Rows: a navigation list with a quiet count and a chevron. */
+.g-row {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.g-row:hover { background: var(--g-hover); }
+
+/* A tinted block about one thing: this site, a recording, an offer. */
+.g-block { display: flex; flex-direction: column; gap: 6px; margin: 10px 14px 0; padding: 12px 14px; border-radius: 10px; }
+.g-block--enso { background: var(--g-enso-tint); }
+.g-block--record { background: var(--g-record-tint); }
+.g-block--quiet { background: var(--g-hover); }
+
+/* Segmented control: the highlight slides between the two modes. */
+.g-seg {
+  position: relative;
+  display: grid;
+  height: 30px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 8px;
+  background: var(--g-hover);
+}
+.g-seg-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 6px;
+  background: var(--raised);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+  transition: transform var(--g-pop), background-color 200ms ease;
+}
+.g-seg-thumb[data-at='1'] { transform: translateX(100%); }
+@media (prefers-color-scheme: dark) {
+  .g-seg-thumb { background: #36403a; }
+}
+.g-seg button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.g-seg button[aria-checked='true'] { color: var(--ink); }
+.g-seg button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* The enso mark: arc length and colour transition with the move spring. */
+.g-enso .arc {
+  fill: none;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--g-move), stroke 400ms ease;
+}
+.g-enso .dot { transform-origin: center; transform-box: fill-box; transition: transform var(--g-pop); }
+.g-enso[data-state='recording'] .arc,
+.g-enso[data-state='recording'] .dot { animation: g-breathe 2.4s ease-in-out infinite; }
+.g-enso[data-state='offering'] .pulse { animation: g-pulse 1.4s ease-out 1; }
+.g-enso .pulse { fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: 0; transform-origin: center; transform-box: fill-box; }
+@keyframes g-breathe { 50% { opacity: 0.55; } }
+@keyframes g-pulse { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+
+/* Recorded steps rise in one by one. */
+.g-step { animation: g-rise var(--g-move) both; }
+@keyframes g-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .g-enso .arc, .g-enso .dot, .g-enso .pulse, .g-step { animation: none !important; }
+}

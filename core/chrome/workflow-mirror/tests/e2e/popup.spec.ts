@@ -3,16 +3,16 @@ import { expect, test } from './fixtures';
 
 const SHOTS = process.env.BUTLER_SCREENSHOTS;
 
-/** Saves a settled screenshot when BUTLER_SCREENSHOTS points at a directory. */
+/** Saves a settled screenshot of the popup itself when BUTLER_SCREENSHOTS points at a directory. */
 async function shoot(page: import('@playwright/test').Page, name: string) {
   if (!SHOTS) return;
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  await page.waitForTimeout(900);
+  await page.locator('#root').screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
 async function openPopup(context: import('@playwright/test').BrowserContext, extensionId: string) {
   const page = await context.newPage();
-  await page.setViewportSize({ width: 320, height: 440 });
+  await page.setViewportSize({ width: 620, height: 560 });
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   return page;
 }
@@ -56,18 +56,18 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('radio', { name: /Listening/ })).toHaveAttribute('aria-checked', 'true');
     });
 
-    test('⌘K opens actions, pauses Butler, and Escape closes them', async ({ context, extensionId }) => {
+    test('⌘K opens settings, pauses Butler, and Escape closes them', async ({ context, extensionId }) => {
       const page = await openPopup(context, extensionId);
       await page.getByRole('button', { name: 'Not now' }).click();
       await page.keyboard.press('ControlOrMeta+k');
 
-      const sheet = page.getByRole('region', { name: 'Actions' });
+      const sheet = page.getByRole('region', { name: 'Settings' });
       await expect(sheet).toBeVisible();
       await expect(sheet.getByRole('switch', { name: 'Butler is on' })).toBeFocused();
       await page.keyboard.press('ArrowDown');
       await expect(sheet.getByRole('switch', { name: /Learn my habits/ })).toBeFocused();
       await expect(sheet.getByRole('switch', { name: /GitHub/ })).toHaveAttribute('aria-checked', 'false');
-      await shoot(page, `actions-${scheme}`);
+      await shoot(page, `settings-${scheme}`);
 
       await sheet.getByRole('switch', { name: 'Butler is on' }).click();
       await page.keyboard.press('Escape');
@@ -82,9 +82,9 @@ for (const scheme of ['light', 'dark'] as const) {
 test('Active Reflection never reports success without Butler for Mac', async ({ context, extensionId }) => {
   const page = await openPopup(context, extensionId);
   await page.getByRole('button', { name: 'Not now' }).click();
-  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('button', { name: 'Sent to your Mac' }).click();
 
-  const sheet = page.getByRole('region', { name: 'Actions' });
+  const sheet = page.getByRole('region', { name: 'Sent to your Mac' });
   const action = sheet.getByRole('button', { name: 'Active Reflection', exact: true });
   await expect(action).toBeVisible();
   await action.click();

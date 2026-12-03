@@ -1,11 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { motion } from 'motion/react';
 import { SITE_PRESETS } from '@/core/sites';
 import type { Settings, SettingsPatch } from '@/core/settings';
-import { TRANSITION } from '@/ui/tokens';
-import type { ActiveReflectionView, PresenceView } from '@/contracts/messages';
-import { ActiveReflectionAction } from './ActiveReflectionAction';
 import { Switch } from './Switch';
+import { ViewHeader } from './GlassParts';
 import { releaseSites, requestSites } from './permissions';
 
 type Props = Readonly<{
@@ -13,12 +10,9 @@ type Props = Readonly<{
   onPatch: (patch: SettingsPatch) => void;
   onSitesChanged: () => void;
   onClose: () => void;
-  activeReflection: ActiveReflectionView;
-  workflowSaved: PresenceView['workflowSaved'];
-  onOpenActiveReflection: () => void;
 }>;
 
-/** Moves focus between rows with the arrow keys, like a command palette. */
+/** Moves focus between switches with the arrow keys, like a command palette. */
 function onArrowKeys(e: KeyboardEvent<HTMLElement>) {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="switch"]:not(:disabled)')];
@@ -31,20 +25,12 @@ function onArrowKeys(e: KeyboardEvent<HTMLElement>) {
 }
 
 /**
- * Every setting in one keyboard-first list (⌘K). Butler-wide switches sync with the Mac;
- * site switches ask Chrome for access.
+ * Settings (⌘K). Butler-wide switches sync with the Mac, where they also live; allowed sites
+ * ask Chrome for access and are the one thing only Chrome can grant.
  */
-export function ActionsSheet({
-  settings,
-  onPatch,
-  onSitesChanged,
-  onClose,
-  activeReflection,
-  workflowSaved,
-  onOpenActiveReflection,
-}: Props) {
-  const firstRef = useRef<HTMLDivElement>(null);
-  useEffect(() => firstRef.current?.querySelector<HTMLButtonElement>('[role="switch"]')?.focus(), []);
+export function SettingsView({ settings, onPatch, onSitesChanged, onClose }: Props) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => listRef.current?.querySelector<HTMLButtonElement>('[role="switch"]')?.focus(), []);
 
   const toggleSite = async (id: string, on: boolean) => {
     const changed = on ? await requestSites([id]) : await releaseSites([id]);
@@ -52,11 +38,8 @@ export function ActionsSheet({
   };
 
   return (
-    <motion.section
-      aria-label="Actions"
-      initial={{ y: 8, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={TRANSITION.base}
+    <section
+      aria-label="Settings"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -65,9 +48,10 @@ export function ActionsSheet({
         }
         onArrowKeys(e);
       }}
-      className="max-h-[400px] space-y-2 overflow-y-auto px-1.5 py-2"
+      className="flex max-h-[460px] flex-col"
     >
-      <div ref={firstRef}>
+      <ViewHeader title="Settings" backTitle="Butler" onBack={onClose} />
+      <div ref={listRef} className="overflow-y-auto pb-2">
         <Switch label="Butler is on" checked={settings.enabled} onChange={(v) => onPatch({ enabled: v })} />
         <Switch
           label="Learn my habits"
@@ -78,14 +62,14 @@ export function ActionsSheet({
         />
         <Switch
           label="Show Butler on pages"
-          description="A small bead follows your pointer on watched sites."
+          description="A small bead follows your pointer on allowed sites."
           checked={settings.showCursor}
           disabled={!settings.enabled}
           onChange={(v) => onPatch({ showCursor: v })}
         />
-      </div>
-      <div>
-        <h2 className="px-2 pb-0.5 text-[11.5px] text-muted">Watched sites</h2>
+        <h3 className="mt-2 border-t border-[var(--g-line)] px-4 pt-3 pb-1 text-[11px] font-medium text-muted">
+          Allowed sites
+        </h3>
         {SITE_PRESETS.map((site) => (
           <Switch
             key={site.id}
@@ -95,15 +79,10 @@ export function ActionsSheet({
             onChange={(v) => void toggleSite(site.id, v)}
           />
         ))}
+        <p className="px-4 pt-2 text-[11px] leading-snug text-muted">
+          Pausing and learning stay in step with Butler on your Mac.
+        </p>
       </div>
-      <div>
-        <h2 className="px-2 pb-1 text-[11.5px] text-muted">Butler for Mac</h2>
-        <ActiveReflectionAction
-          activeReflection={activeReflection}
-          workflowSaved={workflowSaved}
-          onOpen={onOpenActiveReflection}
-        />
-      </div>
-    </motion.section>
+    </section>
   );
 }

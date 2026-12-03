@@ -127,6 +127,11 @@ Follow the approved design (the Chrome board of the Glass & Enso canvas):
 7. **Offline is a first-class state:** "Butler for Mac isn't running" with "Try again", and an enso that says the same.
 8. Use the same switch, buttons, toast and springs as the Mac, generated from the shared tokens.
 
+Status: the "Now" list and this list were done on `feat/glass-enso-panel` in December 2026, with three deliberate differences.
+- **Settings stay in Chrome:** settings that sync with the Mac (pause, learning, the presence cursor) remain editable in Chrome's Settings view (⌘K). Removing them would take away a control people use today. The view says they stay in step with the Mac.
+- **Off on this site:** without the `tabs` permission Chrome cannot name a site you have not allowed, so this block offers "Choose sites" rather than "Allow on github.com".
+- **Disconnected:** the enso is drawn as a broken (dashed) ring, so it never reads as loading. There is no "Try again" button yet, because the popup has no reconnect request in its contract.
+
 ### Later
 
 - **Usual-next thresholds in "Why?"**: show "Needed to suggest" only once the Mac's learner exposes its real thresholds; never show a number the code does not use.

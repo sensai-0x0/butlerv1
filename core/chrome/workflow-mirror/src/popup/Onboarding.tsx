@@ -4,7 +4,7 @@ import { SITE_PRESETS } from '@/core/sites';
 import type { SettingsPatch } from '@/core/settings';
 import { Switch } from './Switch';
 import { requestSites } from './permissions';
-import { BrandMark } from './BrandMark';
+import { EnsoMark } from './EnsoMark';
 import { Button } from '@/ui/primitives';
 import { TRANSITION } from '@/ui/tokens';
 
@@ -41,7 +41,7 @@ export function Onboarding({ onPatch, onSitesChanged }: Props) {
     >
       <div>
         <h1 id="onboarding-title" className="flex items-center gap-2 text-[15px] leading-tight font-semibold">
-          <BrandMark size={22} />
+          <EnsoMark state="listening" size={22} />
           Where should Butler listen?
         </h1>
         <p className="mt-1 text-[12px] text-muted">

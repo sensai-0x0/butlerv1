@@ -1,7 +1,7 @@
 import type { BridgeOfflineReason, BridgeStatus } from '@/contracts/messages';
 import { syncNoteText } from '@/core/labels';
 import { COPY } from '@/ui/copy.generated';
-import { Button, KeyHint } from '@/ui/primitives';
+import { KeyHint } from '@/ui/primitives';
 
 type Props = Readonly<{
   bridge: BridgeStatus;
@@ -38,25 +38,29 @@ function syncCopy(
   return { short, long: `${privacy}. ${syncNoteText(bridge, offline)}${bridge === 'connected' ? '' : waiting}` };
 }
 
-/** Raycast-style action bar: connection on the left, the one shortcut on the right. */
+/** Connection on the left, Settings and its one shortcut on the right. */
 export function Footer({ bridge, offline, paused, unsyncedDrafts, actionsOpen, onToggleActions }: Props) {
   const copy = syncCopy(bridge, offline, paused, unsyncedDrafts);
   return (
-    <footer className="flex items-center gap-2 border-t border-line bg-raised px-3 py-1.5">
-      <p role="status" title={copy.long} className="flex min-w-0 flex-1 items-center gap-2 text-[11.5px] text-muted">
+    <footer className="flex items-center gap-2 border-t border-[var(--g-line)] py-1.5 pr-2 pl-3.5">
+      <p role="status" title={copy.long} className="flex min-w-0 flex-1 items-center gap-2 text-[11px] text-muted">
         <span
           aria-hidden="true"
           className="block size-1.5 shrink-0 rounded-full"
-          style={{ background: bridge === 'connected' ? 'var(--listen)' : 'var(--line)' }}
+          style={{ background: bridge === 'connected' ? 'var(--accent)' : 'var(--g-idle)' }}
         />
         <span className="truncate">{copy.short}</span>
         <span className="sr-only">. {copy.long}</span>
       </p>
-      <Button type="button" variant="ghost" onClick={onToggleActions} aria-expanded={actionsOpen} className="shrink-0">
-        {actionsOpen ? 'Done' : 'Actions'}
-        <KeyHint>⌘</KeyHint>
-        <KeyHint>K</KeyHint>
-      </Button>
+      <button
+        type="button"
+        onClick={onToggleActions}
+        aria-expanded={actionsOpen}
+        className="g-btn g-btn--ghost shrink-0 text-muted"
+      >
+        {actionsOpen ? 'Done' : 'Settings'}
+        <KeyHint>⌘K</KeyHint>
+      </button>
     </footer>
   );
 }

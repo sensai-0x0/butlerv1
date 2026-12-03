@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '../../ui/tokens.generated.css';
 @import '../../ui/primitives.css';
+@import '../../popup/glass.css';
 
 /* Popup aliases over the generated tokens (shared/design/tokens.json → build_tokens.py), the
    same file that drives Butler for Mac. Enso green = listening (accent), seal red = recording. */
@@ -42,13 +43,15 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Room grows with the work: 340 at rest, 600 while recording (set by the popup, see presence.ts). */
 body {
-  width: 320px;
+  width: var(--popup-width, var(--size-chrome-popup-width));
   overflow: hidden;
+  transition: width var(--motion-spring-duration) var(--motion-spring);
 }
 
 :focus-visible {
-  outline: 2px solid var(--listen);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

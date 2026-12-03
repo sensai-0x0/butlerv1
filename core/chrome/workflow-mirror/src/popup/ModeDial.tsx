@@ -1,8 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react';
-import { motion } from 'motion/react';
 import type { Mode } from '@/core/presence';
-import { TRANSITION } from '@/ui/tokens';
-import { Enso } from './Enso';
 
 const OPTIONS: readonly { mode: Mode; label: string }[] = [
   { mode: 'listening', label: 'Listening' },
@@ -17,11 +14,12 @@ type Props = Readonly<{
 }>;
 
 /**
- * Two-position dial. The thumb slides between states and changes from an enso-green ring
- * (listening) to a seal-red pill carrying the step count (building).
+ * Listening or Building, as a segmented control whose highlight slides with the pop spring.
+ * Red appears only once a recording has a step: colour is a signal, not decoration.
  */
 export function ModeDial({ mode, stepCount, disabled, onChange }: Props) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const at = OPTIONS.findIndex((o) => o.mode === mode);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -37,10 +35,12 @@ export function ModeDial({ mode, stepCount, disabled, onChange }: Props) {
       aria-label="What Butler is doing"
       aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
-      className="relative grid grid-cols-2 rounded-full bg-raised p-0.5 ring-1 ring-line"
+      className="g-seg"
     >
+      <span aria-hidden="true" className="g-seg-thumb" data-at={at} />
       {OPTIONS.map((option, i) => {
         const active = option.mode === mode;
+        const recording = active && option.mode === 'building' && stepCount > 0;
         return (
           <button
             key={option.mode}
@@ -53,47 +53,23 @@ export function ModeDial({ mode, stepCount, disabled, onChange }: Props) {
             tabIndex={active ? 0 : -1}
             disabled={disabled}
             onClick={() => onChange(option.mode)}
-            className="relative z-10 flex h-7 min-w-[88px] items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            style={{ color: active && option.mode === 'building' ? 'var(--on-accent)' : undefined }}
           >
-            {active && (
-              <motion.span
-                layoutId="mode-thumb"
-                transition={TRANSITION.base}
-                className="absolute inset-0 -z-10 rounded-full"
-                style={{
-                  background: option.mode === 'building' ? 'var(--record)' : 'var(--surface)',
-                  boxShadow: option.mode === 'listening' ? 'inset 0 0 0 1.5px var(--listen)' : 'none',
-                }}
+            {option.mode === 'building' && (
+              <span
+                aria-hidden="true"
+                className="block size-1.5 rounded-full"
+                style={{ background: recording ? 'var(--record)' : 'var(--g-idle)' }}
               />
             )}
-            <Glyph mode={option.mode} active={active} />
             <span>{option.label}</span>
-            {active && option.mode === 'building' && stepCount > 0 && (
-              <motion.span
-                key={stepCount}
-                initial={{ y: -4, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                className="tabular-nums"
-                aria-label={`${stepCount} steps`}
-              >
+            {recording && (
+              <span className="text-[11px] text-muted tabular-nums" aria-label={`${stepCount} steps`}>
                 {stepCount}
-              </motion.span>
+              </span>
             )}
           </button>
         );
       })}
     </div>
-  );
-}
-
-function Glyph({ mode, active }: { mode: Mode; active: boolean }) {
-  if (mode === 'listening') return <Enso breathing={active} />;
-  return (
-    <span
-      aria-hidden="true"
-      className="block size-2 rounded-full"
-      style={{ background: active ? 'var(--on-accent)' : 'var(--record)' }}
-    />
   );
 }

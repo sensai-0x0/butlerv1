@@ -20,7 +20,18 @@ export const TRANSITION = {
   panel: { duration: TOKENS.motion.panel, ease: 'easeOut' },
 } as const;
 
-/** Only continuous pointer-following keeps a spring; it tracks movement rather than announcing a change. */
+/** A SwiftUI-style spring (response, damping fraction) as Motion stiffness and damping, mass 1. */
+function fromResponse(response: number, dampingFraction: number) {
+  const omega = (2 * Math.PI) / response;
+  return { type: 'spring', stiffness: omega * omega, damping: 2 * dampingFraction * omega, mass: 1 } as const;
+}
+
+/**
+ * Springs. `move` (views, width, columns) and `pop` (presses, toasts) are the Mac's two springs
+ * from shared/design/tokens.json; `follow` keeps the on-page cursor tracking the pointer.
+ */
 export const SPRING = {
+  move: fromResponse(TOKENS.motion.spring.response, TOKENS.motion.spring.damping),
+  pop: fromResponse(TOKENS.motion.pop.response, TOKENS.motion.pop.damping),
   follow: { stiffness: 520, damping: 38, mass: 0.6 },
 } as const;
