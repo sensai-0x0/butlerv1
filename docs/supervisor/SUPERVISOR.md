@@ -342,9 +342,9 @@ The reviews' medium findings were fixed in a later wave (`fix/supervisor-mainten
 - **Swift-side limits.** `SupervisorCallBudget` caps `host.model.generate` per UTC day in Swift.
 - **Binding.** A proposal's version rises with each review round, and every new approval signs its workspace. Memory amendments bind their text through a content-hash id, and `maintenance/apply.py` reuses the governance check with the TTL cap and requires `approved`.
 - **UX.** Undo works with the Supervisor off; each autonomy mode is explained; `host.approval.request` raises a visible cue.
-- **Docs.** ADR-0022 and ADR-0023 carry implementation notes: guardrails are now fixed at approval (store revision 0004), and the normative, task-state and promoted-bundle procedural writers are marked as not built.
+- **Docs.** ADR-0020 to ADR-0023 were revised to match the code. ADR-0022 and ADR-0023 carry implementation notes: guardrails are now fixed at approval (store revision 0004), and the normative, task-state and promoted-bundle procedural writers, and stale marking, are marked as not built.
 
-Still open: the normative, task-state and promoted-bundle procedural memory writers (ADR-0023). Only the latest promotion can be rolled back.
+Still open: the normative, task-state and promoted-bundle procedural memory writers, and marking memory stale when an inspected version changes (ADR-0023). Only the latest promotion can be rolled back.
 
 New prompt text, agents and skills are never promoted in the app; they become repository proposals that a person reviews.
 

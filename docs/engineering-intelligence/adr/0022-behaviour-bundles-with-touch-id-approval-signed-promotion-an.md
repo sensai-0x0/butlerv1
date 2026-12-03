@@ -2,6 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-02
+- **Revised:** 2026-12-03, to match the code as built (still Proposed)
 - **Deciders:** _pending human review_
 
 ## Context
@@ -10,7 +11,7 @@ The Supervisor needs a way to change how Butler's in-app AI works that is versio
 
 ## Decision
 
-A BehaviourBundle is canonical JSON holding model profiles and tiers (only models already in the shipped table), the retrieval plan, the prompt-version map (only shipped versions), supervision defaults and guardrails; bundleVersion is its sha256 and is stamped on every model response and trace. The runtime loads the active bundle with --bundle (superset of --profiles). Promotable in-app classes and rules live in docs/supervisor/policy.json (human-owned; Butler.app pins its hash). Approval: Butler.app shows a review sheet, authenticates the person with LocalAuthentication (Touch ID or Mac password), and signs {proposalId, proposalVersion, diffHash, expiresAt} with an Ed25519 key kept in the Keychain; the Supervisor holds only the public key. Promotion (Swift only) requires a valid unexpired signature over the same diff hash, a passed experiment for that diff and a rollback target; it writes bundles/<sha256>.json (0600), restarts the runtime and records a DeploymentRecord. Guardrails are fixed at approval; on a breach the Supervisor may request, and Swift performs, rollback to the recorded previous bundle. New prompt text, agents, skills, schema, evaluation and architecture changes are repository reports, never in-app changes.
+A BehaviourBundle is canonical JSON holding model profiles and tiers (only models already in the shipped table), the retrieval plan, the prompt-version map (only shipped versions), supervision defaults and guardrails; bundleVersion is its sha256 and is stamped on every model response and trace. The runtime loads the active bundle with --bundle (superset of --profiles). Promotable in-app classes and rules live in docs/supervisor/policy.json (human-owned; Butler.app pins its hash). Approval: Butler.app shows a review sheet, authenticates the person with LocalAuthentication (Touch ID or Mac password), and signs the whole ApprovalDecision except the signature (proposal id and version, approval class, diff hash, decision, reviewer, decided and expiry times, authentication reference, signing key id and workspace; canonical JSON) with an Ed25519 key kept in the Keychain. The Supervisor holds only the public key (`signing_key_id` = SHA-256 of the raw key) and verifies the decision when it is recorded and again before applying anything, including policy's approval lifetime for the class. Promotion (Swift only) requires a valid unexpired signature over the same diff hash, a passed experiment for that diff and a rollback target; it writes bundles/<sha256>.json (0600), restarts the runtime and records a DeploymentRecord. Guardrails are fixed at approval; on a breach the Supervisor may request, and Swift performs, rollback to the recorded previous bundle. New prompt text, agents, skills, schema, evaluation and architecture changes are repository reports, never in-app changes.
 
 ## Consequences
 
