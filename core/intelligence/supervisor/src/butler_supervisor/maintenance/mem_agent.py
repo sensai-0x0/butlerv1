@@ -19,7 +19,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from butler_supervisor.application.reflect import MODEL_CALL_ACTION, HostCallError, Reflector
+from butler_supervisor.application.budget import ModelBudget
+from butler_supervisor.application.reflect import HostCallError
 from butler_supervisor.domain.amendments import (
     EDIT_SCHEMA,
     JUDGE_SCHEMA,
@@ -33,13 +34,12 @@ from butler_supervisor.domain.amendments import (
 from butler_supervisor.domain.lifecycle import MemoryLifecycle
 from butler_supervisor.domain.links import LinkRelation, MemoryLink, NodeType
 from butler_supervisor.domain.memory import MemoryType, SupervisorMemoryRecord
-from butler_supervisor.domain.primitives import ActorType, sha256_hex
+from butler_supervisor.domain.primitives import sha256_hex
 from butler_supervisor.domain.proposals import ChangeOp
 from butler_supervisor.maintenance.maintain import LoopContext
 from butler_supervisor.maintenance.phase import GONE, Row, _draft, _set, amendment_proposal_id
 from butler_supervisor.maintenance.queries import latest_memory
 from butler_supervisor.storage.amendments import Amendments
-from butler_supervisor.storage.audit import AuditLog
 from butler_supervisor.storage.clock import from_us, to_us
 
 JUDGE_PROFILE = "supervise.memory_judge"  # deep tier: Opus 5.5, high effort
@@ -86,20 +86,16 @@ class _Agent:
         self.ctx = ctx
         self.host = ctx.host
         self.amendments = Amendments(ctx.store, ctx.clock)
-        self.budget = Reflector(ctx.store, self.host.policy, self.host.mode, self.host.host_call,
-                                ctx.clock).calls_today
+        self.budget = ModelBudget(ctx.store, self.host.policy, self.host.mode, ctx.clock)  # shared with S5
         self.counts: dict[str, int] = {"reviewed": 0, "kept": 0, "amended": 0, "awaiting_approval": 0,
                                        "withdrawn": 0, "proposed": 0, "rejected_output": 0}
 
     def remaining(self) -> int:
-        return self.host.policy.supervise_calls_per_day - self.budget()
+        return self.host.policy.supervise_calls_per_day - self.budget.calls_today()
 
     def call(self, profile: str, evidence: dict[str, Any], schema: dict[str, Any]) -> tuple[Any, str] | None:
-        with self.ctx.store.engine.begin() as connection:  # counted before the call: failures spend budget too
-            AuditLog(self.ctx.store, self.ctx.clock).append(
-                connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR, action=MODEL_CALL_ACTION,
-                target_type="supervisor_memory", target_id=self.ctx.run_id, correlation_id=self.ctx.run_id,
-                reason=f"{profile}: budgeted call, recorded before it is made")
+        self.budget.spend(target_type="supervisor_memory", target_id=self.ctx.run_id,  # before the call
+                          correlation_id=self.ctx.run_id, reason=f"{profile}: budgeted call")
         try:
             result = self.host.host_call("host.model.generate",
                                          {"profile": profile, "evidence": evidence, "response_schema": schema})

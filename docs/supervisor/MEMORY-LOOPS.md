@@ -1,6 +1,6 @@
 ---
 title: Supervisor memory — governed records and the three loops
-status: built (Proposed in ADR-0027 and ADR-0028)
+status: built (Accepted: ADR-0027 and ADR-0028)
 code: core/intelligence/supervisor/src/butler_supervisor/maintenance/, domain/{loops,lifecycle,links}.py
 ---
 
@@ -83,6 +83,10 @@ You approve a proposal in Butler.app with Touch ID. Swift signs the decision. Be
 - that the memory hasn't changed since the proposal was drafted.
 
 Refusals are audited too.
+
+### When Butler.app prunes
+
+Butler.app asks for a prune (`supervisor.maintain`) once a day, from the Supervisor's delivery loop, and remembers the last successful run across relaunches. It does so only when autonomy is reflect or above, the modes that may write supervisor memory and serve the memory agent's model calls; in observe mode nothing is pruned. If the prune is refused or fails, including the retryable conflict while one is already running, Butler.app waits an hour before asking again. Butler.app reads the report strictly: at most three loops, known loop names and statuses, and non-negative counts.
 
 ### Inspecting it
 

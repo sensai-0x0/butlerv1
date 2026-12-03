@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://butler.metacogna.local/schemas/runtime/ModelTraceMetadata.schema.json",
+  "title": "ModelTraceMetadata",
+  "description": "Metadata attached to one LangSmith LLM span by the Butler runtime. It identifies the transaction, exact model route, and timing without duplicating prompt content. Full content is sent in the LangSmith run inputs/outputs only when content_included is true and the developer explicitly opted in.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tx_id",
+    "occurred_at",
+    "request_id",
+    "method",
+    "profile",
+    "provider",
+    "model",
+    "runtime_version",
+    "content_included",
+    "ls_provider",
+    "ls_model_name"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "tx_id": {
+      "description": "Stable transaction UUID shared by every model call in one logical request, including tool rounds.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurred_at": {
+      "description": "UTC start time of this span.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "session_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "generate",
+        "stream"
+      ]
+    },
+    "profile": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "maxLength": 64
+    },
+    "provider": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "tier": {
+      "type": "string",
+      "enum": [
+        "fast",
+        "standard",
+        "deep"
+      ]
+    },
+    "effort": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "max_output_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 128000
+    },
+    "route_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "prompt_version": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "context_ref_ids": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "maxLength": 128
+      }
+    },
+    "runtime_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "content_included": {
+      "type": "boolean"
+    },
+    "content": {
+      "description": "Optional offline trace payload. Live LangSmith spans carry the same content in run inputs/outputs instead of metadata.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "ls_provider": {
+      "description": "LangSmith's canonical provider key.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+    },
+    "ls_model_name": {
+      "description": "LangSmith's canonical model key.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  }
+}

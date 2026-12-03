@@ -36,7 +36,9 @@ struct CloudModelSettingsCard: View {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
                         Text(viewModel.hasAnthropicCredential ? ButlerCopy.cloudKeySaved : ButlerCopy.cloudKeyMissing)
                             .font(ButlerStyle.title)
-                        Text(ButlerCopy.cloudKeyStorage)
+                        Text(viewModel.usesDevelopmentDotenv
+                             ? "Development keys are loaded from .env or .env.development and never copied into Keychain."
+                             : ButlerCopy.cloudKeyStorage)
                             .font(ButlerStyle.caption)
                             .foregroundStyle(ButlerStyle.textSecondary)
                     }
@@ -67,19 +69,25 @@ struct CloudModelSettingsCard: View {
                     .font(ButlerStyle.caption)
                     .foregroundStyle(ButlerStyle.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    SecureField(ButlerCopy.cloudKeyPlaceholder, text: $viewModel.anthropicKeyInput)
-                        .textFieldStyle(.roundedBorder)
-                        .font(ButlerStyle.body)
-                        .accessibilityLabel(ButlerCopy.cloudKeyAccessibility)
-                        .onSubmit { Task { await viewModel.saveAnthropicCredential() } }
-                    ButlerAsyncButton(title: ButlerCopy.cloudKeySave, systemName: "key", variant: .secondary) {
-                        await viewModel.saveAnthropicCredential()
-                    }
-                    .disabled(keyInputIsEmpty)
-                    if viewModel.hasAnthropicCredential {
-                        ButlerAsyncButton(title: ButlerCopy.cloudKeyRemove, systemName: "trash", variant: .destructive) {
-                            await viewModel.removeAnthropicCredential()
+                if viewModel.usesDevelopmentDotenv {
+                    Label("Credential source: dotenv", systemImage: "doc.text")
+                        .font(ButlerStyle.caption)
+                        .foregroundStyle(ButlerStyle.textSecondary)
+                } else {
+                    HStack {
+                        SecureField(ButlerCopy.cloudKeyPlaceholder, text: $viewModel.anthropicKeyInput)
+                            .textFieldStyle(.roundedBorder)
+                            .font(ButlerStyle.body)
+                            .accessibilityLabel(ButlerCopy.cloudKeyAccessibility)
+                            .onSubmit { Task { await viewModel.saveAnthropicCredential() } }
+                        ButlerAsyncButton(title: ButlerCopy.cloudKeySave, systemName: "key", variant: .secondary) {
+                            await viewModel.saveAnthropicCredential()
+                        }
+                        .disabled(keyInputIsEmpty)
+                        if viewModel.hasAnthropicCredential {
+                            ButlerAsyncButton(title: ButlerCopy.cloudKeyRemove, systemName: "trash", variant: .destructive) {
+                                await viewModel.removeAnthropicCredential()
+                            }
                         }
                     }
                 }

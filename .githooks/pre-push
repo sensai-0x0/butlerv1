@@ -9,6 +9,7 @@ Policy: .agents/hooks/branch_policy.py.
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -56,12 +57,39 @@ def main(argv: list[str]) -> int:
         print(f"[butler] branch policy not found at {POLICY}; push allowed.", file=sys.stderr)
         return 0
     remote = argv[1] if len(argv) > 1 else "origin"
-    errors, notes = policy.push_verdicts(policy.run_git(Path.cwd()), remote, read_updates(sys.stdin), security_audit)
+    updates = read_updates(sys.stdin)
+    errors, notes = policy.push_verdicts(policy.run_git(Path.cwd()), remote, updates, security_audit)
     for note in notes:
         print(f"[butler] {note}", file=sys.stderr)
     for error in errors:
         print(f"[butler] push refused: {error}", file=sys.stderr)
+    if not errors:
+        supervisor_review(updates)
     return 1 if errors else 0
+
+
+REVIEW_TIMEOUT_S = 180
+
+
+def supervisor_review(updates: list[tuple[str, str, str, str]]) -> None:
+    """Opt-in (`git config butler.supervisorReview true`): on pushes to main, the Supervisor's repository review
+    writes proposals to .butler-review/. Advisory only: it never changes whether the push goes through."""
+    enabled = subprocess.run(["git", "config", "--bool", "butler.supervisorReview"], capture_output=True, text=True,
+                             check=False).stdout.strip() == "true"
+    to_main = [u for u in updates if u[2] == "refs/heads/main"]
+    if not enabled or not to_main:
+        return
+    base = to_main[0][3] if set(to_main[0][3]) != {"0"} else None
+    command = ["uv", "run", "--project", str(ROOT / "core" / "intelligence" / "supervisor"), "--quiet",
+               "butler-supervisor", "review", "--repo", str(ROOT), "--out", str(ROOT / ".butler-review")]
+    if base:
+        command += ["--base", base]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=REVIEW_TIMEOUT_S, check=False)
+        counts = json.loads(result.stdout).get("counts", {}) if result.returncode == 0 else {}
+        print(f"[butler] Supervisor review: {counts or 'unavailable'} (see .butler-review/review.md)", file=sys.stderr)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        print("[butler] Supervisor review skipped (unavailable).", file=sys.stderr)
 
 
 if __name__ == "__main__":

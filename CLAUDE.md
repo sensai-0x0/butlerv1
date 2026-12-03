@@ -41,6 +41,8 @@ Bridge sync: besides consent, Chrome sends `activity_sync` (revisioned runs; sit
 
 From the repo root, `python3 .agents/hooks/chrome-guard.py --scan core/chrome` enforces the MV3 guardrails.
 
+Environments and secrets (see `docs/engineering-intelligence/operations/environments.md`, ADR-0029): non-secret per-environment settings live in `config/defaults.yaml` + `config/<env>.yaml`. Regenerate the Swift/TS/JSON outputs with `uv run --with pyyaml --with jsonschema python3 shared/config/build_config.py` (`--check` in CI; never edit generated files). For secret setup, run `python3 shared/config/butler_env.py instructions --env <development|staging|production>`, and use `check --env <env>` to test presence without printing values. Chrome builds per mode: `bun run dev` / `bun run build:staging` / `bun run build`. Logging conventions are in `docs/engineering-intelligence/operations/logging.md`.
+
 Agent tooling (see `.agents/rules/engineering-intelligence.md`):
 
 ```sh

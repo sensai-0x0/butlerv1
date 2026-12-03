@@ -1,8 +1,8 @@
 # ADR-0028: mem_agent reviews Supervisor memory for value each phase epoch and edits it through amendment overlays
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-03)
 - **Date:** 2026-12-03
-- **Deciders:** _pending human review_
+- **Deciders:** Kalastra
 
 ## Context
 

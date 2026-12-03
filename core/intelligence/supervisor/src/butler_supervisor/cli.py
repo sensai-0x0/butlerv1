@@ -14,6 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from butler_supervisor import cli_views
 from butler_supervisor.maintenance.check import check_memory
 from butler_supervisor.maintenance.maintain import loop_overview, maintain
 from butler_supervisor.ops import backup, doctor, restore
@@ -32,7 +33,8 @@ STORES = {
     "app": (Path.home() / "Library" / "Application Support" / "Butler" / "Supervisor",
             "com.metacogna.butler", "butler.supervisor.store"),
 }
-WRITE_COMMANDS = frozenset({"ingest", "restore", "backup", "maintain"})  # backup rotates files in Butler's directory
+# backup rotates files in Butler's directory; reflect and experiment write records
+WRITE_COMMANDS = frozenset({"ingest", "restore", "backup", "maintain", "reflect", "experiment"})
 
 
 def read_key(source: str, store: str = "dev") -> bytes:
@@ -73,6 +75,7 @@ def _parser() -> argparse.ArgumentParser:
     maintain_cmd.add_argument("--milestone", action="store_true", help="a milestone was reached: run the phase loop")
     sub.add_parser("loops", help="recent memory-loop runs and when each loop is next due")
     sub.add_parser("check", help="memory integrity: lifecycle moves, approvals, links, loop health")
+    cli_views.add_commands(sub)
     return parser
 
 
@@ -108,6 +111,9 @@ def _emit(payload: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "review":  # the repository, not a store: no key needed, never fails a push
+        _emit(cli_views.run_review(args))
+        return 0
     args.dir = args.dir or STORES[args.store][0]
     try:
         if args.store == "app" and args.command in WRITE_COMMANDS:
@@ -128,6 +134,10 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _run(args: argparse.Namespace, store, key: bytes) -> int:
+    if args.command in cli_views.STORE_COMMANDS:
+        payload, code = cli_views.run_store_command(args, store)
+        _emit(payload)
+        return code
     match args.command:
         case "status":
             _emit({"revision": migrator.current(store.engine), **EventStore(store).counts()})

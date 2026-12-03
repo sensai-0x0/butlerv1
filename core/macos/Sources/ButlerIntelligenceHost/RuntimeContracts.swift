@@ -229,18 +229,23 @@ public enum RuntimeComplexityHint: String, Encodable, Sendable, Equatable {
 public struct RuntimeRequestMetadata: Sendable, Equatable, Encodable {
     public let promptVersion: String?
     public let sessionId: String?
+    /// Stable UUID shared by every model call, including tool rounds, in one logical request.
+    /// The runtime generates one when omitted.
+    public let transactionId: String?
     public let contextRefIds: [String]?
     public let complexityHint: RuntimeComplexityHint?
     public let useContext: Bool?
     public let includeSensitive: Bool?
     public let supervision: RuntimeSupervisionLevel?
 
-    public init(promptVersion: String? = nil, sessionId: String? = nil, contextRefIds: [String]? = nil,
-                complexityHint: RuntimeComplexityHint? = nil, useContext: Bool? = nil, includeSensitive: Bool? = nil,
+    public init(promptVersion: String? = nil, sessionId: String? = nil, transactionId: String? = nil,
+                contextRefIds: [String]? = nil, complexityHint: RuntimeComplexityHint? = nil,
+                useContext: Bool? = nil, includeSensitive: Bool? = nil,
                 supervision: RuntimeSupervisionLevel? = nil) {
         self.supervision = supervision
         self.promptVersion = promptVersion
         self.sessionId = sessionId
+        self.transactionId = transactionId
         self.contextRefIds = contextRefIds
         self.complexityHint = complexityHint
         self.useContext = useContext

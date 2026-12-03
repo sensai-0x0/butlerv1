@@ -3,8 +3,8 @@
 Tracing sends data to a third party (LangSmith), so it is dev-only, off by default, and
 shape-only by default: prompts, completions, tool arguments, and context never leave the
 runtime unless the developer passes --langsmith-include-content (ADR-0018). The tracing key
-is never on disk in plaintext: the runtime asks Butler for Mac for it over
-host.credentials.get, which reads it from the macOS Keychain.
+is never embedded in the runtime: it asks Butler for Mac over host.credentials.get, which reads
+it from the active credential store (dotenv in development, macOS Keychain in deployment).
 """
 
 from __future__ import annotations

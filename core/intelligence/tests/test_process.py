@@ -84,3 +84,21 @@ def test_build_router_variants(tmp_path) -> None:
 
 def test_dev_call_without_arguments_prints_usage() -> None:
     assert dev_main([]) == 2
+
+
+# --- diagnostics level from config/*.yaml (logging.runtime), passed by Butler for Mac -----------
+
+
+def test_log_level_flag_defaults_to_info_and_is_closed() -> None:
+    import logging
+
+    from butler_runtime import diagnostics
+
+    assert parse_args(["--provider", "fake"]).log_level == "info"
+    assert parse_args(["--provider", "fake", "--log-level", "debug"]).log_level == "debug"
+    with pytest.raises(SystemExit):
+        parse_args(["--provider", "fake", "--log-level", "verbose"])
+    assert diagnostics.level_from_name("warning") == logging.WARNING
+    assert diagnostics.level_from_name("debug") == logging.DEBUG
+    with pytest.raises(ValueError):
+        diagnostics.level_from_name("trace")

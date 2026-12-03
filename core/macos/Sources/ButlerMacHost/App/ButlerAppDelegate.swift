@@ -40,6 +40,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         hostHandler: makeSupervisorHostHandler())
     private lazy var intelligenceRuntime = IntelligenceRuntimeController(
         keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store),
+        providerCredentials: viewModel.providerCredentials,
+        tracing: viewModel.developmentTracingOptions,
+        runtimeLogLevel: viewModel.environment.config.runtimeLogLevel,
         memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store,
         callObserver: RuntimeTraceRecorder(store: viewModel.store, supervisor: supervisor.feed).observer,
         lessons: lessonCenter

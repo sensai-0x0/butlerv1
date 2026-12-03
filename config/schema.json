@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://metacogna.dev/butler/config/environment-config.schema.json",
+  "title": "Butler environment configuration (merged defaults + environment overlay)",
+  "description": "Non-secret settings only. Secrets live in .env.development (development) or the macOS Keychain (staging, production).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "environment", "storage", "keychain", "credentials", "logging", "tracing"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "environment": { "enum": ["development", "staging", "production"] },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["appSupportDirectoryName"],
+      "properties": {
+        "appSupportDirectoryName": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9 ]{0,63}$" }
+      }
+    },
+    "keychain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service"],
+      "properties": {
+        "service": { "type": "string", "pattern": "^com\\.metacogna\\.butler(\\.[a-z][a-z0-9-]{0,31})?$" }
+      }
+    },
+    "credentials": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "providers"],
+      "properties": {
+        "source": { "enum": ["dotenv", "keychain"] },
+        "providers": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["required", "envKeys", "keychainAccount", "setupUrl"],
+            "properties": {
+              "required": { "type": "boolean" },
+              "envKeys": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" }
+              },
+              "keychainAccount": { "type": "string", "pattern": "^butler\\.[a-z0-9._-]{1,64}$" },
+              "setupUrl": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$" }
+            }
+          }
+        }
+      }
+    },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime", "chrome"],
+      "properties": {
+        "runtime": { "$ref": "#/$defs/level" },
+        "chrome": { "$ref": "#/$defs/level" }
+      }
+    },
+    "tracing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["langsmith"],
+      "properties": {
+        "langsmith": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "project", "includeContent"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "project": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" },
+            "includeContent": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "level": { "enum": ["debug", "info", "warning", "error"] }
+  }
+}

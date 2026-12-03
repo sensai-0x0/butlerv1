@@ -33,6 +33,8 @@ from butler_supervisor.api.protocol import (
     HelloParams,
     HelloResult,
     IngestResult,
+    LoopRunResult,
+    MaintainResult,
     MemoryApplyResult,
     ProposalShowResult,
     ProposalsListResult,
@@ -52,6 +54,7 @@ from butler_supervisor.application.reflect import HostCallError, Reflector
 from butler_supervisor.application.triggers import due_sessions
 from butler_supervisor.domain.reflections import Finding
 from butler_supervisor.maintenance.apply import apply_approved
+from butler_supervisor.maintenance.maintain import MemAgentHost, maintain
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.clock import Clock, system_clock
 from butler_supervisor.storage.database import Store, StoreError, open_store
@@ -86,6 +89,7 @@ class SupervisorServer:
         self.session: Session | None = None
         self.running = True
         self.reflecting = False
+        self.maintaining = False
         self._reader: BinaryIO | None = None
         self._writer: BinaryIO | None = None
         self._host_calls = 0
@@ -97,6 +101,7 @@ class SupervisorServer:
             "supervisor.approval.record": self._approval_record,
             "supervisor.deployment.record": self._deployment_record,
             "supervisor.memory.apply": self._memory_apply, "supervisor.bundle.get": self._bundle_get,
+            "supervisor.maintain": self._maintain,
             "supervisor.shutdown": self._shutdown,
         }
 
@@ -333,6 +338,25 @@ class SupervisorServer:
                 governance.proposals.save(governance.proposals_transition(proposal, "accepted", actor="supervisor"))
         return MemoryApplyResult(proposal_id=outcome.proposal_id, applied=outcome.applied,
                                  reason=outcome.reason[:200] or "none").model_dump(mode="json")
+
+    def _maintain(self, params: dict[str, Any]) -> dict[str, Any]:
+        """A prune: retention, then the due loops; in the phase epoch the mem_agent calls models via the host."""
+        session = self._require()
+        request = self._params("supervisor.maintain", params)
+        if not self.policy.allows(session.mode, "write_supervisor_memory"):
+            raise MethodError("not_allowed", f"mode {session.mode} does not allow maintaining supervisor memory")
+        if self.maintaining:
+            raise MethodError("conflict", "a prune is already running", retryable=True)
+        self.maintaining = True
+        try:
+            host = MemAgentHost(host_call=self.host_call, policy=self.policy, mode=session.mode)
+            report = maintain(session.store, clock=self.clock, milestone=request.milestone, host=host)
+        finally:
+            self.maintaining = False
+        loops = tuple(LoopRunResult(loop=r.loop.value, status=r.status, reason=r.reason[:200] or "none",
+                                    counts=dict(r.counts), next_due_us=r.next_due_us) for r in report.runs)
+        return MaintainResult(purged_events=report.purged_events, purged_dead_letters=report.purged_dead_letters,
+                              loops=loops).model_dump(mode="json")
 
     def _bundle_get(self, params: dict[str, Any]) -> dict[str, Any]:
         request = self._params("supervisor.bundle.get", params)

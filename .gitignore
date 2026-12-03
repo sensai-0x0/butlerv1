@@ -1,11 +1,15 @@
 *.pdf
 .env
+.env.*
+!.env.example
+!.env.*.example
 plans/
 __pycache__/
 *.pyc
 data/synthetic/*.jsonl
 worktrees/*
 .butler-intelligence/
+.butler-review/
 .coverage
 .venv/
 .claude/worktrees/

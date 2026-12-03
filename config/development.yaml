@@ -1,0 +1,18 @@
+# Debug builds without BUTLER_ENV, `bun run dev`, and local CLIs.
+storage:
+  appSupportDirectoryName: Butler Development
+
+keychain:
+  service: com.metacogna.butler.development
+
+credentials:
+  source: dotenv
+
+logging:
+  runtime: debug
+  chrome: debug
+
+tracing:
+  langsmith:
+    enabled: true
+    project: butler-runtime-dev
