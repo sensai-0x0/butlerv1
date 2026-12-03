@@ -20,8 +20,9 @@ public struct CloudInferenceConsentState: Sendable, Equatable {
     public static let off = CloudInferenceConsentState(enabled: false, generation: 0)
 }
 
-/// Receives shape-only payloads for the Supervisor (S4). The receiver decides whether anything is recorded.
-public typealias SupervisorObserver = @Sendable (SupervisorEventPayload) async -> Void
+/// Receives shape-only payloads for the Supervisor (S4), with the model request they served when the runtime
+/// said so. The receiver decides whether anything is recorded.
+public typealias SupervisorObserver = @Sendable (_ payload: SupervisorEventPayload, _ requestID: String?) async -> Void
 
 public protocol CloudInferenceConsentStore: Sendable {
     func cloudInferenceConsent() async -> CloudInferenceConsentState

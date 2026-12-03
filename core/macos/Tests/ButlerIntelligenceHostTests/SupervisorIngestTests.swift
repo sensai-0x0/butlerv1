@@ -90,6 +90,45 @@ enum SupervisorFixtures {
     }
 }
 
+/// Host calls name the model request they serve, so their events join that turn (S4 follow-up).
+@Suite struct SupervisorHostCallTurnTests {
+    actor Seen {
+        var calls: [(String, String?)] = []
+        func add(_ type: String, _ id: String?) { calls.append((type, id)) }
+    }
+
+    @Test func brokersForwardTheRequestID() async throws {
+        let seen = Seen()
+        let observe: SupervisorObserver = { payload, id in await seen.add(payload.eventType, id) }
+        let memory = MemorySearchBroker(index: FakeMemoryIndex(), consent: FakeConsent(true), observe: observe)
+        _ = try await memory.search(params: ["query": .string("q"), "limit": .int(2), "requestId": .string("req-7")])
+        _ = try await memory.search(params: ["query": .string("q"), "limit": .int(2)])
+        await #expect(throws: RuntimeHostError.self) {
+            try await memory.search(params: ["query": .string("q"), "limit": .int(2), "requestId": .string("")])
+        }
+        let registry = ToolRegistry()
+        let tools = ToolProposalBroker(permissions: PermissionBroker(registry: registry, consent: FakeConsent(true)),
+                                       registry: registry, memory: FakeMemoryIndex(), goals: RecordingGoalSink(),
+                                       observe: observe)
+        _ = try await tools.propose(params: ["toolCallId": .string("t1"), "name": .string("memory.search"),
+                                            "arguments": .object(["query": .string("q")]), "requestId": .string("req-7")])
+        let calls = await seen.calls
+        #expect(calls.map(\.0) == ["memory.search", "memory.search", "memory.search", "tool.proposal"])
+        #expect(calls.map(\.1) == ["req-7", nil, "req-7", "req-7"])
+    }
+
+    @Test func observationsJoinTheTurnOfTheirModelCall() throws {
+        let factory = SupervisorFixtures.factory
+        let call = try factory.events(for: try SupervisorFixtures.trace(reflection: false))[0]
+        let search = SupervisorEventFactory.memorySearch(origin: "context", requested: nil, hits: [])
+        let joined = try factory.observation(search, requestID: "req-raw-1")
+        #expect(joined.correlationId == call.correlationId)
+        #expect(joined.objects.contains(SupervisorObjectRef(.turn, call.correlationId)))
+        let alone = try factory.observation(search)
+        #expect(alone.correlationId != call.correlationId && alone.objects.isEmpty)
+    }
+}
+
 @Suite struct SupervisorClientTests {
     func reply(_ transport: InMemoryTransport, to id: String, result: JSONValue? = nil, error: (String, String)? = nil) throws {
         var frame: [String: JSONValue] = ["protocol_version": .int(1), "id": .string("s-\(id)"), "in_reply_to": .string(id)]
@@ -179,7 +218,7 @@ struct SupervisorProcessIntegrationTests {
                try factory.observation(SupervisorEventFactory.memorySearch(
                    origin: "tool", requested: nil, hits: [SupervisorHostCallTests.hit(.procedural)])),
                try factory.observation(SupervisorEventFactory.toolProposal(tool: "goals.create", status: "awaiting_approval",
-                                                                           reason: nil)!)]
+                                                                           reason: nil)!, requestID: "req-raw-1")]
         let outcome = try await client.ingest(events)
         #expect(outcome == .init(accepted: events.count, duplicates: 0, deadLettered: 0))
         #expect(try await client.ingest(events).duplicates == events.count)

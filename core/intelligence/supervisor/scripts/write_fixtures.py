@@ -14,7 +14,6 @@ import sys
 repo = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(repo / "core/intelligence/supervisor/tests"), str(repo / "core/intelligence/supervisor/src")]
 import factories as f  # noqa: E402
-
 from butler_supervisor.domain.primitives import sha256_hex  # noqa: E402
 
 root = repo / "shared/schemas/fixtures/supervisor"
@@ -175,4 +174,4 @@ proto = {
 for kind, items in proto.items():
     for name, data in items.items():
         put("SupervisorProtocol", kind, name, data)
-print("fixtures written:", sum(1 for _ in root.rglob("*.json")))
+sys.stdout.write(f"fixtures written: {sum(1 for _ in root.rglob('*.json'))}\n")

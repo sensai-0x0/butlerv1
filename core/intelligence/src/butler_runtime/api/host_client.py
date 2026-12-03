@@ -8,6 +8,7 @@ from typing import TypeVar
 from pydantic import ValidationError
 
 from butler_runtime.api.base import WireModel
+from butler_runtime.api.call_context import current_request_id
 from butler_runtime.api.envelope import ErrorFrame, Response, new_id, request_frame
 from butler_runtime.api.errors import ErrorCode, RuntimeFault
 from butler_runtime.api.framing import FrameSink
@@ -74,12 +75,14 @@ class HostClient:
     async def memory_search(self, query: str, limit: int,
                             tiers: tuple[SearchableMemoryTier, ...] | None = None) -> MemorySearchResult:
         """Read-only, consent-scoped retrieval from Butler for Mac's store (P5.2). The runtime never opens it."""
-        params = MemorySearchParams(query=query[:2000], limit=max(1, min(limit, 20)), memory_tiers=tiers or None)
+        params = MemorySearchParams(query=query[:2000], limit=max(1, min(limit, 20)), memory_tiers=tiers or None,
+                                    request_id=current_request_id.get())
         return await self.call(Method.MEMORY_SEARCH, params, MemorySearchResult)
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:
         """Hands a model tool call to the Swift gate (ADR-0017); the runtime never executes anything."""
-        params = ToolProposeParams(tool_call_id=call.id, name=call.name, arguments=call.arguments)
+        params = ToolProposeParams(tool_call_id=call.id, name=call.name, arguments=call.arguments,
+                                   request_id=current_request_id.get())
         return await self.call(Method.TOOL_PROPOSE, params, ToolProposeResult)
 
     async def credentials(self, provider: str) -> str:

@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
@@ -21,6 +22,7 @@ from butler_supervisor.domain.reflections import Finding, Reflection
 from butler_supervisor.ops import backup, doctor, restore
 from butler_supervisor.storage.audit import AuditLog
 from butler_supervisor.storage.database import Store, StoreError, open_store
+from butler_supervisor.storage.events import EventStore
 from butler_supervisor.storage.memory_search import fts_query, search
 from butler_supervisor.storage.records import RecordStore
 from conftest import SteppingClock
@@ -142,3 +144,39 @@ def test_cli_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys:
     assert run("restore", made["backup"])[0] == 0
     monkeypatch.setattr("sys.stdin", io.StringIO("bm90LWEta2V5\n"))
     assert cli.main(["--dir", str(directory), "--key-from", "stdin", "status"]) == 2
+
+
+def test_cli_inspects_the_app_store_read_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                              capsys: pytest.CaptureFixture) -> None:
+    key = os.urandom(32)
+    directory = tmp_path / "app-store"
+    app = open_store(directory, key, "ws-3f9a")  # as Butler.app makes it: a keyed workspace the CLI cannot derive
+    EventStore(app).ingest([f.event("model.call", workspace_id="ws-3f9a")])
+    app.close()
+
+    def run(*args: str, target: Path = directory) -> tuple[int, str]:
+        monkeypatch.setattr("sys.stdin", io.StringIO(base64.b64encode(key).decode() + "\n"))
+        code = cli.main(["--store", "app", "--dir", str(target), "--key-from", "stdin", *args])
+        captured = capsys.readouterr()
+        return code, captured.out + captured.err
+
+    code, out = run("status")
+    assert code == 0 and json.loads(out)["supervisor_events"] == 1  # workspace taken from the store itself
+    assert run("audit-verify")[0] == 0
+    for refused in (("ingest", str(tmp_path / "x.json")), ("restore", str(tmp_path / "x.bak")), ("backup",)):
+        code, out = run(*refused)
+        assert code == 2 and "read-only" in out
+    code, out = run("status", target=tmp_path / "missing")
+    assert code == 2 and not (tmp_path / "missing" / "supervisor.sqlite").exists()  # never creates a store
+
+
+def test_cli_reads_the_app_keychain_item(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[list[str]] = []
+
+    def fake_run(argv: list[str], **_: object) -> SimpleNamespace:
+        seen.append(argv)
+        return SimpleNamespace(returncode=0, stdout=base64.b64encode(b"\x01" * 32).decode())
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    assert cli.read_key("keychain", store="app") == b"\x01" * 32
+    assert seen[0][2:6] == ["-s", "com.metacogna.butler", "-a", "butler.supervisor.store"]
