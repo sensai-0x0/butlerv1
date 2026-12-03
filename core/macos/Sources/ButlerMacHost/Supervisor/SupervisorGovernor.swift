@@ -27,6 +27,8 @@ public struct LocalApprovalAuthenticator: ApprovalAuthenticator {
 /// What the governor needs from the runtime: run another bundle, or the default.
 public protocol BundleRuntime: AnyObject {
     @MainActor func useBundle(_ url: URL?) async throws
+    /// What the running runtime reported at hello: the only baseline Butler trusts (nil while it is not running).
+    @MainActor var activeBundleVersion: String? { get }
 }
 
 extension IntelligenceRuntimeController: BundleRuntime {}
@@ -43,6 +45,12 @@ public final class SupervisorGovernor: ObservableObject {
     public enum Failure: Error, Equatable {
         case notAwaitingApproval, repoProposal, noPassingExperiment, noApprovalKey, notConnected
         case authenticationUnavailable, nothingToRollBack, recordRefused(String)
+        /// The runtime is not running, so Butler cannot tell what a change would replace.
+        case runtimeNotReady
+        /// The proposal was drafted against a different bundle from the one Butler runs.
+        case draftedForAnotherSetup
+        /// The candidate is not exactly the baseline with the changes shown (THREAT-MODEL T7).
+        case candidateDoesNotMatch
     }
 
     /// The promotion in force, kept so a restart and a rollback know which bundle files to use.
@@ -51,6 +59,16 @@ public final class SupervisorGovernor: ObservableObject {
         public let proposalId: String
         public let deployedVersion: String
         public let rollbackTarget: String
+        /// The runtime ran its built-in default before the promotion, so a rollback restarts it on the default.
+        public var rollbackToDefault: Bool?
+    }
+
+    /// The bytes Swift checked itself before signing: what runs on promotion and what a rollback restores.
+    struct VerifiedCandidate {
+        let baselineVersion: String
+        let baseline: Data
+        let candidateVersion: String
+        let candidate: Data
     }
 
     static let activeKey = "butler.supervisor.activeDeployment"
@@ -118,14 +136,16 @@ public final class SupervisorGovernor: ObservableObject {
         guard proposal.status == "awaiting_approval" else { throw Failure.notAwaitingApproval }
         guard proposal.approvalClass != "repo" else { throw Failure.repoProposal }
         if decision == "approved", proposal.isBundle, proposal.passedExperiment == nil { throw Failure.noPassingExperiment }
+        var verified: VerifiedCandidate?
+        if decision == "approved", proposal.isBundle { verified = try await verify(proposal, client: client) }
         let authentication = try await authenticator.authenticate(reason: ButlerCopy.supervisorApprovalReason(title: proposal.title))
         let approval = try SupervisorApprovalSigner.sign(
             proposal: proposal, decision: decision, rationale: rationale, decidedAt: now(), ttlHours: 24,
             authentication: authentication, privateKey: try await approvalKey())
         var status = try await client.record(approval) ?? decision
         if decision == "approved" {
-            if proposal.isBundle {
-                status = try await promote(proposal, approval: approval, client: client)
+            if let verified {
+                status = try await promote(proposal, verified: verified, approval: approval, client: client)
             } else if proposal.approvalClass == "memory.lifecycle" {
                 let outcome = try await client.applyMemory(proposalID: proposal.id)
                 guard outcome.applied else { throw Failure.recordRefused(outcome.reason) }
@@ -134,6 +154,24 @@ public final class SupervisorGovernor: ObservableObject {
         }
         await refresh()
         return status
+    }
+
+    /// Swift's own check, before Touch ID: the proposal starts from the bundle Butler actually runs, and the
+    /// candidate is exactly that bundle with the changes the sheet shows. Bundle bytes are re-hashed on fetch.
+    func verify(_ proposal: SupervisorProposalDetail, client: SupervisorClient) async throws -> VerifiedCandidate {
+        guard let running = runtime?.activeBundleVersion else { throw Failure.runtimeNotReady }
+        guard proposal.baselineBundleVersion == running else { throw Failure.draftedForAnotherSetup }
+        guard let candidate = proposal.candidateBundleVersion else { throw Failure.candidateDoesNotMatch }
+        let baselineBytes = try await client.bundle(version: running)
+        let candidateBytes = try await client.bundle(version: candidate)
+        do {
+            try SupervisorCandidateCheck.verify(baseline: baselineBytes, candidate: candidateBytes, baselineVersion: running,
+                                                diffHash: proposal.diffHash, changes: proposal.changes)
+        } catch {
+            throw Failure.candidateDoesNotMatch
+        }
+        return VerifiedCandidate(baselineVersion: running, baseline: baselineBytes, candidateVersion: candidate,
+                                 candidate: candidateBytes)
     }
 
     private func approvalKey() async throws -> Curve25519.Signing.PrivateKey {
@@ -159,13 +197,13 @@ public final class SupervisorGovernor: ObservableObject {
         defaults.set(version.map { "\($0).json" }, forKey: Self.bundleKey)
     }
 
-    private func promote(_ proposal: SupervisorProposalDetail, approval: SupervisorApprovalDecision,
-                         client: SupervisorClient) async throws -> String {
-        guard let candidate = proposal.candidateBundleVersion,
-              let previous = active?.deployedVersion ?? proposal.baselineBundleVersion else { throw Failure.noPassingExperiment }
-        _ = try write(try await client.bundle(version: candidate), version: candidate)
-        _ = try write(try await client.bundle(version: previous), version: previous)
+    private func promote(_ proposal: SupervisorProposalDetail, verified: VerifiedCandidate,
+                         approval: SupervisorApprovalDecision, client: SupervisorClient) async throws -> String {
+        let candidate = verified.candidateVersion
+        let previous = verified.baselineVersion  // what the runtime reported running, never the Supervisor's claim
         let fallback = defaults.string(forKey: Self.bundleKey).map { String($0.dropLast(5)) }
+        _ = try write(verified.candidate, version: candidate)
+        if fallback != nil { _ = try write(verified.baseline, version: previous) }
         let record = SupervisorDeploymentRecord(
             deploymentId: "dep-" + UUID().uuidString.lowercased(), workspaceId: store.supervisorWorkspaceID,
             proposalId: proposal.id, proposalVersion: proposal.version, approvalId: approval.approvalId,
@@ -176,7 +214,8 @@ public final class SupervisorGovernor: ObservableObject {
             try await run(candidate)
             let status = try await client.record(record) ?? "monitoring"
             remember(ActiveDeployment(deploymentId: record.deploymentId, proposalId: proposal.id,
-                                      deployedVersion: candidate, rollbackTarget: previous))
+                                      deployedVersion: candidate, rollbackTarget: previous,
+                                      rollbackToDefault: fallback == nil))
             return status
         } catch {
             try? await run(fallback)  // never leave Butler on a bundle the Supervisor did not record
@@ -188,7 +227,7 @@ public final class SupervisorGovernor: ObservableObject {
     public func rollBack(trigger: String) async throws {
         guard let active else { throw Failure.nothingToRollBack }
         let client = try connected()
-        try await run(active.rollbackTarget)
+        try await run(active.rollbackToDefault == true ? nil : active.rollbackTarget)
         let record = SupervisorDeploymentRecord(
             deploymentId: "dep-" + UUID().uuidString.lowercased(), workspaceId: store.supervisorWorkspaceID,
             proposalId: active.proposalId, proposalVersion: nil, approvalId: nil, approvedDiffHash: nil,

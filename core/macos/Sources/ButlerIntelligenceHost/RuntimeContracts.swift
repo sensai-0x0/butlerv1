@@ -132,6 +132,8 @@ public struct RuntimeHelloResult: Codable, Sendable, Equatable {
     public let protocolVersion: Int
     public let runtimeVersion: String
     public let capabilities: [RuntimeModelCapabilities]
+    /// The behaviour bundle the runtime is running; the only baseline Butler trusts for promotion and rollback.
+    public var bundleVersion: String?
 }
 
 /// Streaming event union (`ModelEvent.schema.json`).

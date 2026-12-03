@@ -24,6 +24,7 @@ from butler_supervisor.storage.database import Store
 from butler_supervisor.storage.schema import TABLES
 
 BREACH_ACTION = "guardrail.breached"
+ROLLBACK_REQUESTED_ACTION = "guardrail.rollback_requested"
 NO_KEY = b"\x00" * 32  # monitoring only reads governance records; it never verifies or creates approvals
 
 
@@ -125,18 +126,27 @@ class Monitor:
         self._governance.proposals.save(self._governance.proposals_transition(proposal, "accepted", actor="supervisor"))
         return Verdict("healthy", promotion.deployment_id, window_turns=window)
 
-    def _breach(self, deployment_id: str, rule: GuardrailSpec, observed: float, window: int) -> Verdict:
+    def _audited(self, connection: Any, action: str, deployment_id: str) -> bool:
         audit = TABLES["audit_events"]
+        return connection.execute(select(audit.c.audit_id).where(
+            audit.c.action == action, audit.c.target_id == deployment_id).limit(1)).first() is not None
+
+    def _audit(self, connection: Any, action: str, deployment_id: str, reason: str) -> None:
+        AuditLog(self._store, self._clock).append(
+            connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR, action=action,
+            target_type="deployment", target_id=deployment_id, correlation_id=deployment_id,
+            outcome="success", reason=reason)
+
+    def _breach(self, deployment_id: str, rule: GuardrailSpec, observed: float, window: int) -> Verdict:
+        """The breach is audited once. The rollback is asked for on every check until Butler.app accepts it, so a
+        request lost to a busy or restarting host is retried while the promotion is still being monitored."""
         with self._store.engine.begin() as connection:
-            seen = connection.execute(select(audit.c.audit_id).where(
-                audit.c.action == BREACH_ACTION, audit.c.target_id == deployment_id).limit(1)).first()
-            if seen is None:
-                AuditLog(self._store, self._clock).append(
-                    connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR, action=BREACH_ACTION,
-                    target_type="deployment", target_id=deployment_id, correlation_id=deployment_id,
-                    outcome="success", reason=f"{rule.metric} {rule.comparator} {rule.threshold}")
+            if not self._audited(connection, BREACH_ACTION, deployment_id):
+                reason = f"{rule.metric} {rule.comparator} {rule.threshold}"
+                self._audit(connection, BREACH_ACTION, deployment_id, reason)
+            accepted_before = self._audited(connection, ROLLBACK_REQUESTED_ACTION, deployment_id)
         requested = False
-        if seen is None and self._host_call is not None and self._policy.allows(self._mode, "request_rollback"):
+        if not accepted_before and self._host_call is not None and self._policy.allows(self._mode, "request_rollback"):
             try:
                 result = self._host_call("host.rollback.request", {
                     "deployment_id": deployment_id, "metric": rule.metric, "observed": round(observed, 6),
@@ -144,5 +154,9 @@ class Monitor:
                 requested = result.get("status") == "accepted"
             except HostCallError:
                 requested = False
+            if requested:
+                with self._store.engine.begin() as connection:
+                    if not self._audited(connection, ROLLBACK_REQUESTED_ACTION, deployment_id):
+                        self._audit(connection, ROLLBACK_REQUESTED_ACTION, deployment_id, "accepted by Butler.app")
         return Verdict("breach", deployment_id, rule.metric, observed, rule.threshold, window, requested)
 

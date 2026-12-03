@@ -40,7 +40,11 @@ public enum SupervisorApprovalSigner {
 /// The parts of a proposal the review sheet shows and governance needs, read defensively from the Supervisor's
 /// (untrusted) `supervisor.proposal.show` result. Anything malformed makes the whole detail unreadable.
 public struct SupervisorProposalDetail: Sendable, Equatable {
-    public struct Change: Sendable, Equatable { public let op, path, value: String }
+    public struct Change: Sendable, Equatable {
+        public let op, path, value: String
+        /// The value exactly as the Supervisor sent it (null when absent), for Swift's own candidate check.
+        public let raw: JSONValue
+    }
     public struct FindingSummary: Sendable, Equatable { public let title, status, epistemicStatus: String; public let confidence: Double }
     public struct Metric: Sendable, Equatable { public let name: String; public let baseline, candidate: Double }
     public struct Experiment: Sendable, Equatable {
@@ -92,7 +96,7 @@ public struct SupervisorProposalDetail: Sendable, Equatable {
         }
         changes = Self.objects(p["proposed_changes"]).compactMap { c in
             guard let op = c["op"]?.stringValue, let path = c["path"]?.stringValue else { return nil }
-            return Change(op: op, path: path, value: c["value"].map(Self.describe) ?? "")
+            return Change(op: op, path: path, value: c["value"].map(Self.describe) ?? "", raw: c["value"] ?? .null)
         }
         benefits = Self.strings(p["expected_benefits"])
         risks = Self.strings(p["expected_risks"])

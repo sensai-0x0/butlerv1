@@ -64,6 +64,8 @@ from butler_supervisor.storage.schema import TABLES
 
 MAX_EVENTS_PER_BATCH = 100
 LATER_PHASES: set[str] = set()
+# Methods that can make their own host call (model calls, rollback requests); refused while one is outstanding.
+CALLS_THE_HOST = frozenset({"supervisor.hello", "supervisor.reflect", "supervisor.maintain"})
 OPEN_FINDING_STATUSES = ("identified", "investigating", "substantiated")
 
 
@@ -93,6 +95,7 @@ class SupervisorServer:
         self._reader: BinaryIO | None = None
         self._writer: BinaryIO | None = None
         self._host_calls = 0
+        self._waiting = 0  # host calls in progress; requests that could make their own are refused meanwhile
         self.handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "supervisor.hello": self._hello, "supervisor.ingest": self._ingest,
             "supervisor.status": self._status, "supervisor.reflect": self._reflect,
@@ -151,6 +154,9 @@ class SupervisorServer:
             if handler is None:
                 code = "not_allowed" if envelope.method in LATER_PHASES else "invalid_request"
                 raise MethodError(code, f"{envelope.method} is not available in this build")
+            if self._waiting and envelope.method in CALLS_THE_HOST:
+                # One host call at a time: a nested one would wait on a reply the outer call might consume.
+                raise MethodError("conflict", "waiting on Butler.app; try again shortly", retryable=True)
             result = handler(envelope.params or {})
         except MethodError as error:
             return self._reply(envelope.id, error=error.payload)
@@ -182,6 +188,14 @@ class SupervisorServer:
         call_id = f"h-{self._host_calls}"
         request = SupervisorEnvelope(protocol_version=PROTOCOL_VERSION, id=call_id, method=method, params=checked)
         write_frame(self._writer, request.model_dump_json(exclude_none=True).encode())
+        self._waiting += 1
+        try:
+            return self._await_reply(call_id, result_model)
+        finally:
+            self._waiting -= 1
+
+    def _await_reply(self, call_id: str, result_model: Any) -> dict[str, Any]:
+        assert self._reader is not None and self._writer is not None
         while True:
             body = read_frame(self._reader)
             if body is None:
@@ -213,8 +227,8 @@ class SupervisorServer:
         return self.session
 
     def _hello(self, params: dict[str, Any]) -> dict[str, Any]:
-        if self.reflecting:
-            raise MethodError("conflict", "a reflection is running")
+        if self.reflecting or self.maintaining:
+            raise MethodError("conflict", "a reflection or prune is running", retryable=True)
         try:
             hello = HelloParams.model_validate(params)
         except ValidationError as error:
@@ -238,7 +252,9 @@ class SupervisorServer:
         outcome = EventStore(session.store, self.clock).ingest(events)
         due = due_sessions(session.store, events, self.policy, session.mode, self.clock) if outcome.accepted else ()
         if outcome.accepted:
-            Monitor(session.store, self.policy, session.mode, self.host_call, self.clock).check()
+            # Inside another host call the rollback request waits for the next ingest (the monitor retries it).
+            host = None if self._waiting else self.host_call
+            Monitor(session.store, self.policy, session.mode, host, self.clock).check()
         return IngestResult(accepted=outcome.accepted, duplicates=outcome.duplicates,
                             dead_lettered=outcome.dead_lettered, reflect_due=due).model_dump(mode="json")
 
@@ -248,8 +264,8 @@ class SupervisorServer:
             request = ReflectParams.model_validate(params)
         except ValidationError as error:
             raise MethodError("invalid_request", "bad reflect params") from error
-        if self.reflecting:
-            raise MethodError("conflict", "a reflection is already running", retryable=True)
+        if self.reflecting or self.maintaining:
+            raise MethodError("conflict", "a reflection or prune is already running", retryable=True)
         self.reflecting = True
         try:
             reflector = Reflector(session.store, self.policy, session.mode, self.host_call, self.clock)
@@ -345,8 +361,8 @@ class SupervisorServer:
         request = self._params("supervisor.maintain", params)
         if not self.policy.allows(session.mode, "write_supervisor_memory"):
             raise MethodError("not_allowed", f"mode {session.mode} does not allow maintaining supervisor memory")
-        if self.maintaining:
-            raise MethodError("conflict", "a prune is already running", retryable=True)
+        if self.maintaining or self.reflecting:
+            raise MethodError("conflict", "a prune or reflection is already running", retryable=True)
         self.maintaining = True
         try:
             host = MemAgentHost(host_call=self.host_call, policy=self.policy, mode=session.mode)

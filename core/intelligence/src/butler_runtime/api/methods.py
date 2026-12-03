@@ -57,13 +57,17 @@ class HelloResult(WireModel):
     protocol_version: int = Field(ge=1)
     runtime_version: str = Field(min_length=1, max_length=32)
     capabilities: tuple[ModelCapabilities, ...] = Field(max_length=16)
+    bundle_version: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     def to_wire(self) -> dict[str, Any]:
-        return {
+        wire: dict[str, Any] = {
             "protocolVersion": self.protocol_version,
             "runtimeVersion": self.runtime_version,
             "capabilities": [c.to_wire() for c in self.capabilities],
         }
+        if self.bundle_version is not None:
+            wire["bundleVersion"] = self.bundle_version
+        return wire
 
 
 class GenerateParams(WireModel):

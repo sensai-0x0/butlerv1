@@ -83,7 +83,7 @@ struct SettingsSection: View {
             if let supervisor = viewModel.supervisor {
                 SupervisorSettingsCard(supervisor: supervisor, cloudEnabled: viewModel.cloudInferenceEnabled)
                 if let governor = supervisor.governor, supervisor.enabled {
-                    SupervisorReviewCard(governor: governor)
+                    SupervisorReviewCard(governor: governor, governed: supervisor.autonomy == .governed)
                 }
             }
 
