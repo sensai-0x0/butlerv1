@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import text
 
 import factories as f
+from butler_supervisor.application.proposals import transition
 from butler_supervisor.domain.governance import ApprovalDecision
 from butler_supervisor.domain.lifecycle import MemoryLifecycle
 from butler_supervisor.domain.links import NodeType
@@ -66,6 +67,8 @@ def _approve(store: Store, clock, pid: str, signer, **overrides: object) -> None
     if "signature" not in overrides:
         fields["signature"] = signature
     RecordStore(store, clock).add_approval(ApprovalDecision.model_validate(fields))
+    if fields["decision"] == "approved":  # as Butler.app records it: the proposal moves to approved
+        RecordStore(store, clock).save(transition(proposal, "approved", from_us(now), actor="person"))
 
 
 def _memory(store: Store, memory_id: str = HYP) -> SupervisorMemoryRecord:
@@ -103,8 +106,8 @@ def test_an_approved_promotion_creates_semantic_memory(store: Store, clock, sign
     ({"signature": f.SIG}, "signature does not verify"),
     ({"signing_key_id": "f" * 64}, "unknown signing key"),
     ({"decision": "rejected"}, "not approved"),
-    ({"diff_hash": "0" * 64}, "approval does not match the proposal"),
-    ({"approval_class": "bundle.low"}, "approval does not match the proposal"),
+    ({"diff_hash": "0" * 64}, "the decision is not about this version of the proposal"),
+    ({"approval_class": "bundle.low"}, "the decision is not about this version of the proposal"),
 ])
 def test_unverified_approvals_change_nothing(store: Store, clock, signer, overrides, reason) -> None:
     pid = _proposal(store, clock)
@@ -123,7 +126,7 @@ def test_expired_and_missing_approvals_are_refused(store: Store, clock, signer) 
     assert apply_approved(store, pid, signer[1], clock=clock).reason == "no approval for this proposal version"
     _approve(store, clock, pid, signer)
     clock.now += 2 * DAY_US
-    assert apply_approved(store, pid, signer[1], clock=clock).reason == "approval expired"
+    assert apply_approved(store, pid, signer[1], clock=clock).reason == "the decision is not valid now"
 
 
 def test_memory_that_moved_after_the_proposal_is_not_changed(store: Store, clock, signer) -> None:

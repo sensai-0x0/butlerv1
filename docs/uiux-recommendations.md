@@ -1,6 +1,6 @@
 # UI and UX recommendations
 
-An evaluation of Butler's interface as of the Glass & Enso overhaul (December 2026), and the rules that should outlive it. Part 1 is the durable part: principles that hold whatever the next visual language is. Part 2 judges the two shipped surfaces against them. Part 3 is the work, in order.
+An evaluation of Butler's interface as of the Glass & Enso overhaul (December 2026), and the rules that should outlive it. The token and component reference is [`design/design-system.md`](../design/design-system.md); a portable description of the style is [`design/styles.md`](../design/styles.md). Part 1 is the durable part: principles that hold whatever the next visual language is. Part 2 judges the two shipped surfaces against them. Part 3 is the work, in order.
 
 Butler's interface has one job: **notice what a person repeats and offer the next step at the right moment, then get out of the way.** Everything below serves that sentence. A design choice that makes Butler more visible, more busy or more clever without making that job easier is a regression, however good it looks.
 

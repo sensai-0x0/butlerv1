@@ -335,12 +335,12 @@ Security, UX and architecture reviews ran on the slice. Their critical and high 
 
 ### Known gaps, closed after S9
 
-The reviews' medium findings were fixed in a later wave (`feat/supervisor-known-gaps`, and `fix/supervisor-maintenance-gaps` for the memory items):
+The reviews' medium findings were fixed in a later wave (`fix/supervisor-maintenance-gaps` for the memory items, then `feat/supervisor-known-gaps`):
 - **Crash recovery.** `Store.unit_of_work` makes multi-record writes atomic: an approval with its move, a deployment with its moves, a memory apply with its acceptance, and a reflection with its findings and episode. An unexpected error answers `internal` (retryable) and the server keeps serving; only the method and the error class are logged. A store migrated by a newer build is refused with a clear reason and left untouched.
 - **Stacked promotions.** Candidates start from the active bundle, and no bundle change is drafted while another is still being monitored.
 - **Bundle scope.** Each class's scope, and `policy.json`'s `refusedChangeAreas`, are enforced when a proposal is drafted, when a promotion is recorded, and by Swift before signing. Tier choices are limited to shipped models (runtime) and models Butler already runs (Swift). `supervise.*` profiles are fixed, and supervision can only rise.
 - **Swift-side limits.** `SupervisorCallBudget` caps `host.model.generate` per UTC day in Swift.
-- **Binding.** A proposal's version rises with each review round, and every new approval signs its workspace. Memory amendments bind their text through a content-hash id, and `maintenance/apply.py` reuses the governance check with the TTL cap and requires `approved` (both on `fix/supervisor-maintenance-gaps`).
+- **Binding.** A proposal's version rises with each review round, and every new approval signs its workspace. Memory amendments bind their text through a content-hash id, and `maintenance/apply.py` reuses the governance check with the TTL cap and requires `approved`.
 - **UX.** Undo works with the Supervisor off; each autonomy mode is explained; `host.approval.request` raises a visible cue.
 - **Docs.** ADR-0022 and ADR-0023 carry implementation notes: guardrails are now fixed at approval (store revision 0004), and the normative, task-state and promoted-bundle procedural writers are marked as not built.
 

@@ -3,28 +3,28 @@
 The Supervisor never approves. Butler.app records an `approval_decisions` row after Touch ID (S7). Before
 changing anything, this module verifies that row itself:
 - decision "approved", for this proposal's version, approval class and diff hash;
-- not expired;
+- valid now, and not valid for longer than policy allows for memory.lifecycle;
+- the proposal itself moved to `approved` (Butler.app records the decision before asking to apply);
 - signed by the known key: `signing_key_id` = SHA-256 of the raw Ed25519 public key from `supervisor.hello`, and
   the Ed25519 signature over `ApprovalDecision.signing_payload()` must verify.
 It then checks that the memory row is still at the revision the proposal was drafted against, and that the move is
-legal. Applying writes new revisions and links (nothing is edited) and one audit entry. Every refusal is audited
-too, with the reason; content is never written to the audit trail.
+legal. An amendment must still hash to its id, so the text applied is the text the person approved. Applying
+writes new revisions and links (nothing is edited) and one audit entry. Every refusal is audited too, with the
+reason; content is never written to the audit trail.
 """
 
 from __future__ import annotations
 
-import base64
-import binascii
 import json
 import re
 from dataclasses import dataclass
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from sqlalchemy import select
 
-from butler_supervisor.domain.amendments import AmendmentStatus
-from butler_supervisor.domain.governance import ApprovalDecision, signing_key_id  # shared with Swift (S7)
+from butler_supervisor.application.governance import approval_problem
+from butler_supervisor.application.policy import DEFAULT_TTL_HOURS
+from butler_supervisor.domain.amendments import AmendmentStatus, amendment_content_id
+from butler_supervisor.domain.governance import ApprovalDecision, signing_key_id  # noqa: F401  (re-exported; shared with Swift, S7)
 from butler_supervisor.domain.lifecycle import MemoryLifecycle, can_move
 from butler_supervisor.domain.links import LinkRelation, MemoryLink, NodeType
 from butler_supervisor.domain.memory import MemoryType, SourceRecord, SupervisorMemoryRecord
@@ -33,7 +33,7 @@ from butler_supervisor.domain.proposals import ImprovementProposal
 from butler_supervisor.maintenance.fast import HYPOTHESIS_TTL_US
 from butler_supervisor.storage.amendments import Amendments
 from butler_supervisor.storage.audit import AuditLog
-from butler_supervisor.storage.clock import Clock, from_us, system_clock, to_us
+from butler_supervisor.storage.clock import Clock, from_us, system_clock
 from butler_supervisor.storage.database import Store
 from butler_supervisor.storage.memory_links import MemoryLinks
 from butler_supervisor.storage.records import RecordStore
@@ -74,30 +74,21 @@ def _approval(store: Store, proposal: ImprovementProposal) -> ApprovalDecision |
     return None if row is None else ApprovalDecision.model_validate(json.loads(row))
 
 
-def _signature_ok(approval: ApprovalDecision, public_key: bytes) -> bool:
-    try:
-        Ed25519PublicKey.from_public_bytes(public_key).verify(
-            base64.b64decode(approval.signature, validate=True), approval.signing_payload())
-    except (InvalidSignature, ValueError, binascii.Error):
-        return False
-    return True
+def verify_approval(approval: ApprovalDecision, proposal: ImprovementProposal, public_key: bytes, now_us: int,
+                    ttl_hours: int = DEFAULT_TTL_HOURS[MEMORY_CLASS]) -> str | None:
+    """None when the approval authorises this exact proposal now; otherwise the reason it does not.
 
-
-def verify_approval(approval: ApprovalDecision, proposal: ImprovementProposal, public_key: bytes,
-                    now_us: int) -> str | None:
-    """None when the approval authorises this exact proposal now; otherwise the reason it does not."""
+    The same checks Butler.app's decision passed when it was recorded (`application.governance`), run again at
+    apply time, plus: the decision approves, and the proposal has moved to `approved`.
+    """
     if approval.decision != "approved":
         return "not approved"
-    if (approval.approval_class != MEMORY_CLASS or approval.proposal_version != proposal.version
-            or approval.diff_hash != proposal.proposed_diff_hash):
-        return "approval does not match the proposal"
-    if not to_us(approval.decided_at) <= now_us < to_us(approval.expires_at):
-        return "approval expired"
-    if len(public_key) != 32 or approval.signing_key_id != signing_key_id(public_key):
-        return "unknown signing key"
-    if not _signature_ok(approval, public_key):
-        return "signature does not verify"
-    return None
+    if approval.approval_class != MEMORY_CLASS:
+        return "the decision is not about this version of the proposal"
+    if proposal.status != "approved":
+        return f"a {proposal.status} proposal has not been approved"
+    as_awaiting = proposal.model_copy(update={"status": "awaiting_approval"})  # the state it was decided in
+    return approval_problem(approval, as_awaiting, public_key, now_us, ttl_hours)
 
 
 def _plan(proposal: ImprovementProposal) -> _Plan | None:
@@ -123,9 +114,11 @@ def _plan(proposal: ImprovementProposal) -> _Plan | None:
 
 
 class MemoryChanges:
-    def __init__(self, store: Store, public_key: bytes, clock: Clock = system_clock) -> None:
+    def __init__(self, store: Store, public_key: bytes, clock: Clock = system_clock,
+                 ttl_hours: int = DEFAULT_TTL_HOURS[MEMORY_CLASS]) -> None:
         self._store = store
         self._key = public_key
+        self._ttl_hours = ttl_hours
         self._clock = clock
         self._records = RecordStore(store, clock)
         self._links = MemoryLinks(store, clock)
@@ -141,7 +134,7 @@ class MemoryChanges:
             return ApplyResult(proposal_id, False, "already applied")
         approval = _approval(self._store, proposal)
         reason = ("no approval for this proposal version" if approval is None
-                  else verify_approval(approval, proposal, self._key, self._clock()))
+                  else verify_approval(approval, proposal, self._key, self._clock(), self._ttl_hours))
         plan = _plan(proposal) if reason is None else None
         if reason is None and plan is None:
             reason = "proposal changes are not a memory lifecycle change"
@@ -176,6 +169,8 @@ class MemoryChanges:
         amendment = Amendments(self._store).latest(amendment_id)
         if amendment is None or amendment.memory_id != plan.memory_id:
             return "the amendment is not for this memory"
+        if amendment_content_id(amendment) != amendment_id:
+            return "the amendment text is not what was approved"
         wanted = AmendmentStatus.PROPOSED if operation == "amendment" else AmendmentStatus.APPLIED
         if amendment.status is not wanted:
             return "the amendment is no longer proposed" if operation == "amendment" else \
@@ -238,5 +233,7 @@ class MemoryChanges:
                                after_hash=proposal.proposed_diff_hash)
 
 
-def apply_approved(store: Store, proposal_id: str, public_key: bytes, *, clock: Clock = system_clock) -> ApplyResult:
-    return MemoryChanges(store, public_key, clock).apply(proposal_id)
+def apply_approved(store: Store, proposal_id: str, public_key: bytes, *, clock: Clock = system_clock,
+                   ttl_hours: int = DEFAULT_TTL_HOURS[MEMORY_CLASS]) -> ApplyResult:
+    """`ttl_hours` is policy's longest allowed approval for memory.lifecycle (the server passes its policy's)."""
+    return MemoryChanges(store, public_key, clock, ttl_hours).apply(proposal_id)

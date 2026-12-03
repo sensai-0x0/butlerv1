@@ -19,7 +19,7 @@ from typing import Any, Literal
 from pydantic import Field, ValidationError, model_validator
 
 from butler_supervisor.domain.memory import SupervisorMemoryRecord
-from butler_supervisor.domain.primitives import Id, StrictModel, Timestamp, Unit, Workspace
+from butler_supervisor.domain.primitives import Id, StrictModel, Timestamp, Unit, Workspace, sha256_hex
 
 MAX_TITLE = 200
 MAX_SUMMARY = 2000
@@ -70,6 +70,17 @@ class MemoryAmendment(StrictModel):
         if self.title is None and self.summary is None and self.confidence is None:
             raise ValueError("an amendment that changes nothing is not an amendment")
         return self
+
+
+
+def amendment_content_id(amendment: MemoryAmendment) -> str:
+    """The id is the hash of what the amendment changes and where: approving the id approves the text.
+
+    A rerun that writes the same text gets the same id; any later change to the text no longer matches its id.
+    """
+    content = {"memory_id": amendment.memory_id, "base_revision": amendment.base_revision,
+               "title": amendment.title, "summary": amendment.summary, "confidence": amendment.confidence}
+    return "amd-" + sha256_hex(content)[:32]
 
 
 @dataclass(frozen=True)

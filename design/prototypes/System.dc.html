@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glass and Enso design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#4A6656}a:hover{color:#2F4437}
+.sys{width:1280px;height:820px;box-sizing:border-box;padding:56px 64px;background:#EEF1EF;color:#1C231F;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;gap:40px}
+.sys h1{margin:0;font-size:34px;font-weight:600;letter-spacing:-.02em}
+.sys .lede{margin:6px 0 0;font-size:15px;color:#56615A;max-width:60ch;line-height:1.5}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:56px;flex:1}
+.col{display:flex;flex-direction:column;gap:18px}
+.col h2{margin:0;font-size:13px;font-weight:600}
+.col p.rule{margin:-10px 0 0;font-size:12px;color:#56615A;line-height:1.5}
+.pm{display:flex;align-items:center;gap:14px}
+.pm div{display:flex;flex-direction:column;gap:1px}
+.pm b{font-size:13px;font-weight:500}
+.pm span{font-size:11px;color:#56615A}
+.arc{fill:none;stroke-width:2.3;stroke-linecap:round}
+.sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chip{border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-height:44px;justify-content:flex-end}
+.chip b{font-size:12px;font-weight:600}
+.chip span{font-size:10px;opacity:.85}
+.ts{display:flex;align-items:baseline;gap:14px;border-top:1px solid rgba(28,35,31,.1);padding-top:6px}
+.ts i{font-style:normal;width:28px;font-size:10px;color:#56615A;font-variant-numeric:tabular-nums}
+.curve{display:flex;flex-direction:column;gap:6px}
+.curve span{font-size:11px;color:#56615A}
+.wm{display:flex;flex-direction:column;gap:7px}
+.wb{height:22px;border-radius:6px;background:rgba(74,102,86,.16);display:flex;align-items:center;padding:0 8px;font-size:11px;font-variant-numeric:tabular-nums;box-sizing:border-box;white-space:nowrap}
+.wb.x{background:rgba(74,102,86,.30)}
+.wb.r{background:rgba(181,65,47,.16)}
+.dir{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.dir div{display:flex;gap:10px;align-items:center}
+.dir svg{flex:none;color:#4A6656}
+</style>
+</helmet>
+<div class="sys">
+  <header>
+    <h1>Glass &amp; Enso</h1>
+    <p class="lede">One pane of glass that stays quiet until it has something to offer. The enso is the only thing that moves on its own, and colour appears only when Butler has something for you.</p>
+  </header>
+
+  <div class="cols">
+    <section class="col">
+      <h2>Presence</h2>
+      <p class="rule">The same mark sits in the menu bar, the panel header and the Chrome toolbar.</p>
+      <div class="pm"><svg width="44" height="44" viewBox="0 0 24 24" role="img" aria-label="Dormant mark"><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" stroke="rgba(28,35,31,.42)" stroke-dasharray="74 100" transform="rotate(-110 12 12)"></circle></svg><div><b>Listening</b><span>An open ring at 40%. Nothing to say.</span></div></div>
+      <div class="pm"><svg width="44" height="44" viewBox="0 0 24 24" role="img" aria-label="Aware mark"><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" stroke="#56615A" stroke-dasharray="90 100" transform="rotate(-40 12 12)"></circle></svg><div><b>Noticed</b><span>The ring nearly closes and turns while Butler checks.</span></div></div>
+      <div class="pm"><svg width="44" height="44" viewBox="0 0 24 24" role="img" aria-label="Offering mark"><circle class="arc" cx="12" cy="12" r="8.5" stroke="#4A6656"></circle><circle cx="12" cy="12" r="2.6" fill="#4A6656"></circle></svg><div><b>Offering</b><span>A closed enso ring that pulses once, then holds.</span></div></div>
+      <div class="pm"><svg width="44" height="44" viewBox="0 0 24 24" role="img" aria-label="Recording mark"><circle class="arc" cx="12" cy="12" r="8.5" stroke="#B5412F"></circle><circle cx="12" cy="12" r="2.6" fill="#B5412F"></circle></svg><div><b>Recording</b><span>A red ring that breathes while you teach a routine.</span></div></div>
+      <div class="pm"><svg width="44" height="44" viewBox="0 0 24 24" role="img" aria-label="Paused mark"><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" stroke="#A35A00" stroke-dasharray="58 100" transform="rotate(-110 12 12)"></circle></svg><div><b>Paused</b><span>A wide amber gap. Butler observes nothing.</span></div></div>
+    </section>
+
+    <section class="col">
+      <h2>Colour is a signal</h2>
+      <p class="rule">Surfaces are macOS materials. Chrome uses the near-opaque fallback with the same rim.</p>
+      <div class="sw">
+        <div class="chip" style="background: #4A6656; color: #FFFFFF"><b>Enso</b><span>#4A6656 / #8FB09B. Offer, on, yes</span></div>
+        <div class="chip" style="background: #B5412F; color: #FFFFFF"><b>Record</b><span>#B5412F / #E2705B. Teaching only</span></div>
+        <div class="chip" style="background: #A35A00; color: #FFFFFF"><b>Amber</b><span>#A35A00 / #F0A44B. Paused</span></div>
+        <div class="chip" style="background: #B3261E; color: #FFFFFF"><b>Danger</b><span>#B3261E / #F2786C. Delete</span></div>
+        <div class="chip" style="background: rgba(246,248,247,.9); box-shadow: inset 0 0 0 .5px rgba(28,35,31,.2)"><b>Glass</b><span>.popover material, 72% fallback</span></div>
+        <div class="chip" style="background: #1C231F; color: #E9EEEA"><b>Ink</b><span>#1C231F / #E9EEEA, secondary #56615A</span></div>
+      </div>
+      <h2 style="margin-top: 10px">Type, SF Pro only</h2>
+      <div>
+        <div class="ts"><i>16</i><span style="font-size: 16px; font-weight: 500; letter-spacing: -.01em">When you save orders.ts, open client.ts</span></div>
+        <div class="ts"><i>14</i><span style="font-size: 14px; font-weight: 600">Open client.ts</span></div>
+        <div class="ts"><i>13</i><span style="font-size: 13px">Routines, toggles, titles</span></div>
+        <div class="ts"><i>12</i><span style="font-size: 12px">Reasons, body text, buttons</span></div>
+        <div class="ts"><i>11</i><span style="font-size: 11px; color: #56615A">Secondary lines and status</span></div>
+        <div class="ts"><i>10</i><span style="font-size: 10px; color: #56615A; font-variant-numeric: tabular-nums">Counts 1 2 3, tabular</span></div>
+      </div>
+    </section>
+
+    <section class="col">
+      <h2>Motion answers you</h2>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+        <div class="curve"><svg viewBox="-4 0 248 110" width="100%" role="img" aria-label="Movement spring curve"><line x1="0" y1="20" x2="240" y2="20" stroke="rgba(28,35,31,.15)" stroke-dasharray="3 3"></line><polyline fill="none" stroke="#4A6656" stroke-width="2.5" stroke-linejoin="round" points="0.0,100.0 10.9,93.7 21.8,80.4 32.7,65.5 43.6,52.0 54.5,41.0 65.5,32.8 76.4,27.1 87.3,23.4 98.2,21.1 109.1,19.9 120.0,19.3 130.9,19.1 141.8,19.2 152.7,19.3 163.6,19.5 174.5,19.6 185.5,19.7 196.4,19.8 207.3,19.9 218.2,20.0 229.1,20.0 240.0,20.0"></polyline></svg><span>Move: response .35, damping .82. Views, width, sheets.</span></div>
+        <div class="curve"><svg viewBox="-4 0 248 110" width="100%" role="img" aria-label="Pop spring curve"><line x1="0" y1="20" x2="240" y2="20" stroke="rgba(28,35,31,.15)" stroke-dasharray="3 3"></line><polyline fill="none" stroke="#4A6656" stroke-width="2.5" stroke-linejoin="round" points="0.0,100.0 10.4,92.5 20.9,76.0 31.3,57.4 41.7,40.8 52.2,28.0 62.6,19.7 73.0,15.1 83.5,13.4 93.9,13.6 104.3,14.8 114.8,16.4 125.2,17.8 135.7,19.0 146.1,19.8 156.5,20.3 167.0,20.5 177.4,20.6 187.8,20.5 198.3,20.4 208.7,20.2 219.1,20.1 229.6,20.0 240.0,20.0"></polyline></svg><span>Pop: response .30, damping .62. Toggles, presses, toasts.</span></div>
+      </div>
+      <div class="dir">
+        <div><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>Going deeper slides in from the right</div>
+        <div><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"></path></svg>Decisions rise from the bottom as sheets</div>
+        <div><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"></path></svg>More room widens the panel</div>
+        <div><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 8h10"></path></svg>Reduce Motion: 120 ms crossfades, no rotation</div>
+      </div>
+      <h2 style="margin-top: 6px">Room grows with the work</h2>
+      <div class="wm">
+        <div class="wb" style="width: 30%">380 Mac panel</div>
+        <div class="wb" style="width: 52%">380 + 280 Why?</div>
+        <div class="wb x" style="width: 50%">640 Goal or teaching</div>
+        <div class="wb x" style="width: 100%">Focus fills the screen</div>
+        <div class="wb" style="width: 27%; margin-top: 6px">340 Chrome popup</div>
+        <div class="wb r" style="width: 47%">600 Chrome while recording</div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

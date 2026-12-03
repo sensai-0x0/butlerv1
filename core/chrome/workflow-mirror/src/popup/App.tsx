@@ -5,9 +5,8 @@ import type { SettingsPatch } from '@/core/settings';
 import { COPY } from '@/ui/copy.generated';
 import { SPRING } from '@/ui/tokens';
 import { BuildingPanel, RecordingColumn } from './BuildingPanel';
-import { EnsoMark } from './EnsoMark';
 import { Footer } from './Footer';
-import { Block, ToastLayer } from './GlassParts';
+import { Block, PopupHeader, ToastLayer } from './GlassParts';
 import { Home } from './Home';
 import { ModeDial } from './ModeDial';
 import type { Direction } from './navigation';
@@ -141,15 +140,7 @@ function Shell({ view }: { view: PresenceView }) {
 
   return (
     <div ref={rootRef} tabIndex={-1} onKeyDown={onShortcut} className="relative flex flex-col outline-none">
-      <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-[var(--g-line)] px-3.5">
-        <EnsoMark state={presence.state} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold">Butler</p>
-          <p className="truncate text-[11px] text-muted" aria-live="polite">
-            {presence.status}
-          </p>
-        </div>
-      </header>
+      <PopupHeader state={presence.state} status={presence.status} />
 
       <div className="flex min-h-[240px]">
         <main className="relative w-[340px] shrink-0 overflow-hidden">

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Butler Chrome popup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#4A6656}a:hover{color:#2F4437}
+.cx{--spring:linear(0, .0787, .2456, .4313, .6, .7369, .8394, .911, .9578, .9861, 1.0016, 1.0088, 1.011, 1.0106, 1.0088, 1.0068, 1.0048, 1.0032, 1.002, 1.0011, 1.0006, 1.0002, 1);--pop:linear(0, .0936, .2996, .5325, .7406, .8995, 1.0043, 1.0613, 1.0823, 1.0799, 1.0649, 1.0456, 1.0272, 1.0124, 1.0022, .9961, .9935, .9931, .9941, .9956, .9972, .9986, .9996, 1);position:relative;width:760px;height:640px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;font-size:13px;-webkit-font-smoothing:antialiased;color:var(--ink)}
+.light{--fallback:rgba(242,244,243,.96);--ink:#1C231F;--ink2:#56615A;--line:rgba(28,35,31,.10);--rim:rgba(255,255,255,.7);--enso:#4A6656;--enso-tint:rgba(74,102,86,.13);--record:#B5412F;--record-tint:rgba(181,65,47,.10);--on-enso:#FFFFFF;--hover:rgba(28,35,31,.06);--idle:rgba(28,35,31,.42);--page:#FFFFFF;--chrome:#E9ECEA;--pg-line:rgba(28,35,31,.08)}
+.dark{--fallback:rgba(28,36,32,.96);--ink:#E9EEEA;--ink2:#A3AFA7;--line:rgba(233,238,234,.10);--rim:rgba(255,255,255,.10);--enso:#8FB09B;--enso-tint:rgba(143,176,155,.17);--record:#E2705B;--record-tint:rgba(226,112,91,.14);--on-enso:#17201B;--hover:rgba(233,238,234,.07);--idle:rgba(233,238,234,.5);--page:#181D1A;--chrome:#222925;--pg-line:rgba(233,238,234,.07)}
+.bwin{position:absolute;inset:0;background:var(--page)}
+.bbar{height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.addr{flex:1;height:28px;border-radius:14px;background:var(--page);display:flex;align-items:center;padding:0 14px;font-size:12px;color:var(--ink2)}
+.ext{all:unset;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:default}
+.ext:hover,.ext.on{background:var(--hover)}
+.ext:focus-visible,.ib:focus-visible,.row:focus-visible,.btn:focus-visible,.sw:focus-visible,.seg button:focus-visible,.back:focus-visible{outline:2px solid var(--enso);outline-offset:2px}
+.pg{padding:36px 56px;display:flex;flex-direction:column;gap:14px}
+.pgl{height:10px;border-radius:5px;background:var(--pg-line)}
+.pop{position:absolute;top:50px;right:10px;width:340px;height:520px;border-radius:12px;background:var(--fallback);box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 .5px var(--rim),0 0 0 .5px rgba(0,0,0,.18),0 18px 48px rgba(0,0,0,.24);display:flex;flex-direction:column;overflow:hidden;transform-origin:calc(100% - 20px) 0;transition:opacity .2s ease,transform .36s var(--pop),width .52s var(--spring),height .52s var(--spring)}
+.pbody{flex:1;display:flex;min-height:0}
+.recp{flex:none;overflow:hidden;border-left:1px solid var(--line);background:var(--record-tint);transition:width .52s var(--spring)}
+.recp-in{width:260px;height:100%;box-sizing:border-box;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.recp-in b{font-size:13px;font-weight:600}
+.recp-in p{margin:0;font-size:11px;color:var(--ink2);line-height:1.45}
+.rm .recp{transition-duration:.12s !important;transition-timing-function:ease !important}
+.phead{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;border-bottom:1px solid var(--line)}
+.ptitle{flex:1;display:flex;flex-direction:column;gap:1px}
+.ptitle b{font-size:13px;font-weight:600}
+.ptitle span{font-size:11px;color:var(--ink2)}
+.stack{width:340px;flex:none;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;display:flex;flex-direction:column;overflow:auto;transition-property:transform,opacity,visibility;transition-duration:.48s,.26s,0s;transition-timing-function:var(--spring),ease,linear}
+.seg{margin:12px 14px 4px;height:30px;border-radius:8px;background:var(--hover);position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg i{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:6px;background:var(--page);box-shadow:0 1px 3px rgba(0,0,0,.14);transition:transform .45s var(--pop)}
+.dark .seg i{background:#36403A}
+.seg button{all:unset;position:relative;z-index:1;text-align:center;font-size:12px;font-weight:500;color:var(--ink2);cursor:default;border-radius:6px}
+.seg button.cur{color:var(--ink)}
+.blk{margin:10px 14px 0;padding:12px 14px;border-radius:10px;display:flex;flex-direction:column;gap:6px}
+.blk.site{background:var(--enso-tint)}
+.blk.rec{background:var(--record-tint)}
+.blk b{font-size:13px;font-weight:600}
+.blk span{font-size:11px;color:var(--ink2);line-height:1.45}
+.steps{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.steps li{font-size:12px;display:flex;gap:8px;align-items:center;animation:rise .5s var(--spring)}
+.steps li em{font-style:normal;width:16px;height:16px;border-radius:50%;background:var(--record);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;flex:none}
+.dark .steps li em{color:#1B0F0D}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.trow{display:flex;align-items:center;gap:12px;padding:4px 0 0}
+.trow .tx{flex:1;font-size:12px}
+.rows{display:flex;flex-direction:column;gap:1px;padding:8px 6px}
+.row{all:unset;display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:8px;cursor:default}
+.row:hover{background:var(--hover)}
+.row .lbl{flex:1;font-size:13px}
+.row .cnt{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.chev{color:var(--ink2);opacity:.7}
+.foot{flex:none;border-top:1px solid var(--line);padding:10px 14px;font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.foot span{flex:1}
+.btn{all:unset;display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 12px;border-radius:7px;font-size:12px;font-weight:500;cursor:default;transition:transform .2s var(--pop)}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:var(--enso);color:var(--on-enso)}
+.btn.rec{background:var(--record);color:#fff}
+.dark .btn.rec{color:#1B0F0D}
+.btn.gh{color:var(--ink)}
+.btn.gh:hover{background:var(--hover)}
+.ib{all:unset;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+.sw{all:unset;flex:none;width:32px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:default;transition:background .2s ease}
+.sw.on{background:var(--enso)}
+.knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .42s var(--pop)}
+.sw.on .knob{transform:translateX(12px)}
+.vhead{height:44px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 0 6px}
+.vhead h2{margin:0;font-size:13px;font-weight:600}
+.back{all:unset;display:flex;align-items:center;gap:2px;height:28px;padding:0 8px 0 4px;border-radius:7px;color:var(--enso);font-size:12px;cursor:default}
+.back:hover{background:var(--hover)}
+.li{display:flex;align-items:center;gap:10px;padding:10px 16px}
+.li .tx{flex:1;display:flex;flex-direction:column;gap:2px}
+.li b{font-size:13px;font-weight:500}
+.li span{font-size:11px;color:var(--ink2)}
+.toast{position:absolute;left:50%;bottom:52px;padding:8px 14px;border-radius:10px;background:var(--ink);font-size:12px;white-space:nowrap;transition:transform .5s var(--pop),opacity .2s ease;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.light .toast{color:#F1F4F2}
+.dark .toast{color:#17201B}
+.mark{display:block;overflow:visible}
+.mark .arc{fill:none;stroke-width:2.3;stroke-linecap:round;transition:stroke-dasharray .9s var(--spring),stroke .4s ease;transform-origin:center;transform-box:fill-box}
+.mark .dot{transform-origin:center;transform-box:fill-box;transform:scale(0);transition:transform .5s var(--pop)}
+.st-dormant .arc{stroke:var(--idle);stroke-dasharray:74 100}
+.st-offering .arc{stroke:var(--enso);stroke-dasharray:100 100}
+.st-offering .dot{fill:var(--enso);transform:scale(1)}
+.st-recording .arc{stroke:var(--record);stroke-dasharray:100 100;animation:breathe 2.4s ease-in-out infinite}
+.st-recording .dot{fill:var(--record);transform:scale(1)}
+.st-offline .arc{stroke:var(--idle);stroke-dasharray:40 100}
+@keyframes breathe{50%{opacity:.55}}
+.rm .pop,.rm .view,.rm .seg i,.rm .knob,.rm .toast,.rm .arc,.rm .dot{transition-duration:.12s !important;transition-timing-function:ease !important}
+.rm .arc,.rm .steps li{animation:none !important}
+</style>
+</helmet>
+<div class="cx {{theme}} {{rmClass}}">
+  <div class="bwin">
+    <div class="bbar">
+      <div class="addr">github.com/acme/shop/issues</div>
+      <button class="ext {{extOn}}" aria-label="Butler" aria-expanded="{{open}}" onClick="{{togglePop}}">
+        <svg class="mark st-{{mark}}" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" transform="rotate(-110 12 12)"></circle><circle class="dot" cx="12" cy="12" r="2.6"></circle></svg>
+      </button>
+    </div>
+    <div class="pg" aria-hidden="true">
+      <div class="pgl" style="width: 38%; height: 16px"></div>
+      <div class="pgl" style="width: 64%"></div><div class="pgl" style="width: 58%"></div><div class="pgl" style="width: 61%"></div>
+      <div class="pgl" style="width: 44%; margin-top: 18px"></div><div class="pgl" style="width: 52%"></div><div class="pgl" style="width: 49%"></div>
+    </div>
+  </div>
+
+  <section class="pop" aria-label="Butler" style="width: {{popW}}px; height: {{popH}}px; opacity: {{po}}; transform: scale({{ps}}); pointer-events: {{pe}}">
+    <header class="phead">
+      <svg class="mark st-{{mark}}" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" transform="rotate(-110 12 12)"></circle><circle class="dot" cx="12" cy="12" r="2.6"></circle></svg>
+      <div class="ptitle"><b>Butler</b><span aria-live="polite">{{status}}</span></div>
+    </header>
+
+    <div class="pbody">
+    <div class="stack">
+      <div class="view" aria-hidden="{{v.home.hid}}" style="transform: translateX({{v.home.x}}%); opacity: {{v.home.o}}; visibility: {{v.home.vis}}; transition-delay: 0s, 0s, {{v.home.d}}">
+        <sc-if value="{{online}}" hint-placeholder-val="{{ true }}">
+          <div class="seg" role="radiogroup" aria-label="Mode">
+            <i style="transform: translateX({{segX}}%)"></i>
+            <button class="{{segL}}" role="radio" aria-checked="{{listening}}" onClick="{{setListen}}">Listening</button>
+            <button class="{{segB}}" role="radio" aria-checked="{{building}}" onClick="{{setBuild}}">Building</button>
+          </div>
+
+          <sc-if value="{{listening}}" hint-placeholder-val="{{ true }}">
+            <sc-if value="{{granted}}" hint-placeholder-val="{{ true }}">
+              <div class="blk site">
+                <b>github.com</b>
+                <span>Allowed. Butler notes the workflow steps you take here, never page content or addresses.</span>
+                <div class="trow"><span class="tx">Show the presence cursor</span><button class="sw {{curCls}}" role="switch" aria-checked="{{cursor}}" aria-label="Show the presence cursor" onClick="{{toggleCursor}}"><i class="knob"></i></button></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{notGranted}}" hint-placeholder-val="{{ false }}">
+              <div class="blk" style="background: var(--hover)">
+                <b>Butler is off on github.com</b>
+                <span>Allow this site and Butler will notice the workflows you repeat here. You can remove it at any time.</span>
+                <div style="margin-top: 4px"><button class="btn pri" onClick="{{grant}}">Allow on github.com</button></div>
+              </div>
+            </sc-if>
+          </sc-if>
+
+          <sc-if value="{{building}}" hint-placeholder-val="{{ false }}">
+            <div class="blk rec">
+              <b>Recording on github.com</b>
+              <span>Do it once the usual way. Each step appears in the panel beside this as you go.</span>
+            </div>
+          </sc-if>
+
+          <div class="rows">
+            <button class="row" onClick="{{goDrafts}}"><span class="lbl">Sent to your Mac</span><span class="cnt">{{draftCount}}</span><svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"></path></svg></button>
+            <button class="row" onClick="{{goSites}}"><span class="lbl">Allowed sites</span><span class="cnt">{{siteCount}}</span><svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"></path></svg></button>
+          </div>
+        </sc-if>
+        <sc-if value="{{offline}}" hint-placeholder-val="{{ false }}">
+          <div class="blk" style="background: var(--hover); margin-top: 14px">
+            <b>Butler for Mac isn't running</b>
+            <span>Open Butler on your Mac and this popup connects by itself. Settings, consent and everything learned live there.</span>
+            <div style="margin-top: 4px"><button class="btn pri" onClick="{{connect}}">Try again</button></div>
+          </div>
+        </sc-if>
+      </div>
+
+      <div class="view" aria-hidden="{{v.drafts.hid}}" style="transform: translateX({{v.drafts.x}}%); opacity: {{v.drafts.o}}; visibility: {{v.drafts.vis}}; transition-delay: 0s, 0s, {{v.drafts.d}}">
+        <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Butler</button><h2>Sent to your Mac</h2></div>
+        <sc-for list="{{drafts}}" as="d" hint-placeholder-count="2">
+          <div class="li"><div class="tx"><b>{{d.t}}</b><span>{{d.m}}</span></div></div>
+        </sc-for>
+        <p style="margin: 6px 16px; font-size: 11px; color: var(--ink2); line-height: 1.5">You review and keep these in Butler on your Mac. Nothing runs from here.</p>
+      </div>
+
+      <div class="view" aria-hidden="{{v.sites.hid}}" style="transform: translateX({{v.sites.x}}%); opacity: {{v.sites.o}}; visibility: {{v.sites.vis}}; transition-delay: 0s, 0s, {{v.sites.d}}">
+        <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Butler</button><h2>Allowed sites</h2></div>
+        <sc-for list="{{sites}}" as="s" hint-placeholder-count="3">
+          <div class="li"><div class="tx"><b>{{s.h}}</b></div><button class="btn gh" onClick="{{s.remove}}">Remove</button></div>
+        </sc-for>
+      </div>
+
+      <div class="toast" role="status" style="transform: translate(-50%, {{toastY}}%); opacity: {{toastO}}">{{toast}}</div>
+    </div>
+    <aside class="recp" aria-label="Recorded steps" aria-hidden="{{recHidden}}" style="width: {{recW}}px">
+      <div class="recp-in">
+        <b>Triage a new issue</b>
+        <p>Butler keeps the steps, never what's on the page.</p>
+        <ol class="steps" aria-live="polite">
+          <sc-for list="{{steps}}" as="st" hint-placeholder-count="2"><li><em>{{st.n}}</em>{{st.t}}</li></sc-for>
+        </ol>
+        <div style="flex: 1"></div>
+        <button class="btn rec" style="align-self: flex-start" onClick="{{finish}}">Stop and send to Mac</button>
+        <button class="btn gh" style="align-self: flex-start" onClick="{{setListen}}">Discard</button>
+      </div>
+    </aside>
+    </div>
+
+    <footer class="foot"><span>Settings live in Butler on your Mac.</span><button class="btn gh" onClick="{{openMac}}">Open Butler</button></footer>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Prototype"},"data":{"editor":"enum","options":["fixtures","first run"],"default":"fixtures","section":"Prototype"},"reduceMotion":{"editor":"boolean","default":false,"section":"Prototype"},"$preview":{"width":760,"height":640}}'>
+const STEPS = ["Open the Issues tab", "Filter by label: needs-triage", "Assign the newest issue", "Add a priority label", "Move it to This week"];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: true, path: ["home"], mode: "listen", stepN: 0, cursor: true, granted: null, online: null,
+      drafts: [{ t: "Weekly status report", m: "docs.google.com, 6 steps, Monday" }],
+      sites: { "github.com": true, "docs.google.com": true, "linear.app": true }, toast: "", toastOn: false, tid: 0 };
+    this.timers = [];
+  }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); clearInterval(this.iv); }
+  later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
+  say(text) { const tid = this.state.tid + 1; this.setState({ toast: text, toastOn: true, tid }); this.later(() => { if (this.state.tid === tid) this.setState({ toastOn: false }); }, 2800); }
+  startBuild() {
+    this.setState({ mode: "build", stepN: 1 });
+    clearInterval(this.iv);
+    this.iv = setInterval(() => { if (this.state.mode !== "build" || this.state.stepN >= STEPS.length) { clearInterval(this.iv); return; } this.setState({ stepN: this.state.stepN + 1 }); }, 1600);
+  }
+  renderVals() {
+    const s = this.state;
+    const firstRun = (this.props.data ?? "fixtures") !== "fixtures";
+    const rm = !!this.props.reduceMotion;
+    const online = s.online ?? !firstRun;
+    const granted = s.granted ?? !firstRun;
+    const pos = (k) => { const i = s.path.indexOf(k), last = s.path.length - 1;
+      if (i === last) return { x: 0, o: 1, vis: "visible", d: "0s", hid: false };
+      if (i >= 0) return { x: rm ? 0 : -24, o: 0, vis: "hidden", d: ".48s", hid: true };
+      return { x: rm ? 0 : 100, o: rm ? 0 : 1, vis: "hidden", d: ".48s", hid: true }; };
+    const building = s.mode === "build";
+    const mark = !online ? "offline" : building ? "recording" : granted && s.cursor ? "offering" : "dormant";
+    const status = !online ? "Not connected" : building ? "Recording on github.com" : granted ? "Connected to your Mac" : "Connected. Off on this site.";
+    const siteList = Object.keys(s.sites).filter((h) => s.sites[h] && (granted || h !== "github.com"));
+    const draftList = firstRun && s.drafts.length === 1 ? [] : s.drafts;
+    return {
+      theme: (this.props.theme ?? "light") === "dark" ? "dark" : "light", rmClass: rm ? "rm" : "",
+      open: s.open, extOn: s.open ? "on" : "", po: s.open ? 1 : 0, ps: s.open ? 1 : (rm ? 1 : 0.94), pe: s.open ? "auto" : "none",
+      popW: 340 + (building ? 261 : 0), popH: building ? 560 : 520, recW: building ? 261 : 0, recHidden: !building,
+      mark, status, online, offline: !online, granted, notGranted: !granted,
+      listening: !building, building, segX: building ? 100 : 0, segL: building ? "" : "cur", segB: building ? "cur" : "",
+      cursor: s.cursor, curCls: s.cursor ? "on" : "",
+      steps: STEPS.slice(0, s.stepN).map((t, i) => ({ n: i + 1, t })),
+      draftCount: String(draftList.length || ""), siteCount: String(siteList.length || ""),
+      drafts: draftList.length ? draftList : [{ t: "Nothing sent yet", m: "Record a workflow with Building" }],
+      sites: siteList.map((h) => ({ h, remove: () => { this.setState({ sites: { ...this.state.sites, [h]: false }, granted: h === "github.com" ? false : this.state.granted }); this.say("Removed " + h); } })),
+      v: { home: pos("home"), drafts: pos("drafts"), sites: pos("sites") },
+      toast: s.toast, toastY: s.toastOn ? 0 : (rm ? 0 : 200), toastO: s.toastOn ? 1 : 0,
+      togglePop: () => this.setState({ open: !s.open }),
+      setListen: () => { clearInterval(this.iv); this.setState({ mode: "listen", stepN: 0 }); },
+      setBuild: () => { if (!granted) { this.say("Allow github.com first"); return; } this.startBuild(); },
+      toggleCursor: () => this.setState({ cursor: !s.cursor }),
+      grant: () => { this.setState({ granted: true, sites: { ...s.sites, "github.com": true } }); this.say("Allowed on github.com"); },
+      connect: () => { this.setState({ online: true }); this.say("Connected to your Mac"); },
+      finish: () => { clearInterval(this.iv); const n = Math.max(s.stepN, 1); this.setState({ mode: "listen", stepN: 0, drafts: [{ t: "Triage a new issue", m: "github.com, " + n + " steps, just now" }, ...(draftList)] }); this.say("Sent to your Mac for review"); },
+      goDrafts: () => this.setState({ path: ["home", "drafts"] }),
+      goSites: () => this.setState({ path: ["home", "sites"] }),
+      back: () => this.setState({ path: ["home"] }),
+      openMac: () => this.say("Opens Butler on your Mac")
+    };
+  }
+}
+</script>
+</body>
+</html>
