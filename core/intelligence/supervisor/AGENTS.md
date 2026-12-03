@@ -50,3 +50,13 @@ On every type, `decision` is reserved for normative mirrors, and `verified` requ
 4. **Promoted or rejected.** Only a person decides, in Swift with Touch ID (`AUTHORITY.md`, `memory.lifecycle`). An unpromoted hypothesis expires and is never presented as fact.
 
 **Engineering lessons about the Supervisor.** A pitfall found while building it belongs in engineering memory. The coding agent proposes it with `butler-intel propose`, or `--agent <specialist>` for specialist-only detail, under human review. The Supervisor runtime never writes those lessons itself.
+
+**Governed memory and the three loops (ADR-0027, `docs/supervisor/MEMORY-LOOPS.md`).**
+- Each prune (`maintain`) runs governed retention, then only the loops that are due:
+  - fast: every prune;
+  - session: once per ended session;
+  - phase: every 7 days, or at a milestone.
+  Each run or skip goes into `loop_runs` with its reason and next due time.
+- Memory rows carry a lifecycle and typed `memory_links`. Never edit a row: write a new revision.
+- Governed states (promoted, rejected, retired) and any change to promoted memory happen only through `maintenance/apply.py::apply_approved`. It verifies the Touch ID-signed approval itself.
+- Changing a loop: add a case to `evals/memory_loops.jsonl` first. `butler-supervisor check` must stay free of errors.
