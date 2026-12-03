@@ -1,0 +1,98 @@
+---
+title: Engineering Memory — phased implementation plan
+status: in progress
+branch: feat/engineering-memory
+sources:
+  - docs/engineering-intelligence/memory-hierarchy/engineering-memory.md (guide: knowledge architecture for Claude Code)
+  - .agents/memory/butlers-memory.md (the six memory types and five dimensions)
+  - .agents/memory/BUTLERS_MEMORY.md (agreed decisions and the database plan)
+scope: engineering memory only (PostgreSQL `butler_intel`, coding agents). Product and Supervisor memory are out of scope except Phase 12 (documentation).
+---
+
+# Engineering Memory: phases
+
+The guide describes engineering memory as an engineered knowledge system, not a pile of notes: six mechanisms with different authority (instructions, rules, memory, skills, agents, hooks), memory records with provenance, an explicit maintenance workflow, a conflict-resolution policy, deterministic integrity checks, and evaluations that prove memory helps. Butler already has a large part of this. Each phase below closes one gap, ends with green tests, and is committed separately.
+
+## What Butler already has (from the guide's checklist)
+
+| Guide element | Butler today |
+|---|---|
+| Concise root instructions | `CLAUDE.md`, `AGENTS.md` (pointer-style) |
+| Rules | `.claude/rules/*`, `.agents/rules/*` (always loaded, not path-scoped) |
+| Institutional knowledge | ADRs in `docs/engineering-intelligence/adr/`, architecture docs |
+| Learned memory with provenance | Postgres `knowledge` with provenance, versions, supersession |
+| Human-only promotion | governance policy, DB constraints and roles, guard |
+| Skills | `.agents/skills/*` (curation, reflection, phase review, ADR lifecycle …) |
+| Specialist agents | `.claude/agents/*` |
+| Hooks | journal capture, snapshot retrieval, write/command guard, stop checks, branch policy |
+| Evaluations | retrieval recall@k / MRR with regression gate |
+| Working vs institutional memory | session journal vs approved knowledge; three loops (ADR-0013) |
+
+## Gaps, as phases
+
+### Phase 1 — Knowledge architecture and authority policy (docs + rules)
+- `docs/engineering-intelligence/memory-hierarchy/knowledge-architecture.md`: Butler's six mechanisms mapped to real files; operational / institutional / execution knowledge; what belongs where.
+- The **authority (confidence) hierarchy**: accepted ADR > verified code and tests > approved documentation > approved memory > hypothesis; and the **conflict policy** (accepted decisions beat historical observations; scoped rules win for their files; code shows what *is*, not what *should be*; superseded stays as history; unresolved contradictions are investigated, never silently reconciled).
+- Add the policy to `.claude/rules/memory-governance.md`.
+- Done when: docs merged, rules updated, no code change.
+
+### Phase 2 — Path-scoped rules
+- Give domain rules `paths:` frontmatter so they load only for matching files (engineering memory, hooks, Supervisor, Chrome, macOS), keeping always-loaded rules small.
+- Done when: a test checks every rule file's frontmatter parses and every `paths` glob matches at least one tracked file.
+
+### Phase 3 — Database foundation: core record + typed tables + typed links (UUIDs)
+- Migration `0004`: `memory_records` (UUID primary key, `memory_type`, `scope`, `authority`, `lifecycle`, provenance, created/reviewed/expires), one detail table per type (`episodes`, `semantic_facts`, `procedures`, `norms`, `hypotheses`, `tasks`), and `memory_links` (UUID, from, to, `relation` ∈ evidence_for, evidence_against, derived_from, promoted_to, supersedes, depends_on, produced) with type-pair constraints.
+- Backfill every existing row (experiences, reflections, candidates, knowledge, phase reviews) with stable UUIDs and links from existing evidence and provenance; nothing lost.
+- Repository ports and both adapters; contract tests on both.
+- **Open question:** keep the old tables read-only during the transition, or migrate and replace in one step.
+
+### Phase 4 — Hypothesis lifecycle
+- Statuses: open → investigating → supported | refuted → promoted | rejected; evidence for and against (links); verification method; recorded results.
+- Candidates become hypotheses; promotion to semantic / procedural / normative still needs a named person (existing approve flow).
+- CLI: `hypothesis investigate | support | refute | note-result`.
+
+### Phase 5 — Task state in Postgres
+- Tasks and subtasks, owner agent, status (active, blocked, done, abandoned), blockers, checkpoints, link to the episode they produce.
+- Fed from the session journal by the flush worker; hooks stay offline. Done tasks expire; interrupted ones are marked abandoned, never silently promoted.
+
+### Phase 6 — OCEL-ready episodes
+- OCEL 2.0 tables (events, objects, event-object and object-object relations, UUIDs), projected from episodes in the same transaction; `butler-intel export-ocel` writes a standard OCEL 2.0 file for pm4py. Machine learning on it comes later.
+
+### Phase 7 — Normative register (read-only mirror)
+- `butler-intel normative sync` imports ADRs (number, title, status, dates, supersedes) and rule files into `norms`, linked to the components they govern. Rebuilt from the files; a trigger refuses edits from anything but the sync.
+
+### Phase 8 — Retrieval with authority and conflict resolution
+- Ranking respects the authority hierarchy; superseded items are never returned as current; conflicting records are surfaced together with an "investigate" note instead of one silently winning.
+
+### Phase 9 — Memory integrity checks
+- `butler-intel check`: no duplicate ids, no broken ADR references, nothing authoritative without an accepted source, no superseded item presented as current, no secrets, no unverified hypothesis promoted. Wired into the verify gate and a scoped hook.
+
+### Phase 10 — Memory-maintenance skill and agent memory
+- `.agents/skills/butler-memory-maintenance/`: Discovery → Classification → Verification → Destination (rule, ADR, skill, memory, agent docs, task) → Consolidation → Report.
+- Agent-specific memory: records scoped to a specialist agent (`scope = agent:<name>`), never holding security invariants alone.
+
+### Phase 11 — Memory evaluation suite
+- Beyond recall/MRR: conflict resolution, staleness detection, provenance integrity and regression cases (the guide's `MemoryEvalCase`), as JSONL datasets with deterministic scoring and the existing regression gate.
+
+### Phase 12 — Supervisor `AGENTS.md` (documentation)
+- The Supervisor's role in the memory model, the three-domain separation, and its hypothesis lifecycle, in `core/intelligence/supervisor/AGENTS.md`. Coordinate with the session building the Supervisor; no schema change.
+
+### Phase 13 — ADR, docs and retirement
+- ADR for the reshaped schema; update `memory-hierarchy/README.md` and `butlers-memory.md` §6 ("where each type lives"); retire the old tables per the Phase 3 answer.
+
+## Progress
+| Phase | Status | Commit |
+|---|---|---|
+| 1 | done: knowledge-architecture.md, authority + conflict policy in memory-governance rule, guide copied into the repo | see git log |
+| 2 | done: six path-scoped rules (chrome, macos, bridge, intelligence-runtime, supervisor, engineering-intelligence) pointing to `.agents/rules/*`; test enforces valid frontmatter, real paths and coverage | see git log |
+| 3 | pending (question) | |
+| 4 | pending | |
+| 5 | pending | |
+| 6 | pending | |
+| 7 | pending | |
+| 8 | pending | |
+| 9 | pending | |
+| 10 | pending | |
+| 11 | pending | |
+| 12 | pending | |
+| 13 | pending | |
