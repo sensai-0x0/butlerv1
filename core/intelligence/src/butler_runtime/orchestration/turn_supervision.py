@@ -8,8 +8,9 @@ card (one fast-tier reflect.card call after the answer, before done). A failed c
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
+from typing import cast
 
 from pydantic import ValidationError
 
@@ -40,10 +41,13 @@ class CardResult:
     usage: Usage | None = None
 
 
-def level(request: ModelRequest) -> SupervisionLevel:
-    if request.model_profile.split(".", 1)[0] in UNSUPERVISED_FAMILIES:
+def level(request: ModelRequest, defaults: Mapping[str, str] | None = None) -> SupervisionLevel:
+    """The request's level; otherwise the behaviour bundle's default for its family; otherwise reflect."""
+    family = request.model_profile.split(".", 1)[0]
+    if family in UNSUPERVISED_FAMILIES:
         return "none"
-    return (request.metadata.supervision if request.metadata else None) or "reflect"
+    chosen = (request.metadata.supervision if request.metadata else None) or (defaults or {}).get(family)
+    return cast(SupervisionLevel, chosen or "reflect")
 
 
 def _question(request: ModelRequest) -> str:
@@ -77,7 +81,7 @@ class TurnSupervision:
 
     async def _supervise(self, request: ModelRequest, call: PreparedCall, response: ModelResponse,
                          host: HostServices) -> ModelResponse:
-        mode = level(request)
+        mode = level(request, self._intelligence.router.active_behaviour().supervision_defaults)
         if mode == "none":
             return response
         result = CardResult(None, None, "skipped")

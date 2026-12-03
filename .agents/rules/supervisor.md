@@ -37,6 +37,10 @@ The Supervisor is Butler's metacognitive layer for its **in-app** AI. It is not 
 - **Two memory hierarchies** (ADR-0021, ADR-0023):
   - Product memory tiers (working, episodic, semantic, procedural) live in `EncryptedStore`, belong to the person, and the Supervisor never reads them.
   - Supervisor memory types (episodic, semantic, procedural, normative, hypothesis, task_state) live in `supervisor_memory`, and the worker LLMs never read them.
+- **Governed Supervisor memory** (ADR-0027, `docs/supervisor/MEMORY-LOOPS.md`):
+  - Every memory revision has a lifecycle, and records are related by typed `memory_links`.
+  - Each prune runs the fast, session and phase loops when they are due.
+  - Promotion, rejection and retirement happen only by applying a verified, approved `memory.lifecycle` proposal.
 
 ## 3. Epistemics
 - Every finding, reflection claim and memory row carries `epistemic_status`: observed, inferred, hypothesis, verified or decision. Confidence and its rationale are stored separately.

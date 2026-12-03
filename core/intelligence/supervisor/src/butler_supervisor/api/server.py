@@ -27,26 +27,33 @@ from butler_supervisor.api.framing import FrameError, read_frame, write_frame
 from butler_supervisor.api.protocol import (
     METHOD_MODELS,
     PROTOCOL_VERSION,
+    ExperimentRunResult,
     HelloParams,
     HelloResult,
     IngestResult,
+    ProposalShowResult,
+    ProposalsListResult,
+    ProposalSummary,
     ProtocolError,
     ReflectParams,
     StatusResult,
     SupervisorEnvelope,
 )
+from butler_supervisor.application.experiments import ExperimentError, ExperimentRunner
+from butler_supervisor.application.improve import Improver
 from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.application.reflect import HostCallError, Reflector
 from butler_supervisor.application.triggers import due_sessions
+from butler_supervisor.domain.reflections import Finding
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.clock import Clock, system_clock
 from butler_supervisor.storage.database import Store, StoreError, open_store
 from butler_supervisor.storage.events import EventStore
+from butler_supervisor.storage.records import RecordStore
 from butler_supervisor.storage.schema import TABLES
 
 MAX_EVENTS_PER_BATCH = 100
-LATER_PHASES = {"supervisor.proposals.list", "supervisor.proposal.show", "supervisor.experiment.run",
-                "supervisor.approval.record", "supervisor.deployment.record"}
+LATER_PHASES = {"supervisor.approval.record", "supervisor.deployment.record"}
 OPEN_FINDING_STATUSES = ("identified", "investigating", "substantiated")
 
 
@@ -77,6 +84,8 @@ class SupervisorServer:
         self.handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "supervisor.hello": self._hello, "supervisor.ingest": self._ingest,
             "supervisor.status": self._status, "supervisor.reflect": self._reflect,
+            "supervisor.proposals.list": self._proposals_list, "supervisor.proposal.show": self._proposal_show,
+            "supervisor.experiment.run": self._experiment_run,
             "supervisor.shutdown": self._shutdown,
         }
 
@@ -229,6 +238,50 @@ class SupervisorServer:
             return reflector.reflect(request.scope_id).result.model_dump(mode="json", exclude_none=True)
         finally:
             self.reflecting = False
+
+    def _params(self, method: str, params: dict[str, Any]) -> Any:
+        model = METHOD_MODELS[method][0]
+        assert model is not None
+        try:
+            return model.model_validate(params)
+        except ValidationError as error:
+            raise MethodError("invalid_request", f"bad {method} params") from error
+
+    def _proposals_list(self, params: dict[str, Any]) -> dict[str, Any]:
+        session = self._require()
+        request = self._params("supervisor.proposals.list", params)
+        improver = Improver(session.store, self.policy, session.mode, self.clock)
+        summaries = [ProposalSummary(proposal_id=p.proposal_id, version=p.version, title=p.title,
+                                     approval_class=p.approval_class, status=p.status)
+                     for p in improver.proposals.all_latest(request.status)]
+        return ProposalsListResult(proposals=tuple(summaries)).model_dump(mode="json")
+
+    def _proposal_show(self, params: dict[str, Any]) -> dict[str, Any]:
+        session = self._require()
+        request = self._params("supervisor.proposal.show", params)
+        improver = Improver(session.store, self.policy, session.mode, self.clock)
+        proposal = improver.proposals.latest(request.proposal_id)
+        if proposal is None:
+            raise MethodError("not_found", "no such proposal")
+        records = RecordStore(session.store, self.clock)
+        findings = tuple(f for i in proposal.supporting_findings if (f := records.latest(Finding, i)) is not None)
+        runner = ExperimentRunner(session.store, records, clock=self.clock)
+        return ProposalShowResult(proposal=proposal, findings=findings,
+                                  experiments=runner.history(proposal.proposal_id)).model_dump(mode="json")
+
+    def _experiment_run(self, params: dict[str, Any]) -> dict[str, Any]:
+        session = self._require()
+        request = self._params("supervisor.experiment.run", params)
+        improver = Improver(session.store, self.policy, session.mode, self.clock)
+        try:
+            run = improver.evaluate(request.proposal_id)
+        except PermissionError as error:
+            raise MethodError("not_allowed", str(error)) from error
+        except LookupError as error:
+            raise MethodError("not_found", "no such proposal") from error
+        except ExperimentError as error:
+            raise MethodError("conflict", str(error)) from error
+        return ExperimentRunResult(experiment=run).model_dump(mode="json")
 
     def _status(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._require()

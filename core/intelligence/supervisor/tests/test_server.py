@@ -67,7 +67,7 @@ def test_handshake_ingest_status_shutdown(server: SupervisorServer) -> None:
                         request("after", "supervisor.status"))
     assert code == 0
     by = {r["in_reply_to"]: r for r in replies}
-    assert by["h"]["result"]["store_revision"] == "0001"
+    assert by["h"]["result"]["store_revision"] == "0002"
     assert by["i1"]["result"] == {"accepted": 3, "duplicates": 0, "dead_lettered": 2, "reflect_due": []}
     assert by["i2"]["result"] == {"accepted": 0, "duplicates": 1, "dead_lettered": 0, "reflect_due": []}
     status = by["s"]["result"]
@@ -79,7 +79,7 @@ def test_methods_need_hello_and_later_phases_say_so(server: SupervisorServer) ->
     _, replies = run(server, request("s", "supervisor.status"), hello(),
                      request("r", "supervisor.reflect", {"scope": "session", "scope_id": "x"}),
                      request("rb", "supervisor.reflect", {"scope": "workflow"}),
-                     request("l", "supervisor.proposals.list", {}),
+                     request("l", "supervisor.approval.record", {}),
                      request("i", "supervisor.ingest", {"events": []}),
                      request("p", "supervisor.status", {"unexpected": 1}))
     errors = {r["in_reply_to"]: r.get("error", {}).get("code") for r in replies}

@@ -100,6 +100,22 @@
       "title": "EvidenceRef",
       "type": "object"
     },
+    "MemoryLifecycle": {
+      "enum": [
+        "open",
+        "investigating",
+        "supported",
+        "refuted",
+        "promoted",
+        "rejected",
+        "active",
+        "superseded",
+        "retired",
+        "expired"
+      ],
+      "title": "MemoryLifecycle",
+      "type": "string"
+    },
     "MemoryType": {
       "enum": [
         "episodic",
@@ -250,6 +266,17 @@
       ],
       "default": null,
       "title": "Expires At"
+    },
+    "lifecycle": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MemoryLifecycle"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

@@ -88,11 +88,15 @@ def check_python_supervisor(repo_root: Path, run_tests: bool) -> dict:
         ["uv", "run", "--group", "dev", "ruff", "check", "src", "tests"],
         # Committed shared/schemas/supervisor/*.schema.json must equal what the domain models export.
         ["uv", "run", "butler-supervisor-schemas", "--check"],
+        # S6: protected evaluation datasets must match their committed SHA-256 manifest.
+        ["uv", "run", "butler-supervisor-datasets", "--check"],
     ]
     if run_tests:
         commands.append(["uv", "run", "--group", "dev", "pytest", "--cov", "-q", "-p", "no:cacheprovider"])
         # S5: the labelled supervisor_reflection eval (detection, grounding, labels, privacy) must score 1.0.
         commands.append(["uv", "run", "butler-supervisor-eval"])
+        # ADR-0027: every memory-loop scenario (periodicity, lifecycle, governance, consolidation) must pass.
+        commands.append(["uv", "run", "python", "-m", "butler_supervisor.maintenance.evaluate"])
     for cmd in commands:
         try:
             proc = subprocess.run(cmd, cwd=pkg, text=True, capture_output=True, check=False, timeout=900)

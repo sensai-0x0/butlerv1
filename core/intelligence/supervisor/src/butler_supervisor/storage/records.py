@@ -54,7 +54,8 @@ def _columns(record: BaseModel) -> dict[str, object]:
                     "title": record.title, "summary": record.summary, "confidence": record.confidence,
                     "expires_at_us": to_us(record.expires_at) if record.expires_at else None,
                     "source_record_type": record.source_record.record_type,
-                    "source_record_id": record.source_record.record_id}
+                    "source_record_id": record.source_record.record_id,
+                    "lifecycle": record.effective_lifecycle.value}
     raise TypeError(f"not a versioned record: {type(record).__name__}")
 
 

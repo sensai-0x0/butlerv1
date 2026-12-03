@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from butler_supervisor.domain.lifecycle import MemoryLifecycle, allowed_states, default_lifecycle
 from butler_supervisor.domain.primitives import (
     INDEPENDENT_EVIDENCE,
     Domain,
@@ -52,6 +53,11 @@ class SupervisorMemoryRecord(StrictModel):
     supersedes: tuple[Id, ...] = Field(default=(), max_length=8)
     created_at: Timestamp
     expires_at: Timestamp | None = None
+    lifecycle: MemoryLifecycle | None = None  # None: the type's default (open for hypotheses, else active)
+
+    @property
+    def effective_lifecycle(self) -> MemoryLifecycle:
+        return self.lifecycle or default_lifecycle(self.memory_type)
 
     @model_validator(mode="after")
     def _type_rules(self) -> SupervisorMemoryRecord:
@@ -69,6 +75,9 @@ class SupervisorMemoryRecord(StrictModel):
             raise ValueError("decisions are recorded by governance, mirrored only as normative memory")
         if status is EpistemicStatus.VERIFIED and not any(e.source_type in INDEPENDENT_EVIDENCE for e in self.evidence):
             raise ValueError("verified needs independent evidence")
-        if self.expires_at is not None and self.expires_at <= self.created_at:
+        if self.lifecycle is not None and self.lifecycle not in allowed_states(kind):
+            raise ValueError(f"lifecycle {self.lifecycle.value} is not valid for {kind.value} memory")
+        expiry_record = self.lifecycle is MemoryLifecycle.EXPIRED  # written after the row's expires_at
+        if self.expires_at is not None and self.expires_at <= self.created_at and not expiry_record:
             raise ValueError("expires_at must be after created_at")
         return self

@@ -16,6 +16,7 @@ from butler_runtime.api.messages import ModelRequest, ModelResponse, RequestMeta
 from butler_runtime.api.methods import MemorySearchResult, ToolProposeResult
 from butler_runtime.api.supervision import SearchableMemoryTier
 from butler_runtime.diagnostics import log
+from butler_runtime.orchestration.retrieval_plan import plan
 from butler_runtime.orchestration.tool_coordinator import MAX_TOOL_ROUNDS, resolve_round
 from butler_runtime.runtime.context_builder import ContextPackage, assemble
 from butler_runtime.runtime.conversation import fit_to_budget
@@ -90,9 +91,12 @@ class IntelligenceService:
 
     async def prepare(self, request: ModelRequest, host: HostServices) -> PreparedCall:
         route = self.router.resolve(request.model_profile, host.credentials, request.max_output_tokens, request)
-        context = await assemble(request, host.memory_search)
+        behaviour = self.router.active_behaviour()
+        retrieval = plan(request, behaviour.family_tiers, behaviour.per_tier,
+                         procedural_cues=behaviour.procedural_cues, episodic_cues=behaviour.episodic_cues)
+        context = await assemble(request, host.memory_search, retrieval)
         if request.instructions is None:
-            prompt = prompt_for_profile(request.model_profile)
+            prompt = prompt_for_profile(request.model_profile, behaviour.prompt_versions)
             metadata = (request.metadata or RequestMetadata()).model_copy(update={"prompt_version": prompt.version_id})
             request = request.model_copy(update={"instructions": prompt.text, "metadata": metadata})
             prompt_version = prompt.version_id
@@ -117,6 +121,7 @@ class IntelligenceService:
             "prompt_version": ctx.prompt_version,
             "tool_rounds": rounds or None,
             "usage": usage,
+            "bundle_version": self.router.active_behaviour().version,
         })
 
     async def generate(self, request: ModelRequest, host: HostServices) -> ModelResponse:

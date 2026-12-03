@@ -2,7 +2,7 @@
 
 The Supervisor is Butler's metacognition for its in-app AI: it watches **how** Butler's answers are produced, works out what could be better, and proposes changes that **a person approves**. It never sees what the person asked, what Butler answered, or anything in their memory, and it can never change Butler by itself.
 
-This page describes the function as built (S0–S5) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
+This page describes the function as built (S0–S6) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
 
 ## 1. Three layers and one authority
 
@@ -127,7 +127,7 @@ The Supervisor then applies its own gates, from the pinned policy, and answers w
 | **Finding** | One per failure pattern, deduplicated by a signature over category, component and pattern. `identified` the first time; `substantiated` once a second session supports it; a `resolved` finding that fires again goes back to `investigating`; `disputed` and `superseded` are never reopened. Every change is a new revision with evidence links |
 | **Episodic memory** | One row per reflection, summarising its grounded claims, for later retrieval |
 
-Converting findings into hypothesis memory, the hypothesis lifecycle and pruning are the Supervisor's memory loops (`butler_supervisor.maintenance`, built separately). Nothing here can approve, promote or change Butler.
+Converting findings into hypothesis memory, the hypothesis lifecycle and pruning are the Supervisor's memory loops: see [MEMORY-LOOPS.md](MEMORY-LOOPS.md) (ADR-0027). Nothing here can approve, promote or change Butler.
 
 ### How it is checked
 
@@ -139,23 +139,83 @@ Converting findings into hypothesis memory, the hypothesis lifecycle and pruning
 
 All four must score 1.0, and the verify gate runs the suite. A real-process test runs the whole loop: Swift → Supervisor → Swift → runtime (fake provider) → Supervisor.
 
-## 6. What comes next
+## 6. Proposals, behaviour bundles and experiments (S6, shipped)
+
+A substantiated finding can become an **improvement proposal**. A proposal that changes Butler's behaviour is tested before any person sees it.
+
+### Behaviour bundles
+
+A bundle is Butler's operational layer as one canonical JSON document:
+- profiles and their tiers;
+- the cloud tier table;
+- the retrieval plan: which memory tiers each task family searches, the wording cues, and items per tier;
+- which shipped prompt version each family uses;
+- default supervision levels.
+
+Its version is the SHA-256 of its canonical bytes. The Supervisor (`BehaviourBundle`) and the runtime (`butler_runtime.runtime.behaviour`) produce identical bytes, and a test holds them to it.
+
+The runtime runs `--bundle <file>` and refuses bytes that are not canonical, unknown fields, and prompt versions it does not ship. Without a bundle it runs its built-in default. Every response is stamped with the version it ran under, so every observation is version-scoped. Choosing and promoting a bundle is Butler.app's job, after approval (S7).
+
+### Drafting
+
+Drafting is deterministic: one rule per detector, no model call. Each candidate starts from the runtime's default bundle (the baseline) and must be runnable by the runtime, not only valid to the Supervisor.
+
+| Pattern | Proposal | Class |
+|---|---|---|
+| Memory returned but not cited | One item fewer per tier | `bundle.low` |
+| Procedural memory unused | Turn off procedural wording cues | `bundle.low` |
+| Empty memory searches | Let chat read procedural memory | `bundle.low` |
+| Retries and larger-model requests | Answer chat on the standard tier | `bundle.routing` |
+| Failed calls, failed cards, stopped answers, refused tools | Investigate in the repository | `repo` (report only) |
+
+Repo proposals are never staged or promoted in the app. New prompt text, tools and workflows go through a reviewed code change.
+
+### The proposal lifecycle
+
+States move only along legal transitions:
+- proposed → awaiting_evaluation → evaluating;
+- then awaiting_approval if the experiment passed, or blocked if it failed or was inconclusive;
+- after approval: approved → staged → promoted → monitoring → accepted, or rolled back.
+- memory lifecycle proposals (`memory.lifecycle`) are deterministic and need no experiment (AUTHORITY.md), so they go proposed → awaiting_approval directly. Bundle and repo proposals cannot skip that way.
+
+The Supervisor can take a proposal as far as **awaiting approval**. Approving, rejecting a proposal that awaits approval, staging, promoting and rolling back are a person's, through Swift (S7). Every state change is a new revision, re-validated against the contract.
+
+### Experiments
+
+`supervisor.experiment.run` (and drafting, when the mode allows `run_experiments`) replays a versioned dataset (`evaluation/replay_v1.jsonl`) through the real runtime in-process. It uses the fake provider: no network, no keys, no product store.
+
+Each case is run under the baseline bundle and then the candidate, and measured on:
+- retrieval precision, recall, and whether the first tier searched was the right one;
+- context items per turn;
+- relative cost;
+- the share of answers on a capable tier;
+- errors.
+
+A proposal **passes** only if a metric it targets improves and nothing else gets worse beyond its tolerance. A trade-off its rule names up front (the routing change costs more) is allowed, and stays visible in the record. A failing proposal is **blocked** and names the cases that got worse.
+
+Every run stores a reproducibility manifest: runtime, Supervisor, dataset and evaluator versions, both bundle versions, and the case count.
+
+The datasets the Supervisor is judged by are **protected**. `evaluation/manifest.sha256` lists their hashes (including the memory-loop scenarios in `evals/memory_loops.jsonl`), `butler-supervisor-datasets --check` runs in the verify gate, and only a reviewed human change can update them.
+
+Memory lifecycle proposals (retiring, restructuring or promoting the Supervisor's own memory) come from the memory loops. See [MEMORY-LOOPS.md](MEMORY-LOOPS.md) (ADR-0027).
+
+## 7. What comes next
 
 | Phase | Function |
 |---|---|
-| S6 Proposals and experiments | Improvement proposals with a legal state machine; behaviour bundles (profiles, routing, retrieval plan, prompt-version choice) identified by SHA-256; replay experiments of baseline against candidate with the fake provider |
 | S7 Governance | A review sheet, Touch ID or Mac password, an Ed25519 signature bound to the proposal version and diff hash; promotion restarts the runtime on the new bundle; guardrail breaches roll back automatically |
 | S8 Repo review | `butler-supervisor` CLI and a read-only architecture audit on pushes to `main` that writes proposals, never code |
 | S9 Acceptance | One end-to-end run from observation to rollback and restore, with no unapproved write anywhere |
 
 New prompt text, agents and skills are never promoted in the app; they become repository proposals that a person reviews.
 
-## 7. Running it
+## 8. Running it
 
 ```sh
 cd core/intelligence/supervisor
 uv run --group dev pytest --cov            # package tests (80% gate)
 uv run butler-supervisor-eval              # supervisor_reflection: detection, grounding, labels, privacy = 1.0
+uv run butler-supervisor-datasets --check  # protected evaluation datasets match their manifest
 uv run butler-supervisor status             # and doctor, audit-verify, backup, restore, ingest, export-ocel
 cd core/macos && swift test --filter "Supervisor"   # factory, client, outbox, controller, reflection, real-process loops
 ```

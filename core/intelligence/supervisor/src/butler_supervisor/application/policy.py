@@ -24,6 +24,8 @@ class SupervisorPolicy:
     modes: dict[str, frozenset[str]] = field(default_factory=lambda: dict(DEFAULT_MODES))
     supervise_calls_per_day: int = 20
     reflection_min_interval_minutes: int = 30
+    experiment_cases_max: int = 500
+    experiment_timeout_seconds: int = 300
 
     def allows(self, mode: str, *operations: str) -> bool:
         allowed = self.modes.get(mode, frozenset())
@@ -38,4 +40,6 @@ class SupervisorPolicy:
         budgets = data.get("budgets", {})
         return cls(modes=modes or dict(DEFAULT_MODES),
                    supervise_calls_per_day=int(budgets.get("superviseCallsPerDay", 20)),
-                   reflection_min_interval_minutes=int(budgets.get("reflectionMinIntervalMinutes", 30)))
+                   reflection_min_interval_minutes=int(budgets.get("reflectionMinIntervalMinutes", 30)),
+                   experiment_cases_max=int(budgets.get("experimentCasesMax", 500)),
+                   experiment_timeout_seconds=int(budgets.get("experimentTimeoutSeconds", 300)))
