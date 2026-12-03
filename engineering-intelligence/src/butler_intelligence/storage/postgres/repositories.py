@@ -51,6 +51,7 @@ HYPOTHESIS_INSERT = with_record(
         "status",
         "created_at",
         "verification_method",
+        "agent",
     ),
 )
 KNOWLEDGE_COLUMNS = (
@@ -67,6 +68,7 @@ KNOWLEDGE_COLUMNS = (
     "supersedes",
     "superseded_by",
     "created_at",
+    "agent",
 )
 REFLECTION_INSERT = with_record("butler_intel.reflections", ("session_id", "payload", "created_at"), idempotent=True)
 
@@ -165,6 +167,7 @@ def _candidate(row: Row) -> KnowledgeCandidate:
         status=CandidateStatus(row["status"]),
         created_at=row["created_at"],
         verification_method=row["verification_method"],
+        agent=row["agent"],
     )
 
 
@@ -198,6 +201,7 @@ class PgCandidates:
                 "status": c.status.value,
                 "created_at": c.created_at,
                 "verification_method": c.verification_method,
+                "agent": c.agent,
             },
         )
         return c
@@ -262,6 +266,7 @@ def _knowledge(row: Row) -> KnowledgeItem:
         supersedes=row["supersedes"],
         superseded_by=row["superseded_by"],
         created_at=row["created_at"],
+        agent=row["agent"],
     )
 
 
@@ -305,6 +310,7 @@ class PgKnowledge:
                 "supersedes": k.supersedes,
                 "superseded_by": k.superseded_by,
                 "created_at": k.created_at,
+                "agent": k.agent,
             },
         )
         return k

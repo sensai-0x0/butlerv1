@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.candidate import KnowledgeCandidate
+from ..domain.knowledge import KnowledgeKind
 from ..ingestion.redaction import contains_secret
 
 KEY_RE = re.compile(r"^[a-z0-9][a-z0-9./-]{2,79}$")
@@ -14,6 +15,8 @@ MAX_BODY_CHARS = 2_000
 MAX_SCOPE_ENTRIES = 10
 MIN_EVIDENCE = 1
 MIN_RETRIEVAL_CONFIDENCE = 0.3
+AGENT_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
+SHARED_ONLY_KINDS = frozenset({KnowledgeKind.RULE, KnowledgeKind.DECISION})
 EXPERIENCE_RETENTION_DAYS = 30
 AGENT_IDENTITY_PREFIXES = ("agent:", "subagent:", "claude", "hook:")
 
@@ -55,4 +58,12 @@ def validate_candidate(candidate: KnowledgeCandidate) -> list[str]:
     if contains_secret(" ".join((candidate.title, candidate.body))):
         errors.append("candidate text appears to contain a secret; redact it before proposing")
     errors.extend(validate_scope(candidate.scope))
+    if candidate.agent is not None:
+        if not AGENT_RE.match(candidate.agent):
+            errors.append("agent must be a lowercase specialist name such as macos-engineer")
+        if candidate.kind in SHARED_ONLY_KINDS:
+            errors.append(
+                "rule and decision knowledge must be shared, never agent-only: "
+                "a constraint needs one home every agent reads"
+            )
     return errors

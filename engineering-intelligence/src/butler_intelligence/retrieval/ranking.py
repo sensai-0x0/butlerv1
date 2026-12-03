@@ -37,9 +37,11 @@ def _recency(item: KnowledgeItem, now: datetime) -> float:
     return 0.5 ** (age_days / RECENCY_HALF_LIFE_DAYS)
 
 
-def _eligible(item: KnowledgeItem, path: str) -> bool:
+def _eligible(item: KnowledgeItem, path: str, agent: str | None) -> bool:
     if not item.is_active or item.confidence < MIN_RETRIEVAL_CONFIDENCE:
         return False
+    if item.agent is not None and item.agent != agent:
+        return False  # specialist memory is retrieved only by its agent
     return not (path and item.scope and not item.applies_to(path))
 
 
@@ -49,8 +51,9 @@ def rank(
     now: datetime,
     path: str = "",
     limit: int = 5,
+    agent: str | None = None,
 ) -> list[ScoredItem]:
-    pool = [i for i in items if _eligible(i, path)]
+    pool = [i for i in items if _eligible(i, path, agent)]
     if not query:
         pool = [i for i in pool if i.kind in QUERYLESS_KINDS]
     raw = bm25_scores(query, [_doc_tokens(i) for i in pool])

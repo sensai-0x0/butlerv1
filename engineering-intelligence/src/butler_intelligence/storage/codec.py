@@ -107,6 +107,7 @@ def knowledge_to_json(k: KnowledgeItem) -> dict[str, Any]:
         "supersedes": k.supersedes,
         "superseded_by": k.superseded_by,
         "created_at": iso(k.created_at),
+        "agent": k.agent,
     }
 
 
@@ -133,6 +134,7 @@ def knowledge_from_json(data: Any) -> KnowledgeItem:
             supersedes=data.get("supersedes"),
             superseded_by=data.get("superseded_by"),
             created_at=parse_iso(_require(data, "created_at", str)),
+            agent=data.get("agent") if isinstance(data.get("agent"), str) else None,
         )
     except ValueError as exc:
         raise CodecError(f"invalid knowledge item: {exc}") from exc

@@ -234,3 +234,30 @@ def test_normative_commands(capsys: pytest.CaptureFixture[str], tmp_path: Path) 
     assert listed == [
         {"id": "adr:0001-postgres", "kind": "adr", "number": 1, "title": "Use PostgreSQL", "status": "accepted"}
     ]
+
+
+def test_agent_memory_from_the_command_line(capsys: pytest.CaptureFixture[str]) -> None:
+    pitfall = [
+        "propose",
+        "--key",
+        "pitfall/swiftpm-cache",
+        "--kind",
+        "pitfall",
+        "--title",
+        "SwiftPM cache goes stale",
+        "--body",
+        "Run swift package clean when generated tokens go missing after a branch switch.",
+        "--evidence",
+        "commit:abc123",
+        "--agent",
+        "macos-engineer",
+    ]
+    _, proposed = run_json(capsys, *pitfall)
+    run_json(capsys, "approve", proposed["candidate"], "--rationale", "seen twice")
+    _, shared = run_json(capsys, "retrieve", "swiftpm cache generated tokens")
+    _, mine = run_json(capsys, "retrieve", "swiftpm cache generated tokens", "--agent", "macos-engineer")
+    assert (
+        shared == [] and [h["key"] for h in mine] == ["pitfall/swiftpm-cache"] and mine[0]["agent"] == "macos-engineer"
+    )
+    assert cli.main(["retrieve", "swiftpm cache", "--context", "--agent", "macos-engineer"]) == 0
+    assert "pitfall/swiftpm-cache v1" in capsys.readouterr().out

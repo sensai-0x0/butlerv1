@@ -45,6 +45,7 @@ class KnowledgeCandidate:
     created_at: datetime = field(default_factory=utc_now)
     id: str = field(default_factory=lambda: new_id("cand"))
     verification_method: str = ""
+    agent: str | None = None  # a specialist agent this memory belongs to; None means shared
 
     def __post_init__(self) -> None:
         if len(self.verification_method) > MAX_VERIFICATION_CHARS:

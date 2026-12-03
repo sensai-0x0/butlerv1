@@ -50,6 +50,7 @@ class KnowledgeItem:
     superseded_by: str | None = None
     created_at: datetime = field(default_factory=utc_now)
     id: str = field(default_factory=lambda: new_id("kn"))
+    agent: str | None = None  # retrieved only by this specialist agent; None means shared
 
     def __post_init__(self) -> None:
         if self.version < 1:

@@ -23,17 +23,22 @@ def _terms(query: str, path: str) -> list[str]:
     return query_terms(f"{query} {path}".strip())
 
 
-def retrieve(ws: Workspace, query: str, path: str = "", limit: int | None = None) -> list[ScoredItem]:
+def retrieve(
+    ws: Workspace, query: str, path: str = "", limit: int | None = None, agent: str | None = None
+) -> list[ScoredItem]:
+    """`agent` adds that specialist's memory to the shared pool; without it only shared memory is used."""
     terms = _terms(query, path)
     items = ws.knowledge.active(ws.knowledge.search(terms) if terms else None)
-    return rank(items, terms, now=ws.clock(), path=path, limit=limit or ws.config.top_k)
+    return rank(items, terms, now=ws.clock(), path=path, limit=limit or ws.config.top_k, agent=agent)
 
 
-def context_for(ws: Workspace, query: str, path: str = "", max_chars: int | None = None) -> str:
+def context_for(
+    ws: Workspace, query: str, path: str = "", max_chars: int | None = None, agent: str | None = None
+) -> str:
     """Authority first (accepted ADRs, rules in force), then approved memory with any conflicts flagged."""
     from .conflicts import annotate
 
-    scored = retrieve(ws, query, path)
+    scored = retrieve(ws, query, path, agent=agent)
     norms = rank_norms(ws.store.normative.list(), _terms(query, path), path)
     notes = annotate(ws, [s.item for s in scored])
     return build_context(scored, max_chars or ws.config.max_context_chars, norms, notes)

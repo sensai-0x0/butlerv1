@@ -37,6 +37,7 @@ def propose_supersession(
         scope=current.scope,
         confidence=current.confidence if confidence is None else confidence,
         supersedes_key=key,
+        agent=current.agent,
     )
     return propose(ws, candidate)
 

@@ -113,11 +113,18 @@ def cmd_import_sqlite(ws: Workspace, args: argparse.Namespace) -> int:
 
 def cmd_retrieve(ws: Workspace, args: argparse.Namespace) -> int:
     if args.context:
-        _emit(context_for(ws, args.query, args.path) or "(no matching approved knowledge)", False)
+        _emit(context_for(ws, args.query, args.path, agent=args.agent) or "(no matching approved knowledge)", False)
         return EXIT_OK
     rows = [
-        {"key": s.item.key, "v": s.item.version, "kind": s.item.kind.value, "title": s.item.title, "score": s.score}
-        for s in retrieve(ws, args.query, args.path, args.limit)
+        {
+            "key": s.item.key,
+            "v": s.item.version,
+            "kind": s.item.kind.value,
+            "title": s.item.title,
+            "score": s.score,
+            "agent": s.item.agent,
+        }
+        for s in retrieve(ws, args.query, args.path, args.limit, agent=args.agent)
     ]
     _emit(rows, args.json)
     return EXIT_OK
@@ -135,6 +142,7 @@ def cmd_propose(ws: Workspace, args: argparse.Namespace) -> int:
         scope=tuple(args.scope),
         confidence=args.confidence,
         supersedes_key=args.key if args.supersedes else None,
+        agent=args.agent,
     )
     saved = propose(ws, candidate)
     _emit({"candidate": saved.id, "status": saved.status.value}, args.json)
@@ -306,12 +314,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--path", default="")
     p.add_argument("--limit", type=int)
     p.add_argument("--context", action="store_true", help="print the exact context block hooks inject")
+    p.add_argument("--agent", help="also include this specialist agent's memory (e.g. macos-engineer)")
     p = add("propose", cmd_propose, "propose a knowledge candidate for human review")
     p.add_argument("--key", required=True)
     p.add_argument("--kind", required=True, choices=[k.value for k in KnowledgeKind])
     p.add_argument("--scope", action="append", default=[], help="repo-relative path prefix (repeatable)")
     p.add_argument("--confidence", type=float, default=0.6)
     p.add_argument("--supersedes", action="store_true", help="replace the active version of --key")
+    p.add_argument("--agent", help="memory only this specialist agent retrieves (not for rules or decisions)")
     _add_proposal_args(p)
     p = add("candidates", cmd_candidates, "list candidates")
     p.add_argument("--status", default="undecided", choices=[*[s.value for s in CandidateStatus], "undecided", "all"])

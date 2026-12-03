@@ -70,4 +70,5 @@ def materialize(
         provenance=build_provenance(candidate, decision),
         supersedes=supersedes,
         created_at=decision.decided_at,
+        agent=candidate.agent,
     )
