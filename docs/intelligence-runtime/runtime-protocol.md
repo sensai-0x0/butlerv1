@@ -51,7 +51,7 @@ Defined in `shared/schemas/runtime/Supervision.schema.json`. All are optional on
 | `ModelRequest.metadata` | `supervision` | `none`, `reflect` (default) or `card` |
 | `ModelResponse` | `card` | `ReasoningCard`: basis by source index and memory tier, up to 3 assumptions, confidence, up to 3 open questions, optional next step. Content: shown to the person, never stored in telemetry or sent to the Supervisor |
 | `ModelResponse` | `reflection` | `TurnReflection`: enums, integers and booleans only. Swift rejects unknown keys so free text cannot slip through |
-| `ModelResponse` | `bundleVersion` | sha256 of the active behaviour bundle |
+| `ModelResponse` | `bundleVersion` | sha256 of the behaviour bundle the call ran under: the one given with `--bundle`, or the built-in default's (`butler_runtime.runtime.behaviour.default_bundle`). Always present from S6. |
 | `SourceRef`, memory items | `memoryTier` | episodic, semantic or procedural, labelled by the host |
 | `memory.note.propose` arguments | `LessonProposal` | `{kind, text ≤500, sourceRefs ≤5}`. The person approves before anything is stored |
 
@@ -69,3 +69,7 @@ The Supervisor's own stdio protocol is a separate contract: `shared/schemas/supe
 ## Versioning
 
 `protocolVersion` changes only for breaking changes. Additive optional fields don't change it. The hello handshake negotiates the highest version both sides support.
+
+## Behaviour bundles (`--bundle`, Supervisor S6, ADR-0022)
+
+`python -m butler_runtime --bundle <file>` runs a behaviour bundle approved in Butler.app. The file must be canonical JSON (sorted keys, no whitespace, UTF-8); its SHA-256 is its version. It sets profiles and tiers (the tier table applies to cloud providers only; the fake provider keeps its offline tiers), the retrieval plan, pinned prompt versions (only versions shipped with the runtime) and default supervision levels per family. A request's own `supervision` always wins. `--bundle` and `--profiles` cannot be combined. An invalid bundle stops the runtime at startup (exit 2) rather than running something unapproved.

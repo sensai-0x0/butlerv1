@@ -28,14 +28,30 @@ class Prompt:
 
 
 @cache
-def registry() -> dict[str, Prompt]:
-    """Latest version per family, loaded once from package data."""
-    latest: dict[str, Prompt] = {}
+def all_prompts() -> dict[str, Prompt]:
+    """Every shipped prompt by version id (`chat-v1`), loaded once from package data."""
+    found: dict[str, Prompt] = {}
     for entry in resources.files("butler_runtime.prompts").iterdir():
         match = _NAME.match(entry.name)
-        if not match:
-            continue
-        prompt = Prompt(match["family"], int(match["version"]), entry.read_text(encoding="utf-8").strip())
+        if match:
+            prompt = Prompt(match["family"], int(match["version"]), entry.read_text(encoding="utf-8").strip())
+            found[prompt.version_id] = prompt
+    return found
+
+
+def shipped_versions() -> dict[str, tuple[str, ...]]:
+    """Family → the version ids shipped for it; a behaviour bundle may pin only these."""
+    out: dict[str, list[str]] = {}
+    for prompt in sorted(all_prompts().values(), key=lambda p: (p.family, p.version)):
+        out.setdefault(prompt.family, []).append(prompt.version_id)
+    return {f: tuple(v) for f, v in out.items()}
+
+
+@cache
+def registry() -> dict[str, Prompt]:
+    """Latest version per family."""
+    latest: dict[str, Prompt] = {}
+    for prompt in all_prompts().values():
         current = latest.get(prompt.family)
         if current is None or prompt.version > current.version:
             latest[prompt.family] = prompt
@@ -44,7 +60,11 @@ def registry() -> dict[str, Prompt]:
     return latest
 
 
-def prompt_for_profile(profile_name: str) -> Prompt:
+def prompt_for_profile(profile_name: str, pinned: dict[str, str] | None = None) -> Prompt:
+    """The family's pinned version (from the behaviour bundle) if shipped, else its latest."""
     family = profile_name.split(".", 1)[0]
+    version = (pinned or {}).get(family)
+    if version is not None and version in all_prompts():
+        return all_prompts()[version]
     prompts = registry()
     return prompts.get(family, prompts[FALLBACK_FAMILY])

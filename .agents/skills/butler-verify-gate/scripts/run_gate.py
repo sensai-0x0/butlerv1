@@ -88,6 +88,8 @@ def check_python_supervisor(repo_root: Path, run_tests: bool) -> dict:
         ["uv", "run", "--group", "dev", "ruff", "check", "src", "tests"],
         # Committed shared/schemas/supervisor/*.schema.json must equal what the domain models export.
         ["uv", "run", "butler-supervisor-schemas", "--check"],
+        # S6: protected evaluation datasets must match their committed SHA-256 manifest.
+        ["uv", "run", "butler-supervisor-datasets", "--check"],
     ]
     if run_tests:
         commands.append(["uv", "run", "--group", "dev", "pytest", "--cov", "-q", "-p", "no:cacheprovider"])
