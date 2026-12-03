@@ -31,6 +31,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
     }
 
     private let keychain: KeychainService
+    private let providerCredentials: any ProviderCredentialStore
     private let audit: RuntimeAuditSink?
     private let memory: MemoryIndexPort?
     private let goals: SuggestedGoalProposalSink?
@@ -50,18 +51,22 @@ public final class IntelligenceRuntimeController: ObservableObject {
     public var supervisorObserver: SupervisorObserver?
 
     public init(keychain: KeychainService, audit: RuntimeAuditSink?, launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
-                configuration: @escaping ConfigurationFactory = IntelligenceRuntimeController.developmentConfiguration,
+                providerCredentials: (any ProviderCredentialStore)? = nil,
+                tracing: LangSmithTracingOptions? = nil,
+                runtimeLogLevel: AppConfig.LogLevel? = nil,
+                configuration: ConfigurationFactory? = nil,
                 defaults: UserDefaults = .standard, memory: MemoryIndexPort? = nil, goals: SuggestedGoalProposalSink? = nil,
                 toolStore: StorePort? = nil, callObserver: RuntimeCallObserver? = nil, lessons: LessonProposalSink? = nil) {
         self.lessons = lessons
         self.callObserver = callObserver
         self.keychain = keychain
+        self.providerCredentials = providerCredentials ?? keychain
         self.audit = audit
         self.memory = memory
         self.goals = goals
         self.toolStore = toolStore
         self.launcher = launcher
-        self.configuration = configuration
+        self.configuration = configuration ?? Self.developmentConfiguration(tracing: tracing, logLevel: runtimeLogLevel)
         self.defaults = defaults
         self.fastProvider = defaults.string(forKey: Self.fastProviderKey) ?? "anthropic"
     }
@@ -95,8 +100,8 @@ public final class IntelligenceRuntimeController: ObservableObject {
     public func refresh() async {
         let consent = await keychain.cloudInferenceConsent()
         var providers: [String] = []
-        if await keychain.hasProviderSecret(provider: "anthropic") { providers.append("anthropic") }
-        if await keychain.hasProviderSecret(provider: "gemini") { providers.append("gemini") }
+        if await providerCredentials.hasProviderSecret(provider: "anthropic") { providers.append("anthropic") }
+        if await providerCredentials.hasProviderSecret(provider: "gemini") { providers.append("gemini") }
         let fast = providers.contains(fastProvider) ? fastProvider : (providers.first ?? "anthropic")
 
         guard consent.enabled else { return await stop(reason: .consentOff, revoking: true) }
@@ -109,7 +114,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
         if let bundlePath { launch.arguments += ["--bundle", bundlePath.path] }
         await stopSupervisor(revoking: false)
         status = .starting
-        let broker = CredentialBroker(activeProviders: Set(providers), launch: launch, store: keychain,
+        let broker = CredentialBroker(activeProviders: Set(providers), launch: launch, store: providerCredentials,
                                       consent: keychain, audit: audit)
         let router = RuntimeHostRouter(
             credentials: broker,
@@ -167,23 +172,27 @@ public final class IntelligenceRuntimeController: ObservableObject {
 
     // MARK: - Launch configuration (D2: developer builds run the package from the source tree)
 
-    public nonisolated static func developmentConfiguration(providers: [String], fastProvider: String)
-        -> RuntimeLaunchConfiguration? {
-        #if DEBUG
-        guard let uv = RuntimeLaunchConfiguration.locateUV() else { return nil }
-        let package = ProcessInfo.processInfo.environment["BUTLER_RUNTIME_PACKAGE"].map(URL.init(fileURLWithPath:))
-            ?? URL(fileURLWithPath: #filePath)  // …/core/macos/Sources/ButlerMacHost/Intelligence/<file>
-                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("intelligence")
-        guard FileManager.default.fileExists(atPath: package.appendingPathComponent("pyproject.toml").path) else { return nil }
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-        return RuntimeLaunchConfiguration.developmentUV(
-            uvExecutable: uv, intelligencePackage: package, provider: "cloud", hostVersion: version,
-            cloudProviders: providers, fastProvider: fastProvider
-        )
-        #else
-        return nil  // packaging inside the signed app is decision D2
-        #endif
+    public nonisolated static func developmentConfiguration(tracing: LangSmithTracingOptions? = nil,
+                                                            logLevel: AppConfig.LogLevel? = nil)
+        -> ConfigurationFactory {
+        { providers, fastProvider in
+            #if DEBUG
+            guard let uv = RuntimeLaunchConfiguration.locateUV() else { return nil }
+            let package = ProcessInfo.processInfo.environment["BUTLER_RUNTIME_PACKAGE"].map(URL.init(fileURLWithPath:))
+                ?? URL(fileURLWithPath: #filePath)  // …/core/macos/Sources/ButlerMacHost/Intelligence/<file>
+                    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("intelligence")
+            guard FileManager.default.fileExists(atPath: package.appendingPathComponent("pyproject.toml").path) else { return nil }
+            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+            return RuntimeLaunchConfiguration.developmentUV(
+                uvExecutable: uv, intelligencePackage: package, provider: "cloud", hostVersion: version,
+                cloudProviders: providers, fastProvider: fastProvider, tracing: tracing,
+                logLevel: logLevel?.rawValue
+            )
+            #else
+            return nil  // packaging inside the signed app is decision D2
+            #endif
+        }
     }
 }
 

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wxt",
-    "build": "wxt build",
+    "build": "wxt build --mode production",
+    "build:staging": "wxt build --mode staging",
     "zip": "wxt zip",
     "postinstall": "wxt prepare",
     "lint": "eslint . --max-warnings=0 && bun run tokens:check",
@@ -18,7 +19,9 @@
     "test:a11y": "playwright test --project=a11y --pass-with-no-tests",
     "package:cws": "wxt zip",
     "tokens": "python3 ../../../shared/design/build_tokens.py",
-    "tokens:check": "python3 ../../../shared/design/build_tokens.py --check"
+    "tokens:check": "python3 ../../../shared/design/build_tokens.py --check",
+    "config": "cd ../../.. && uv run --with pyyaml --with jsonschema python3 shared/config/build_config.py",
+    "config:check": "cd ../../.. && uv run --with pyyaml --with jsonschema python3 shared/config/build_config.py --check"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

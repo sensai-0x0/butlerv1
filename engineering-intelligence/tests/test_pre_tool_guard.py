@@ -124,3 +124,19 @@ def test_existing_rules_still_apply() -> None:
     assert decision(FORCE_PUSH_MAIN) == "deny"
     assert decision("npm install left-pad") == "deny"
     assert guard.check_write({"file_path": "core/x.ts", "content": "const a = 1"}, "Write") is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [".env.example", ".env.development.example", "config/.env.staging.template", "/repo/.env.sample"],
+)
+def test_env_templates_may_be_written(path: str) -> None:
+    assert guard.check_write({"file_path": path, "content": "ANTHROPIC_API_KEY="}, "Write") is None
+
+
+@pytest.mark.parametrize(
+    "path", [".env", ".env.development", "/repo/.env.production", ".env.example.bak", ".env.dev.example.local"]
+)
+def test_real_env_files_are_denied(path: str) -> None:
+    verdict = guard.check_write({"file_path": path, "content": "X=1"}, "Write")
+    assert verdict is not None and verdict[0] == "deny"

@@ -3,7 +3,7 @@ import Foundation
 
 /// Runtime credentials and cloud-inference consent (P3.1, P3.2). Everything lives in the
 /// non-synced macOS Keychain; nothing is written in plaintext.
-extension KeychainService: RuntimeSecretStore, CloudInferenceConsentStore {
+extension KeychainService: ProviderCredentialStore, CloudInferenceConsentStore {
     public static let cloudConsentAccount = "butler.consent.cloud_inference"
     static let maxKeyLength = 4096
 
@@ -21,6 +21,11 @@ extension KeychainService: RuntimeSecretStore, CloudInferenceConsentStore {
 
     public func runtimeSecret(account: String) async throws -> String? {
         try loadSecret(account: account)
+    }
+
+    public func providerSecret(provider: String) async throws -> String? {
+        guard let account = RuntimeCredentialAccount.account(for: provider) else { return nil }
+        return try loadSecret(account: account)
     }
 
     // MARK: Provider keys

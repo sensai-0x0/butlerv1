@@ -75,6 +75,8 @@ public final class ButlerConsoleViewModel: ObservableObject {
     public let registry: ToolRegistry
     public let store: EncryptedStore
     public let keychain: KeychainService
+    public let environment: AppEnvironment
+    public let providerCredentials: any ProviderCredentialStore
     public let notesConnector: LocalMarkdownNotesConnector
     public let projectsDB: LocalProjectsDatabaseConnector
     public let bridgeServer: BridgeServerActor?
@@ -93,18 +95,23 @@ public final class ButlerConsoleViewModel: ObservableObject {
         registry: ToolRegistry = ToolRegistry(),
         store: EncryptedStore,
         keychain: KeychainService,
+        environment: AppEnvironment = .production,
+        providerCredentials: (any ProviderCredentialStore)? = nil,
         notesConnector: LocalMarkdownNotesConnector,
         projectsDB: LocalProjectsDatabaseConnector,
         bridgeServer: BridgeServerActor? = nil
     ) {
+        let providerCredentials = providerCredentials ?? keychain
         self.controller = controller
         self.registry = registry
         self.store = store
         self.keychain = keychain
+        self.environment = environment
+        self.providerCredentials = providerCredentials
         self.notesConnector = notesConnector
         self.projectsDB = projectsDB
         self.bridgeServer = bridgeServer
-        self.geminiLLM = GeminiLLMClient(keychain: keychain)
+        self.geminiLLM = GeminiLLMClient(credentials: providerCredentials)
         self.goals = Self.makeGoals(store: store, notesConnector: notesConnector, keychain: keychain)
         // The Studio sidebar badge reads goal state, so goal changes redraw the console.
         self.goalsChanges = goals.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -145,7 +152,7 @@ public final class ButlerConsoleViewModel: ObservableObject {
         butlerEnabled = await controller.enabled
         learningEnabled = await keychain.isLearningEnabled()
         consentGeneration = await keychain.currentConsentGeneration()
-        hasGeminiCredential = ((try? await keychain.loadGeminiSecret())?.isEmpty == false)
+        hasGeminiCredential = await providerCredentials.hasProviderSecret(provider: "gemini")
         await refreshCloudInferenceState()
         authorizedFolders = await notesConnector.listAuthorizedFolders()
         if let bridgeServer {
@@ -637,6 +644,11 @@ public final class ButlerConsoleViewModel: ObservableObject {
     }
 
     public func saveGeminiCredential() async {
+        guard environment != .development else {
+            geminiInput = ""
+            statusBanner = "Development credentials are loaded from .env"
+            return
+        }
         let trimmed = geminiInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         try? await keychain.saveGeminiSecret(trimmed)

@@ -1,0 +1,158 @@
+{
+  "development": {
+    "schemaVersion": 1,
+    "storage": {
+      "appSupportDirectoryName": "Butler Development"
+    },
+    "keychain": {
+      "service": "com.metacogna.butler.development"
+    },
+    "credentials": {
+      "source": "dotenv",
+      "providers": {
+        "anthropic": {
+          "required": false,
+          "envKeys": [
+            "ANTHROPIC_API_KEY",
+            "CLAUDE_API_KEY"
+          ],
+          "keychainAccount": "butler.provider.anthropic.key",
+          "setupUrl": "https://console.anthropic.com/settings/keys"
+        },
+        "gemini": {
+          "required": false,
+          "envKeys": [
+            "GEMINI_API_KEY"
+          ],
+          "keychainAccount": "butler.gemini.secret",
+          "setupUrl": "https://aistudio.google.com/app/apikey"
+        },
+        "langsmith": {
+          "required": false,
+          "envKeys": [
+            "LANGSMITH_API_KEY",
+            "LANGSMITH_TRACING_KEY"
+          ],
+          "keychainAccount": "butler.dev.langsmith.key",
+          "setupUrl": "https://smith.langchain.com/settings"
+        }
+      }
+    },
+    "logging": {
+      "runtime": "debug",
+      "chrome": "debug"
+    },
+    "tracing": {
+      "langsmith": {
+        "enabled": true,
+        "project": "butler-runtime-dev",
+        "includeContent": false
+      }
+    },
+    "environment": "development"
+  },
+  "staging": {
+    "schemaVersion": 1,
+    "storage": {
+      "appSupportDirectoryName": "Butler Staging"
+    },
+    "keychain": {
+      "service": "com.metacogna.butler.staging"
+    },
+    "credentials": {
+      "source": "keychain",
+      "providers": {
+        "anthropic": {
+          "required": false,
+          "envKeys": [
+            "ANTHROPIC_API_KEY",
+            "CLAUDE_API_KEY"
+          ],
+          "keychainAccount": "butler.provider.anthropic.key",
+          "setupUrl": "https://console.anthropic.com/settings/keys"
+        },
+        "gemini": {
+          "required": false,
+          "envKeys": [
+            "GEMINI_API_KEY"
+          ],
+          "keychainAccount": "butler.gemini.secret",
+          "setupUrl": "https://aistudio.google.com/app/apikey"
+        },
+        "langsmith": {
+          "required": false,
+          "envKeys": [
+            "LANGSMITH_API_KEY",
+            "LANGSMITH_TRACING_KEY"
+          ],
+          "keychainAccount": "butler.dev.langsmith.key",
+          "setupUrl": "https://smith.langchain.com/settings"
+        }
+      }
+    },
+    "logging": {
+      "runtime": "info",
+      "chrome": "info"
+    },
+    "tracing": {
+      "langsmith": {
+        "enabled": false,
+        "project": "butler-runtime",
+        "includeContent": false
+      }
+    },
+    "environment": "staging"
+  },
+  "production": {
+    "schemaVersion": 1,
+    "storage": {
+      "appSupportDirectoryName": "Butler"
+    },
+    "keychain": {
+      "service": "com.metacogna.butler"
+    },
+    "credentials": {
+      "source": "keychain",
+      "providers": {
+        "anthropic": {
+          "required": false,
+          "envKeys": [
+            "ANTHROPIC_API_KEY",
+            "CLAUDE_API_KEY"
+          ],
+          "keychainAccount": "butler.provider.anthropic.key",
+          "setupUrl": "https://console.anthropic.com/settings/keys"
+        },
+        "gemini": {
+          "required": false,
+          "envKeys": [
+            "GEMINI_API_KEY"
+          ],
+          "keychainAccount": "butler.gemini.secret",
+          "setupUrl": "https://aistudio.google.com/app/apikey"
+        },
+        "langsmith": {
+          "required": false,
+          "envKeys": [
+            "LANGSMITH_API_KEY",
+            "LANGSMITH_TRACING_KEY"
+          ],
+          "keychainAccount": "butler.dev.langsmith.key",
+          "setupUrl": "https://smith.langchain.com/settings"
+        }
+      }
+    },
+    "logging": {
+      "runtime": "warning",
+      "chrome": "warning"
+    },
+    "tracing": {
+      "langsmith": {
+        "enabled": false,
+        "project": "butler-runtime",
+        "includeContent": false
+      }
+    },
+    "environment": "production"
+  }
+}

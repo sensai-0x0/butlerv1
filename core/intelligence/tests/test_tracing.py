@@ -6,8 +6,12 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
+import uuid
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
+import jsonschema
 import pytest
 import requests
 
@@ -19,6 +23,7 @@ from butler_runtime.api.messages import ModelRequest
 from butler_runtime.api.server import RuntimeServer
 from butler_runtime.dev_call import tracing_sink_from_env
 from butler_runtime.observability.langsmith_sink import LangSmithSink
+from butler_runtime.observability.trace_contract import ModelTraceMetadata
 from butler_runtime.observability.tracing import CREDENTIAL_NAME, LangSmithSettings, request_inputs
 from butler_runtime.providers.base import CallContext, CapabilityRegistry
 from butler_runtime.providers.fake import FakeProvider
@@ -85,7 +90,9 @@ async def test_generate_records_one_shape_only_span() -> None:
     assert span["metadata"]["ls_provider"] == "fake" and span["metadata"]["ls_model_name"] == "fake-1"
     assert span["metadata"]["profile"] == "chat.default" and span["metadata"]["prompt_version"] == "chat-v1"
     assert span["metadata"]["context_ref_ids"] == ["ctx-1"]
-    assert span["tags"] == ["butler-runtime", "profile:chat.default", "provider:fake"]
+    assert span["metadata"]["content_included"] is False
+    assert span["metadata"]["tx_id"] and span["metadata"]["occurred_at"]
+    assert span["tags"] == ["butler-runtime", "profile:chat.default", "provider:fake", "model:fake-1"]
     assert span["inputs"] == {"messages": 1, "roles": ["user"], "content_parts": {"text": 1},
                               "has_instructions": False, "tools": [], "structured": False,
                               "max_output_tokens": None}
@@ -100,6 +107,36 @@ async def test_include_content_is_explicit_opt_in() -> None:
     await TracedProvider(FakeProvider(), sink).generate(make_request(), CTX)
     assert PROMPT in json.dumps(sink.spans[0]["inputs"])
     assert "You said" in json.dumps(sink.spans[0]["outputs"])
+    assert sink.spans[0]["metadata"]["content_included"] is True
+
+
+def test_model_trace_metadata_matches_shared_schema() -> None:
+    tx_id = uuid.uuid4()
+    metadata = ModelTraceMetadata(
+        tx_id=tx_id, occurred_at=datetime.now(), request_id="req-7", session_id="s-1",
+        method="generate", profile="chat.default", provider="anthropic", model="claude-haiku-5-5",
+        tier="fast", effort="low", max_output_tokens=1024, route_reasons=("short_input",), prompt_version="chat-v1",
+        context_ref_ids=("ctx-1",), runtime_version="0.1.0", content_included=False,
+        ls_provider="anthropic", ls_model_name="claude-haiku-5-5",
+    ).to_langsmith()
+    schema = json.loads((Path(__file__).resolve().parents[3]
+                         / "shared/schemas/runtime/ModelTraceMetadata.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(instance=metadata, schema=schema, format_checker=jsonschema.FormatChecker())
+    assert metadata["tx_id"] == str(tx_id) and metadata["schema_version"] == 1
+
+
+async def test_callers_transaction_id_is_shared_by_every_span_metadata() -> None:
+    transaction_id = str(uuid.uuid4())
+    request = ModelRequest.model_validate({
+        "requestId": "req-8", "modelProfile": "chat.default",
+        "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT}]}],
+        "metadata": {"transactionId": transaction_id},
+    })
+    sink = RecordingSink()
+    provider = TracedProvider(FakeProvider(), sink)
+    await provider.generate(request, CTX)
+    await provider.generate(request, CTX)
+    assert [span["metadata"]["tx_id"] for span in sink.spans] == [transaction_id, transaction_id]
 
 
 async def test_generate_fault_marks_span_with_error_code_and_reraises() -> None:
@@ -227,6 +264,22 @@ async def test_dev_call_tracing_uses_the_keychain_supplier() -> None:
     assert await sink.prepare() and asked == [CREDENTIAL_NAME]
 
 
+def test_dev_call_accepts_standard_langsmith_names() -> None:
+    async def fake_keychain(name: str) -> str:
+        return PLACEHOLDER
+
+    sink = tracing_sink_from_env({"LANGSMITH_PROJECT": "std-project"}, fake_keychain)
+    assert isinstance(sink, LangSmithSink)
+    assert sink._settings.project == "std-project"
+    prefixed = tracing_sink_from_env(
+        {"LANGSMITH_PROJECT": "std-project", "BUTLER_RUNTIME_LANGSMITH_PROJECT": "prefixed"}, fake_keychain
+    )
+    assert isinstance(prefixed, LangSmithSink) and prefixed._settings.project == "prefixed"
+    with pytest.raises(ValueError):
+        tracing_sink_from_env({"LANGSMITH_PROJECT": "p", "LANGSMITH_ENDPOINT": "http://insecure.example"},
+                              fake_keychain)
+
+
 # --- real LangSmith client against a stub HTTP session -------------------------------------------
 
 
@@ -302,6 +355,7 @@ async def test_langsmith_client_is_configured_from_settings_and_host_key() -> No
     assert "butler-runtime-test" in sent  # project
     assert '"run_type":"llm"' in sent and '"name":"fake.stream"' in sent
     assert '"ls_model_name":"fake-fast"' in sent and '"usage_metadata"' in sent
+    assert '"tx_id"' in sent and '"trace_id"' in sent and '"occurred_at"' in sent
     assert '"butler-runtime-0.1.0"' in sent  # pinned revision id, no VCS lookup
     assert PROMPT not in sent and "You said" not in sent  # shape-only by default
     assert PLACEHOLDER not in sent  # the key travels only in the auth header

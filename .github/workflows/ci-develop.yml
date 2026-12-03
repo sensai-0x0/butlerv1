@@ -132,6 +132,16 @@ jobs:
           python3 -m pip install --quiet "jsonschema>=4.18"
           python3 shared/schemas/validate_fixtures.py
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify layered environment config is valid and generated
+        run: |
+          uv run --with pyyaml --with jsonschema python3 shared/config/build_config.py --check
+          uv run --with pyyaml --with jsonschema --with pytest pytest -q shared/config/tests
+
       - name: Run Butler verification gate (static)
         run: |
           python3 .agents/skills/butler-verify-gate/scripts/run_gate.py
@@ -483,6 +493,28 @@ jobs:
       - name: Tests against PostgreSQL (80% coverage gate)
         run: uv run --group dev pytest --cov
 
+  intelligence-runtime:
+    name: Intelligence Runtime (butler_runtime)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: core/intelligence
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Tests
+        run: uv run pytest -q
+
   ci-gate-summary:
     name: Develop CI Gate Summary
     runs-on: ubuntu-latest
@@ -491,6 +523,7 @@ jobs:
       - macos-build-and-test
       - chrome-build-and-lint
       - engineering-intelligence
+      - intelligence-runtime
     if: always()
     steps:
       - name: Publish CI summary and enforce all required gates
@@ -504,12 +537,14 @@ jobs:
             echo "| macOS Build, Swift Tests, App Bundle & Bridge | \`${{ needs.macos-build-and-test.result }}\` |"
             echo "| Chrome MV3 Lint, Typecheck, Tests & Build | \`${{ needs.chrome-build-and-lint.result }}\` |"
             echo "| Engineering Intelligence (PostgreSQL) | \`${{ needs.engineering-intelligence.result }}\` |"
+            echo "| Intelligence Runtime (butler_runtime) | \`${{ needs.intelligence-runtime.result }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${{ needs.lint-and-guardrails.result }}" != "success" ] || \
              [ "${{ needs.macos-build-and-test.result }}" != "success" ] || \
              [ "${{ needs.chrome-build-and-lint.result }}" != "success" ] || \
-             [ "${{ needs.engineering-intelligence.result }}" != "success" ]; then
+             [ "${{ needs.engineering-intelligence.result }}" != "success" ] || \
+             [ "${{ needs.intelligence-runtime.result }}" != "success" ]; then
             echo "::error::One or more develop CI jobs failed."
             exit 1
           fi

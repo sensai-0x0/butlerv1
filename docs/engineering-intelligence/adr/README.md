@@ -37,4 +37,9 @@ Agents create ADRs as **Proposed**; only a person moves one to Accepted, Rejecte
 | [0021](0021-per-turn-supervision-reasoning-card-product-memory-tiers-and.md) | Per-turn supervision, reasoning card, product memory tiers and person-approved lessons | Proposed |
 | [0022](0022-behaviour-bundles-with-touch-id-approval-signed-promotion-an.md) | Behaviour bundles with Touch ID approval, signed promotion and pre-authorised rollback | Proposed |
 | [0023](0023-supervisor-memory-hierarchy-with-epistemic-labels-separate-f.md) | Supervisor memory hierarchy with epistemic labels, separate from product memory | Proposed |
+| [0024](0024-sensai-osint-governed-compounding-osint-investigations-as-a-.md) | sensai-osint: governed, compounding OSINT investigations as a plugin with an admin-only background mode | Proposed |
 | [0025](0025-opt-in-double-control-launcher-via-a-flagschanged-only-globa.md) | Opt-in double-Control launcher for the Butler bar via a flagsChanged-only global monitor (first merged as a second ADR-0014) | Accepted |
+| [0026](0026-engineering-memory-as-typed-records-with-links-authority-fir.md) | Engineering memory as typed records with links, authority-first retrieval and integrity checks | Proposed |
+| [0027](0027-supervisor-memory-is-governed-like-engineering-memory-and-ma.md) | Supervisor memory is governed like engineering memory and maintained by three periodic loops | Proposed |
+| [0028](0028-mem-agent-reviews-supervisor-memory-for-value-each-phase-epo.md) | mem_agent reviews Supervisor memory for value each phase epoch and edits it through amendment overlays | Proposed |
+| [0029](0029-environment-scoped-credentials-and-transaction-correlated-mo.md) | Environment-scoped credentials and transaction-correlated model traces (first drafted as a second ADR-0024) | Proposed |
