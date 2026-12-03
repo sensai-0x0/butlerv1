@@ -1,4 +1,4 @@
-# ADR-0014: Opt-in double-Control launcher via a flagsChanged-only global monitor
+# ADR-0025: Opt-in double-Control launcher via a flagsChanged-only global monitor
 
 - **Status:** Accepted (Sunyata, 2026-12-03)
 - **Date:** 2026-12-03

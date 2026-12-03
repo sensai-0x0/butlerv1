@@ -15,7 +15,7 @@ The Butler bar: a fixed-width glass command bar that opens over any app and clos
 - The host (`Sources/ButlerMacHost/QuickBar/`, `App/ButlerAppDelegate+QuickBar.swift`) builds `QuickBarContext` from live state and carries out every `QuickBarIntent` through the same paths as the menu and the panel. The bar itself never opens files, runs tools, or writes.
 - Strings come from `shared/copy/strings.json` (`quickbar.*`), and the theme comes from `DesignTokens` via `QuickBarTheme.butler`. Don't hardcode either.
 
-## The one permission exception (ADR-0014)
+## The one permission exception (ADR-0025)
 
 - The bar always opens with a Carbon hotkey (default ⌘⇧Space, slot 2 in `CarbonHotkeyManager`). This needs no permission.
 - Double-Control is opt-in and off by default. Only `Sources/ButlerQuickBar/Hotkey/DoubleControlMonitor.swift` may install a global monitor, and only `matching: .flagsChanged`. `macos-guard.py` enforces the path and the mask. Never add `keyDown`, key codes, characters, event storage, or a second global monitor anywhere.

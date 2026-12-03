@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Butler bar's local, never-synced choices. Double-Control is off by default (ADR-0014).
+/// The Butler bar's local, never-synced choices. Double-Control is off by default (ADR-0025).
 public final class QuickBarPreferences {
     enum Key {
         static let doubleControl = "butler.quickBar.doubleControl"

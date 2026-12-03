@@ -1,6 +1,6 @@
 import AppKit
 
-/// Watches for two quick Control taps (ADR-0014).
+/// Watches for two quick Control taps (ADR-0025).
 ///
 /// The only file allowed a global event monitor, and only for `.flagsChanged`: it sees which
 /// modifier keys are down and when, never key codes, characters, or any other event type.

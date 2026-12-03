@@ -33,7 +33,7 @@ Design tokens: `shared/design/tokens.json` is the single source for colours, spa
 
 Guided Goals (see `docs/engineering-intelligence/goals.md`): `swift test --filter "Goal|Blueprint|Document|Capability|DraftRubric"` in `core/macos/`; `uv run --with pyyaml --with jsonschema python3 shared/blueprints/build_blueprints.py --check` from the root (never edit `Resources/Blueprints/*.json`); opt-in live eval `BUTLER_LIVE_MODEL=1 swift test --filter LiveModelEvalTests`.
 
-macOS (in `core/macos/`): `swift build`, `swift test`, `swift test --filter BridgeContract` (shared fixtures), `swift test --filter BridgeSyncTests`. The Butler bar (`core/macos/desktop-popup/`, target `ButlerQuickBar`, ADR-0014): `swift test --filter "QuickBar|DoubleControl"`; `BUTLER_QUICKBAR_FIXTURE=1` shows sample data in DEBUG; guard tests run with `python3 -m unittest discover -s .agents/hooks/tests` from the root. `BUTLER_SCREENSHOTS=<dir> bun run test:e2e` saves popup screenshots for design review.
+macOS (in `core/macos/`): `swift build`, `swift test`, `swift test --filter BridgeContract` (shared fixtures), `swift test --filter BridgeSyncTests`. The Butler bar (`core/macos/desktop-popup/`, target `ButlerQuickBar`, ADR-0025): `swift test --filter "QuickBar|DoubleControl"`; `BUTLER_QUICKBAR_FIXTURE=1` shows sample data in DEBUG; guard tests run with `python3 -m unittest discover -s .agents/hooks/tests` from the root. `BUTLER_SCREENSHOTS=<dir> bun run test:e2e` saves popup screenshots for design review.
 
 Models (in `mlOps/`, uv): `uv run python -m butler_ml.train` trains and ships the workflow recognizer into the extension; `uv run pytest -q`. Results in `mlOps/reports/REPORT.md`.
 

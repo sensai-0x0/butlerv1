@@ -76,7 +76,7 @@ def is_macos_target(path_str: str) -> bool:
     return Path(norm).suffix.lower() in MACOS_EXTENSIONS
 
 
-# ADR-0014: exactly one file may watch Control taps, with a flagsChanged-only global monitor.
+# ADR-0025: exactly one file may watch Control taps, with a flagsChanged-only global monitor.
 FLAGS_ONLY_MONITOR_PATH = "desktop-popup/Sources/ButlerQuickBar/Hotkey/DoubleControlMonitor.swift"
 GLOBAL_MONITOR_CALL = re.compile(r"\bNSEvent\.addGlobalMonitorForEvents\b")
 FLAGS_ONLY_CALL = re.compile(r"\bNSEvent\.addGlobalMonitorForEvents\(\s*matching:\s*\.flagsChanged\s*\)")

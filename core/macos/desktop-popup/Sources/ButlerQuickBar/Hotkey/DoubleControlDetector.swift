@@ -15,7 +15,7 @@ public struct ModifierSnapshot: Equatable, Sendable {
     }
 }
 
-/// Recognises two clean Control taps (ADR-0014). Pure and clock-free: time comes from the events.
+/// Recognises two clean Control taps (ADR-0025). Pure and clock-free: time comes from the events.
 public struct DoubleControlDetector: Sendable {
     public struct Timing: Sendable {
         /// Longest a press may last and still count as a tap.

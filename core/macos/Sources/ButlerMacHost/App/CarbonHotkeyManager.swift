@@ -15,7 +15,7 @@ public struct HotkeyCombo: Hashable, Sendable, Identifiable {
     public static let commandShiftB = HotkeyCombo(id: "command-shift-b", keyCode: UInt32(kVK_ANSI_B), modifiers: UInt32(cmdKey | shiftKey), label: "⌘⇧B")
     public static let controlSpace = HotkeyCombo(id: "control-option-space", keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥Space")
 
-    /// Butler bar default (ADR-0014); needs no permission.
+    /// Butler bar default (ADR-0025); needs no permission.
     public static let commandShiftSpace = HotkeyCombo(id: "command-shift-space", keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey), label: "⌘⇧Space")
 
     public static let choices: [HotkeyCombo] = [.optionSpace, .controlSpace, .commandShiftB]

@@ -14,7 +14,7 @@ Inherits root [AGENTS.md](../../AGENTS.md) and [.agents/rules/macos.md](../../.a
 ## 2. Quiet UX & Zero-Surveillance Guardrails
 - **Menu-bar agent:** `LSUIElement = YES` with single-instance enforcement. Never steal keyboard focus on launch, passive context changes, or candidate expiry; `Escape` closes previews without dismissing the suggestion and restores focus to the prior window.
 - **Zero startup TCC prompts:** Request no Accessibility, Screen Recording, or Automation permissions on startup.
-- **Global hotkeys:** Use Carbon `RegisterEventHotKey` (e.g., `KeyboardShortcuts`)—never global event taps or global event monitors that trigger TCC prompts. The single, guard-enforced exception is the opt-in double-Control monitor in [desktop-popup/](desktop-popup/AGENTS.md) (ADR-0014).
+- **Global hotkeys:** Use Carbon `RegisterEventHotKey` (e.g., `KeyboardShortcuts`)—never global event taps or global event monitors that trigger TCC prompts. The single, guard-enforced exception is the opt-in double-Control monitor in [desktop-popup/](desktop-popup/AGENTS.md) (ADR-0025).
 - **No passive capture:** Never poll the pasteboard on timers, capture screens, monitor microphone audio, or log keystrokes. Prefer official APIs, App Intents, `URLSession`, and `NSWorkspace` over Accessibility UI automation (see [.agents/rules/macos.md](../../.agents/rules/macos.md) for forbidden APIs).
 
 ## 3. Authority, Tool Safety & Storage
