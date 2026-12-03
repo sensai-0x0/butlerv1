@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .application import HookContext, Workspace
+from .application.check_integrity import Finding, db_findings, file_findings
 from .application.consolidate_phase import consolidate
 from .application.export_ocel import export_ocel
 from .application.normative_sync import sync_normative
@@ -86,7 +87,21 @@ def cmd_decisions(ctx: HookContext, args: argparse.Namespace, emit: Emit) -> int
     return 0
 
 
+CHECK_FAILED = 2
+
+
+def _report(findings: list[Finding], emit: Emit, as_json: bool) -> int:
+    emit([{"severity": f.severity, "code": f.code, "message": f.message, "ref": f.ref} for f in findings], as_json)
+    return CHECK_FAILED if any(f.severity == "error" for f in findings) else 0
+
+
+def cmd_check_files(ctx: HookContext, args: argparse.Namespace, emit: Emit) -> int:
+    return _report(file_findings(ctx.config.project_root), emit, args.json)
+
+
 def register_local(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    p = sub.add_parser("check-files", help="memory integrity checks on ADR/rule files (no database needed)")
+    p.set_defaults(local_handler=cmd_check_files)
     p = sub.add_parser("decide", help="fast loop: record, --ack or --reverse a decision (no database needed)")
     p.add_argument("text", nargs="?", help="the decision, <= 140 chars")
     p.add_argument("--reason", help="why (required with --reverse)")
@@ -137,6 +152,12 @@ def register_phase(add: Add, emit: Emit) -> None:
             ]
             emit(rows, args.json)
         return 0
+
+    def cmd_check(ws: Workspace, args: argparse.Namespace) -> int:
+        root = ws.config.project_root
+        return _report(file_findings(root) + db_findings(ws, root), emit, args.json)
+
+    add("check", cmd_check, "memory integrity checks: files and the store (exit 2 on any error)")
 
     p = add("normative", cmd_normative, "normative register: mirror ADRs and rules (sync) or list them")
     p.add_argument("action", choices=["sync", "list"])

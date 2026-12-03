@@ -162,6 +162,7 @@ def main() -> int:
         invoke_skill("butler-macos-dev", "verify_macos.py", ["--repo-root", str(repo_root), *test_flags]),
         invoke_skill("butler-chrome-dev", "verify_chrome.py", ["--repo-root", str(repo_root), *test_flags]),
         check_goal_blueprints(repo_root),
+        invoke_skill("butler-memory-curation", "check_memory_files.py", ["--repo-root", str(repo_root)]),
         check_python_runtime(repo_root, args.run_tests),
         check_python_supervisor(repo_root, args.run_tests),
         *([invoke_skill("butler-bridge-dev", "runtime_doctor.py", [])] if args.run_tests else []),

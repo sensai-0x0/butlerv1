@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
-from common import Payload, emit, hook_context, run
+from common import REPO_ROOT, Payload, emit, hook_context, run
 
 ENV_ENFORCE = "BUTLER_STOP_ENFORCE"
 WRITE_TOOLS = frozenset({"Write", "Edit", "MultiEdit"})
@@ -46,6 +47,26 @@ def unverified_areas(experiences: list) -> list[str]:
     return list(areas)
 
 
+MEMORY_DOC_PREFIXES = ("docs/engineering-intelligence/adr/", ".claude/rules/", ".agents/rules/", ".agents/memory/")
+MAX_INTEGRITY_LINES = 3
+
+
+def integrity_reminder(experiences: list, root: Path | str) -> str:
+    """After edits to ADRs, rules or memory docs, run the file integrity checks (stdlib, offline)."""
+    touched = any(
+        exp.kind.value == "tool_use" and exp.attr("path").startswith(MEMORY_DOC_PREFIXES) for exp in experiences
+    )
+    if not touched:
+        return ""
+    from butler_intelligence.application.check_integrity import file_findings
+
+    errors = [f.message for f in file_findings(Path(root)) if f.severity == "error"]
+    if not errors:
+        return ""
+    shown = "; ".join(errors[:MAX_INTEGRITY_LINES]) + (" …" if len(errors) > MAX_INTEGRITY_LINES else "")
+    return f"Butler: memory integrity ({len(errors)} error(s)) after editing ADRs/rules: {shown}"
+
+
 def hotfix_reminder(cwd: str) -> str:
     """Hotfixes go to main and are merged straight back into develop; remind until they are."""
     from common import REPO_ROOT, load_agents_guard
@@ -75,6 +96,7 @@ def handle(payload: Payload) -> None:
     reminders = (
         CONSOLIDATE_HINT if milestone_edited(experiences) else "",
         hotfix_reminder(str(payload.get("cwd") or "")),
+        integrity_reminder(experiences, REPO_ROOT),
     )
     reminder = " ".join(r for r in reminders if r)
     if not areas:
