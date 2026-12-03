@@ -18,7 +18,8 @@ Applies to all work under `chrome/`, `manifest.json`, `background/`, `content/`,
 ## 3. Thin Capture-and-Review Boundary & Connectors
 - Capture page title, URL, selected text, or visible text **only after explicit user invocation** (`activeTab`).
 - **Listening signals (hybrid):** on granted origins only, Butler may observe structural signals without explicit invocation: tab/window focus changes, completed navigations reduced to `normalizePath` patterns, and—only while the user is building a workflow—the *kind* of control clicked (`describeTarget`). Never text, values, titles, query strings, keystrokes, or selections. Non-granted sites collapse to `"Another site"`. Learned transitions require the Mac-owned `learningEnabled` opt-in and are forgotten on revocation.
-- Keep workflow planning, LLM orchestration, credentials, and long-term memory on the macOS companion app via `chrome.runtime.connectNative("com.metacogna.butler.bridge")` (`butler-bridge`). Never connect to `http://localhost` or `ws://localhost` ports.
+- Keep workflow planning, LLM orchestration, credentials, and long-term 
+on the macOS companion app via `chrome.runtime.connectNative("com.metacogna.butler.bridge")` (`butler-bridge`). Never connect to `http://localhost` or `ws://localhost` ports.
 - Do not implement generic cross-site DOM automation in v1; use typed connectors (`preferred_transport: "api"`, `write_policy: "approval_required"`, `data_retention: "task_only"`). Never auto-submit forms, comments, or posts without explicit user approval in the Side Panel.
 
 ## 4. Quiet UI, Latency & WCAG 2.2 Accessibility
