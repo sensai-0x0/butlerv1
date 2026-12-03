@@ -61,8 +61,19 @@ final class GlassPanelState: ObservableObject {
         self.toastSeconds = toastSeconds
     }
 
+    /// Now's measured content height, so the glass can hug it.
+    private(set) var fitHeight: CGFloat?
+
     func desiredSize(screen: CGSize, running: Bool) -> CGSize {
-        GlassSizing.size(route: navigation.top, inspector: inspector, focus: focus, running: running, screen: screen)
+        GlassSizing.size(route: navigation.top, inspector: inspector, focus: focus, running: running, screen: screen,
+                         fitHeight: fitHeight)
+    }
+
+    /// Now reports its content height; a change of more than a point resizes the glass.
+    func setFitHeight(_ height: CGFloat) {
+        if let current = fitHeight, abs(current - height) < 1 { return }
+        fitHeight = height
+        onLayoutChange()
     }
 
     func go(_ route: GlassRoute) {

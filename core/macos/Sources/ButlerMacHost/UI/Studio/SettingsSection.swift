@@ -28,7 +28,7 @@ struct SettingsSection: View {
     private var settingsView: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
             ButlerSectionHeader(
-                title: "Quiet, by your rules.",
+                title: "Settings",
                 subtitle: "Control observation, local learning, credentials, and the Chrome connection. Changes take effect across connected browsers."
             )
 

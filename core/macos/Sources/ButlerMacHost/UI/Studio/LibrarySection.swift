@@ -21,7 +21,7 @@ struct LibrarySection: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
             HStack(alignment: .top) {
                 ButlerSectionHeader(
-                    title: "Your working memory.",
+                    title: "Library",
                     subtitle: "Saved workflows and project records, stored locally and available for inspection or rollback."
                 )
                 Spacer()

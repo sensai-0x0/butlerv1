@@ -36,7 +36,7 @@ struct WorkflowSection: View {
     private var captureView: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
             ButlerSectionHeader(
-                title: "Meeting notes, closed out.",
+                title: "Workflow",
                 subtitle: "Turn a local note into a grounded project update. Butler will show the plan and every field change before anything is written."
             )
 
@@ -110,7 +110,7 @@ struct WorkflowSection: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
             HStack(alignment: .top) {
                 ButlerSectionHeader(
-                    title: "A plan you can inspect.",
+                    title: "Plan",
                     subtitle: "Reorder or remove steps. Preparing the update reads your note and the live database schema; it does not write a record."
                 )
                 Spacer()

@@ -41,7 +41,11 @@ struct GlassSnapshotTests {
         for scheme in [ColorScheme.light, .dark] {
             for (name, setUp) in shots {
                 setUp()
-                let size = state.desiredSize(screen: CGSize(width: 1512, height: 944), running: false)
+                let screen = CGSize(width: 1512, height: 944)
+                // A first pass lets Now measure itself, as it does in the live panel.
+                try render(services: services, size: state.desiredSize(screen: screen, running: false),
+                           scheme: scheme, to: nil)
+                let size = state.desiredSize(screen: screen, running: false)
                 try render(services: services, size: size, scheme: scheme,
                            to: output.appendingPathComponent("\(name)-\(scheme == .dark ? "dark" : "light").png"))
             }
@@ -60,7 +64,7 @@ struct GlassSnapshotTests {
                    to: output.appendingPathComponent("11-focus-goals-light.png"))
     }
 
-    private func render(services: GlassServices, size: CGSize, scheme: ColorScheme, to url: URL) throws {
+    private func render(services: GlassServices, size: CGSize, scheme: ColorScheme, to url: URL?) throws {
         let pad: CGFloat = 40
         let canvas = CGSize(width: size.width + pad * 2, height: size.height + pad * 2)
         let root = ZStack {
@@ -83,7 +87,7 @@ struct GlassSnapshotTests {
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
         host.layoutSubtreeIfNeeded()
-        guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        guard let url, let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try bitmap.representation(using: .png, properties: [:])?.write(to: url)
     }

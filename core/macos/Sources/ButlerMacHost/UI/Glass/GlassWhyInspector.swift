@@ -29,9 +29,10 @@ struct GlassWhyInspector: View {
             if let candidate = console.activeCandidate {
                 evidence(candidate.evidence)
                 Spacer(minLength: 0)
-                Button("Stop offering this") {
+                // Butler can't yet stop one suggestion for good, so this says exactly what it does.
+                Button("Not now") {
                     services.onDismissCandidate()
-                    state.showToast("Butler won’t offer this now")
+                    state.showToast("Okay. Nothing more for this save.")
                 }
                 .glassButton(.ghost)
             } else {

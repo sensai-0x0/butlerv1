@@ -192,8 +192,9 @@ struct ButlerSectionHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s2) {
             Text(title)
-                .font(ButlerStyle.display)
+                .font(ButlerStyle.heading)
                 .foregroundStyle(ButlerStyle.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
                     .font(ButlerStyle.body)

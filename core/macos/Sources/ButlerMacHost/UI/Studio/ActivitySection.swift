@@ -11,7 +11,7 @@ struct ActivitySection: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
             HStack(alignment: .top) {
                 ButlerSectionHeader(
-                    title: "Every decision, accounted for.",
+                    title: "Activity",
                     subtitle: "A local record of plans, approvals, rejections, permission changes, and rollbacks."
                 )
                 Spacer()

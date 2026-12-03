@@ -10,7 +10,7 @@ struct GoalDiscoveryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
-            ButlerSectionHeader(title: "A few questions first.", subtitle: GoalPresentation.discoverySubtitle)
+            ButlerSectionHeader(title: "Questions first", subtitle: GoalPresentation.discoverySubtitle)
             Text(GoalPresentation.assumptionExplanation)
                 .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
             if !goals.episodes.isEmpty {

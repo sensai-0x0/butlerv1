@@ -70,6 +70,31 @@ struct GlassNavigationTests {
         #expect(size.height <= 476)
     }
 
+    @Test func nowHugsItsContentWithinLimits() {
+        let screen = CGSize(width: 1512, height: 944)
+        let quiet = GlassSizing.size(route: .now, inspector: false, focus: false, running: false, screen: screen,
+                                     fitHeight: 250)
+        #expect(quiet.height == 250 + DesignTokens.Size.glassHeaderHeight + 1)
+        let tiny = GlassSizing.size(route: .now, inspector: false, focus: false, running: false, screen: screen,
+                                    fitHeight: 80)
+        #expect(tiny.height == GlassSizing.minHeight)
+        let tall = GlassSizing.size(route: .now, inspector: false, focus: false, running: false, screen: screen,
+                                    fitHeight: 900)
+        #expect(tall.height == DesignTokens.Size.glassHeight)
+    }
+
+    @Test func whyNeedsRoomForItsEvidence() {
+        let size = GlassSizing.size(route: .now, inspector: true, focus: false, running: false,
+                                    screen: CGSize(width: 1512, height: 944), fitHeight: 200)
+        #expect(size.height == GlassSizing.inspectorMinHeight)
+    }
+
+    @Test func otherViewsKeepTheFullHeight() {
+        let size = GlassSizing.size(route: .routines, inspector: false, focus: false, running: false,
+                                    screen: CGSize(width: 1512, height: 944), fitHeight: 200)
+        #expect(size.height == DesignTokens.Size.glassHeight)
+    }
+
     @Test func presenceFollowsPriority() {
         #expect(EnsoPresence.resolve(paused: true, recording: true, offering: true, noticing: true) == .paused)
         #expect(EnsoPresence.resolve(paused: false, recording: true, offering: true, noticing: true) == .recording)

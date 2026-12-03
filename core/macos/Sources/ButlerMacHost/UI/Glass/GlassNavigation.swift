@@ -104,15 +104,27 @@ struct GlassNavigation: Equatable {
 /// running routine, plus 280 when "Why?" is open on a compact view, and the whole screen in Focus.
 enum GlassSizing {
     static let margin: CGFloat = 12
+    /// The shortest the glass gets, so a quiet Now still reads as a panel.
+    static let minHeight: CGFloat = 300
+    /// "Why?" needs room for its sentence, dots, numbers and note.
+    static let inspectorMinHeight: CGFloat = 420
 
-    static func size(route: GlassRoute, inspector: Bool, focus: Bool, running: Bool, screen: CGSize) -> CGSize {
+    /// `fitHeight` is Now's measured content height. Now hugs it; other views scroll at full height.
+    static func size(route: GlassRoute, inspector: Bool, focus: Bool, running: Bool, screen: CGSize,
+                     fitHeight: CGFloat? = nil) -> CGSize {
         let maxWidth = screen.width - margin * 2
         let maxHeight = screen.height - margin * 2
         if focus { return CGSize(width: maxWidth, height: maxHeight) }
         let wide = route.isWide || running
         var width = wide ? DesignTokens.Size.glassWideWidth : DesignTokens.Size.glassWidth
         if inspector && !wide { width += DesignTokens.Size.glassInspectorWidth }
-        return CGSize(width: min(width, maxWidth), height: min(DesignTokens.Size.glassHeight, maxHeight))
+        var height = DesignTokens.Size.glassHeight
+        if route == .now, !running, let fitHeight {
+            let floor = inspector ? inspectorMinHeight : minHeight
+            let content = (fitHeight + DesignTokens.Size.glassHeaderHeight + 1).rounded(.up)
+            height = min(max(content, floor), DesignTokens.Size.glassHeight)
+        }
+        return CGSize(width: min(width, maxWidth), height: min(height, maxHeight))
     }
 }
 

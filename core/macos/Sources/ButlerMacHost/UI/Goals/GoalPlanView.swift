@@ -9,7 +9,7 @@ struct GoalPlanView: View {
     var body: some View {
         let plan = workspace.goal.plan ?? GoalPlan(included: [], excluded: [:])
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {
-            ButlerSectionHeader(title: "A plan you can inspect.",
+            ButlerSectionHeader(title: "Plan",
                                 subtitle: "Remove stages nothing else depends on. Nothing starts until you approve.")
             ButlerCard {
                 VStack(alignment: .leading, spacing: 0) {

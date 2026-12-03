@@ -66,21 +66,36 @@ struct GlassNowView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            cueView
-                .id(cue.key)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
-            GlassHairline()
-            askRow.padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
-            // In Focus the sidebar already lists these places.
-            if !state.focus { places }
+            content
+                .fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { state.setFitHeight(geo.size.height) }
+                        .onChange(of: geo.size.height) { _, height in state.setFitHeight(height) }
+                })
             Spacer(minLength: 0)
-            GlassHairline()
-            GlassToggleRow(title: "Learn my usual next file", detail: "Stays on this Mac",
-                           isOn: learningBinding(console: console, state: state))
         }
         .frame(maxWidth: state.focus ? 600 : .infinity, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Glass.move(reduceMotion), value: cue.key)
+    }
+
+    /// Everything Now shows, at its natural height; the glass is sized to fit it.
+    private var content: some View {
+        VStack(spacing: 0) {
+            cueView
+                .id(cue.key)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+            if case .quiet = cue {
+                GlassHairline()
+            }
+            askRow.padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
+            // In Focus the sidebar already lists these places.
+            if !state.focus { places }
+            GlassHairline().padding(.top, 6)
+            GlassToggleRow(title: "Learn my usual next file", detail: "Stays on this Mac",
+                           isOn: learningBinding(console: console, state: state))
+        }
     }
 
     private var places: some View {
@@ -139,6 +154,8 @@ struct GlassNowView: View {
                 if why {
                     Button("Why?") { state.toggleInspector() }
                         .glassButton(.link)
+                        .keyboardShortcut("y", modifiers: .command)
+                        .help("Why this suggestion (⌘Y)")
                         .accessibilityHint("Shows the evidence behind this suggestion")
                         .accessibilityValue(state.inspector ? "Open" : "Closed")
                 }

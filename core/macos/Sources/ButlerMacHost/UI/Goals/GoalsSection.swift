@@ -28,7 +28,7 @@ struct GoalsSection: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
             ButlerSectionHeader(
-                title: "From intention to outcome.",
+                title: "Goals",
                 subtitle: "Pick a blueprint, answer a few questions, and approve a plan. Butler tracks every stage and document; you make every decision."
             )
             if goals.goals.isEmpty {

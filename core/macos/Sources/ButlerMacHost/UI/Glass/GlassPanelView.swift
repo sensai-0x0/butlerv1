@@ -179,7 +179,10 @@ struct GlassSidebar: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(GlassRoute.sections, id: \.self) { item($0) }
+                ForEach(Array(GlassRoute.sections.enumerated()), id: \.element) { index, route in
+                    // ⌘1 to ⌘5 jump between Butler's own places.
+                    item(route).keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                }
                 Text("Studio").font(.system(size: 11, weight: .medium)).foregroundStyle(Glass.ink2)
                     .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
                     .accessibilityAddTraits(.isHeader)
@@ -190,7 +193,7 @@ struct GlassSidebar: View {
         .frame(width: DesignTokens.Size.glassSidebarWidth)
     }
 
-    private func item(_ route: GlassRoute) -> some View {
+    private func item(_ route: GlassRoute) -> GlassNavRow {
         GlassNavRow(title: route == .now ? "Now" : route.title, count: count(route), systemImage: icon(route),
                     selected: state.navigation.top.section == route, chevron: false) {
             state.jump(to: route)

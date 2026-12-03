@@ -179,6 +179,7 @@ struct GlassViewHeader: View {
             }
             if let title {
                 Text(title).font(Glass.heading).foregroundStyle(Glass.ink).lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
             }
             Spacer()
             if let trailing { trailing }

@@ -12,7 +12,7 @@ struct WorkflowReviewView: View {
         if viewModel.fieldDiffs.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
                 ButlerSectionHeader(
-                    title: "Review before anything changes.",
+                    title: "Review",
                     subtitle: "The draft, source citations, and field-level diff will appear here."
                 )
                 ButlerEmptyState(
@@ -28,7 +28,7 @@ struct WorkflowReviewView: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s5) {
                 HStack(alignment: .top) {
                     ButlerSectionHeader(
-                        title: "Your call, field by field.",
+                        title: "Review the changes",
                         subtitle: "Edit the proposal, verify its sources, then explicitly approve the database write. A rollback snapshot is saved first."
                     )
                     Spacer()

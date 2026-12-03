@@ -85,6 +85,12 @@ struct GlassToastLayer: View {
         }
         .frame(maxWidth: .infinity)
         .animation(Glass.pop(reduceMotion), value: state.toast?.id)
+        .onChange(of: state.toast?.id) { _, _ in
+            // Toasts confirm what just happened; VoiceOver users hear it too.
+            if let toast = state.toast {
+                AccessibilityNotification.Announcement(toast.canUndo ? "\(toast.text). Undo available." : toast.text).post()
+            }
+        }
         .allowsHitTesting(state.toast != nil)
     }
 }
