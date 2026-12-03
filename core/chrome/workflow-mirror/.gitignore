@@ -33,3 +33,8 @@ dist-ssr
 
 # Test coverage output
 coverage
+
+# Playwright output (results, reports, traces)
+test-results/
+playwright-report/
+blob-report/
