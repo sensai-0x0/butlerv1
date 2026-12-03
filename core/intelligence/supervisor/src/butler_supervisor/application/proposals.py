@@ -28,7 +28,8 @@ from butler_supervisor.storage.schema import TABLES
 TRANSITIONS: dict[str, frozenset[str]] = {
     "identified": frozenset({"investigating", "proposed", "withdrawn"}),
     "investigating": frozenset({"proposed", "withdrawn", "rejected"}),
-    "proposed": frozenset({"awaiting_evaluation", "withdrawn", "superseded", "rejected"}),
+    # proposed → awaiting_approval is only for memory.lifecycle, which AUTHORITY.md exempts from experiments.
+    "proposed": frozenset({"awaiting_evaluation", "awaiting_approval", "withdrawn", "superseded", "rejected"}),
     "awaiting_evaluation": frozenset({"evaluating", "withdrawn", "superseded"}),
     "evaluating": frozenset({"awaiting_approval", "blocked", "awaiting_evaluation"}),
     "blocked": frozenset({"proposed", "withdrawn", "superseded"}),
@@ -40,6 +41,8 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     "rolled_back": frozenset({"superseded"}),
 }
 TERMINAL = frozenset({"rejected", "withdrawn", "superseded", "accepted"})
+# Classes that skip evaluation (deterministic changes; AUTHORITY.md "Experiment required: No").
+NO_EXPERIMENT_CLASSES = frozenset({"memory.lifecycle"})
 # A person decides these, through Swift (S7). The Supervisor never can.
 GOVERNANCE_ONLY = frozenset({"approved", "staged", "promoted", "monitoring", "accepted", "rolled_back"})
 
@@ -58,6 +61,9 @@ def transition(proposal: ImprovementProposal, to: str, now: datetime, *,
         raise TransitionError(f"only a person can move a proposal to {to}")
     if to == "awaiting_evaluation" and proposal.candidate_bundle_version is None:
         raise TransitionError("only bundle proposals are evaluated in the app")
+    if proposal.status == "proposed" and to == "awaiting_approval" \
+            and proposal.approval_class not in NO_EXPERIMENT_CLASSES:
+        raise TransitionError(f"{proposal.approval_class} proposals need a passing experiment first")
     return ImprovementProposal.model_validate(proposal.model_dump() | {"status": to, "updated_at": now})
 
 

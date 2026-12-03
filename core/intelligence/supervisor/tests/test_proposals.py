@@ -26,7 +26,7 @@ from butler_supervisor.application.improve import Improver
 from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.application.proposals import TransitionError, transition
 from butler_supervisor.domain.primitives import EpistemicStatus, EvidenceRef, sha256_hex
-from butler_supervisor.domain.proposals import ChangeOp
+from butler_supervisor.domain.proposals import ChangeOp, ImprovementProposal
 from butler_supervisor.domain.reflections import Finding
 from butler_supervisor.evaluation import datasets
 from butler_supervisor.storage.database import Store
@@ -106,6 +106,14 @@ def test_drafting_and_the_state_machine(store: Store) -> None:
             transition(waiting, person_only, NOW)
     assert transition(waiting, "approved", NOW, actor="person").status == "approved"
 
+    # memory.lifecycle is deterministic (AUTHORITY.md): it goes to a person without an experiment; others cannot.
+    memory = ImprovementProposal.model_validate(repo.model_dump() | {"approval_class": "memory.lifecycle",
+                                                                    "proposal_type": "memory_retirement"})
+    assert transition(memory, "awaiting_approval", NOW).status == "awaiting_approval"
+    for skipping in (bundle, repo):
+        with pytest.raises(TransitionError, match="need a passing experiment"):
+            transition(skipping, "awaiting_approval", NOW)
+
 
 # --- experiments -----------------------------------------------------------------------------------------------
 
@@ -151,7 +159,7 @@ def test_protected_datasets(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Capt
     assert datasets.main(["--check"]) == 1
     assert "changed without updating the manifest" in capsys.readouterr().err
     monkeypatch.setattr(datasets, "actual", lambda: {"new.jsonl": "1" * 64})
-    assert len(datasets.problems()) == 3
+    assert len(datasets.problems()) == 7  # 3 missing, 1 unlisted, 3 listed but absent
 
 
 # --- server ----------------------------------------------------------------------------------------------------

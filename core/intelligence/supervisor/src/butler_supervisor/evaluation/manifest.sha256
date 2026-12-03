@@ -1,3 +1,4 @@
 # SHA-256 of the Supervisor's protected evaluation datasets. Update only with a reviewed dataset change.
+4947cafee5ccfe99b6c8d93d10166166f6686951f5e213784f586a9e06d635f6  evals/memory_loops.jsonl
 405807ff75897424ee620f7fa2e1dd02401f3d0e719086c8d7f3eeafca63262d  replay_v1.jsonl
 1dc4c20cd7ba9a7c567e5ea65025bc91e472a06379e6b59626624429e33ee444  supervisor_reflection.jsonl
