@@ -1,14 +1,16 @@
 """LangSmith trace sink. Imported only when tracing is configured; the SDK is an optional extra.
 
-The tracing key is fetched once from Butler for Mac (host.credentials.get → macOS Keychain),
-held in memory for the life of the process, and never written anywhere. Every call is guarded:
-a tracing failure is logged by class name and never affects a model call.
+The tracing key is fetched once from Butler for Mac (host.credentials.get → the active credential
+store: macOS Keychain in deployment, dotenv in development), held in memory for the life of the
+process, and never written anywhere. Every call is guarded: a tracing failure is logged by class
+name and never affects a model call.
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
+import uuid
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -104,9 +106,16 @@ class LangSmithSink:
         try:
             from langsmith.run_trees import RunTree
 
+            run_id = uuid.uuid4()
+            try:
+                trace_id = uuid.UUID(str(metadata["tx_id"]))
+            except (KeyError, TypeError, ValueError):
+                trace_id = run_id
             extra_fields: dict[str, Any] = {"start_time": start_time} if start_time is not None else {}
             run = RunTree(
                 **extra_fields,
+                id=run_id,
+                trace_id=trace_id,
                 name=name,
                 run_type="llm",
                 inputs=inputs,

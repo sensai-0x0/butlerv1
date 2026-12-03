@@ -46,6 +46,7 @@ public struct RuntimeLaunchConfiguration: Sendable {
     /// Dev builds (D2): run the package from the repo through uv. Packaging inside the signed
     /// app is an open decision, so release builds must supply their own configuration.
     /// `tracing` enables developer-only LangSmith tracing (ADR-0018); it is never set in release builds.
+    /// `logLevel` is the runtime's stderr diagnostics threshold from `config/*.yaml` (`logging.runtime`).
     public static func developmentUV(
         uvExecutable: URL,
         intelligencePackage: URL,
@@ -55,6 +56,7 @@ public struct RuntimeLaunchConfiguration: Sendable {
         fastProvider: String = "anthropic",
         extraArguments: [String] = [],
         tracing: LangSmithTracingOptions? = nil,
+        logLevel: String? = nil,
         inheritedEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) -> RuntimeLaunchConfiguration {
         #if DEBUG
@@ -68,7 +70,7 @@ public struct RuntimeLaunchConfiguration: Sendable {
             arguments: ["run", "--project", intelligencePackage.path, "--locked", "--quiet"] + extras
                 + ["python", "-m", "butler_runtime", "--provider", provider]
                 + (provider == "fake" ? [] : ["--providers", cloudProviders.joined(separator: ","), "--fast-provider", fastProvider])
-                + (tracing?.arguments ?? []) + extraArguments,
+                + (tracing?.arguments ?? []) + (logLevel.map { ["--log-level", $0] } ?? []) + extraArguments,
             workingDirectory: privateWorkingDirectory(),
             inheritedEnvironment: inheritedEnvironment,
             hostVersion: hostVersion

@@ -1,0 +1,5 @@
+# Signed release builds (always production; BUTLER_ENV is ignored) and `bun run build`.
+# Release builds never trace and never read dotenv files; build_config.py enforces both.
+logging:
+  runtime: warning
+  chrome: warning

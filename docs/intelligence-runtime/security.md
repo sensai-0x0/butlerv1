@@ -16,8 +16,10 @@ updated: 2026-12-02
 
 ## Credentials
 
-- Keys live only in the Keychain (`kSecAttrSynchronizable = false`), service `com.metacogna.butler`, accounts `butler.provider.<name>.key` and `butler.dev.langsmith.key`, owned by `KeychainService`. No key is ever written in plaintext, including in developer tooling.
-- `CredentialBroker` answers `host.credentials.get` only for the active provider while cloud consent is on (or the tracing key when dev tracing was enabled at launch), and audit-logs every decision as `provider=<name> outcome=<granted|denied|missing|keychain_error>`.
+- The app resolves one environment at launch. Debug builds default to `development` and may select `staging` or `production` with `BUTLER_ENV`; unknown values fail closed to `production`, and release builds are always `production`. Each environment has its own Keychain service (`com.metacogna.butler`, `.staging`, `.development`) and application-support directory, so keys, consent markers, and workflow state cannot cross.
+- **Staging and production:** keys live only in the Keychain (`kSecAttrSynchronizable = false`), accounts `butler.provider.<name>.key` and `butler.dev.langsmith.key`, owned by `KeychainService`. No key is ever written in plaintext.
+- **Development:** the app reads `.env` and then `.env.development` from the working directory and repository root (the later file wins), or a single file named by `BUTLER_DOTENV_FILE`. `DotenvCredentialStore` parses them in memory and exposes only `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, and `LANGSMITH_API_KEY` through the same per-call broker. Dotenv values are never copied into the runtime process environment, argv, logs, or Keychain. See [`.env.development.example`](../../.env.development.example).
+- In every environment, `CredentialBroker` answers `host.credentials.get` only for the active provider while cloud consent is on (or the tracing key when dev tracing was enabled at launch), and audit-logs every decision as `provider=<name> outcome=<granted|denied|missing|keychain_error>`. The store behind the broker differs; the runtime contract does not.
 - The runtime holds a provider key for the duration of one call. The LangSmith tracing key (developer builds only) is held in memory for the life of the process. Neither is ever written to disk or logged.
 - The supervisor launches the runtime with a **scrubbed environment**: an allow-list of `PATH`, `HOME`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE`, `USER`, and `LOGNAME`, plus `PYTHONUNBUFFERED=1` and `PYTHONDONTWRITEBYTECODE=1`. Proxy, `ANTHROPIC_*`, and `LANGSMITH_*` variables are stripped. No `*_API_KEY` is inherited.
 
@@ -32,7 +34,7 @@ The runtime and supervisor log shape only: request id, method, model profile, pr
 
 ## Developer tracing (ADR-0018)
 
-LangSmith tracing is the runtime's only egress besides the provider call, and it also requires cloud-inference consent. Spans open only after the provider call starts, so a call refused for lack of consent sends nothing. Tracing is off by default, compiled out of release builds, needs an explicit project, gets its key from the Keychain through `CredentialBroker` (only when the launch enabled dev tracing), and sends shape and usage only unless `--langsmith-include-content` is passed. The runtime pins `LANGSMITH_REVISION_ID` so the SDK never runs `git`. Release builds never enable tracing.
+LangSmith tracing is the runtime's only egress besides the provider call, and it also requires cloud-inference consent. Spans open only after the provider call starts, so a call refused for lack of consent sends nothing. Tracing is off by default, compiled out of release builds, needs an explicit project, gets its key through `CredentialBroker` (Keychain in staging/production, dotenv in development, only when the launch enabled dev tracing), and sends shape and usage only unless `LANGSMITH_INCLUDE_CONTENT=true` or `--langsmith-include-content` is set. The runtime pins `LANGSMITH_REVISION_ID` so the SDK never runs `git`. Release builds never enable tracing.
 
 ## Process hardening (P3.6)
 

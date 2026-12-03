@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from pydantic import Field
 
@@ -59,6 +60,7 @@ class ToolDefinition(WireModel):
 class RequestMetadata(WireModel):
     prompt_version: str | None = Field(default=None, max_length=64)
     session_id: str | None = Field(default=None, max_length=128)
+    transaction_id: UUID | None = None
     context_ref_ids: tuple[Annotated[str, Field(max_length=128)], ...] | None = Field(default=None, max_length=64)
     complexity_hint: Literal["fast", "standard", "deep"] | None = None
     use_context: bool | None = None

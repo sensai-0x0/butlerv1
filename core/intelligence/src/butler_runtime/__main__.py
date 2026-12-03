@@ -49,6 +49,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--bundle", type=Path,
                         help="canonical behaviour bundle approved in Butler.app (ADR-0022); excludes --profiles")
     parser.add_argument("--fake-delay-ms", type=int, default=0, help="fake provider: delay between chunks")
+    parser.add_argument("--log-level", choices=tuple(diagnostics.LEVELS), default="info",
+                        help="stderr diagnostics threshold (config/*.yaml logging.runtime)")
     tracing = parser.add_argument_group("LangSmith tracing (developer builds only, off by default; ADR-0018)")
     tracing.add_argument("--langsmith-project", help="enable tracing into this LangSmith project")
     tracing.add_argument("--langsmith-endpoint", help="LangSmith API URL (https)")
@@ -157,6 +159,7 @@ async def run(router: ModelRouter, frames_fd: int, sink: LangSmithSink | None = 
 def main(argv: list[str] | None = None) -> int:
     diagnostics.configure()
     args = parse_args(argv)
+    diagnostics.configure(diagnostics.level_from_name(args.log_level))
     try:
         sink = build_tracing(args)  # validate configuration before touching the process
     except (ValueError, ImportError) as exc:  # ImportError: the `tracing` extra is not installed

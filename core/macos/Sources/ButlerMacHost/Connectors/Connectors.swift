@@ -125,20 +125,26 @@ public final class GeminiLLMClient: LLMClientPort {
         case missingSourceTraceability
     }
 
-    private let keychain: KeychainService
+    private let credentials: any ProviderCredentialStore
     private let modelName: String
     private let session: URLSession
 
-    public init(keychain: KeychainService, modelName: String = "gemini-2.5-flash", session: URLSession = .shared) {
-        self.keychain = keychain
+    public init(credentials: any ProviderCredentialStore, modelName: String = "gemini-2.5-flash",
+                session: URLSession = .shared) {
+        self.credentials = credentials
         self.modelName = modelName
         self.session = session
     }
 
-    public func extractStructuredFacts(noteText: String, sourceID: String) async throws -> StructuredMeetingExtraction {
-        guard let token = try await keychain.loadGeminiSecret(), !token.isEmpty else {
+    private func geminiToken() async throws -> String {
+        guard let token = try await credentials.providerSecret(provider: "gemini"), !token.isEmpty else {
             throw GeminiError.missingCredentials
         }
+        return token
+    }
+
+    public func extractStructuredFacts(noteText: String, sourceID: String) async throws -> StructuredMeetingExtraction {
+        let token = try await geminiToken()
 
         let numberedLines = noteText
             .components(separatedBy: .newlines)
@@ -174,9 +180,7 @@ public final class GeminiLLMClient: LLMClientPort {
     }
 
     public func summarize(text: String) async throws -> String {
-        guard let token = try await keychain.loadGeminiSecret(), !token.isEmpty else {
-            throw GeminiError.missingCredentials
-        }
+        let token = try await geminiToken()
         let prompt = """
         Summarize the note below in at most 2 factual sentences without inventing details.
         Return JSON: {"summary": string}
@@ -188,9 +192,7 @@ public final class GeminiLLMClient: LLMClientPort {
     }
 
     public func draftProjectUpdate(extraction: StructuredMeetingExtraction, templateHint: String?) async throws -> String {
-        guard let token = try await keychain.loadGeminiSecret(), !token.isEmpty else {
-            throw GeminiError.missingCredentials
-        }
+        let token = try await geminiToken()
         let encodedFacts = String(data: try JSONEncoder().encode(extraction), encoding: .utf8) ?? "{}"
         let prompt = """
         Draft a concise 2-3 sentence project status update from these verified facts only (no invented facts).
@@ -204,9 +206,7 @@ public final class GeminiLLMClient: LLMClientPort {
     }
 
     public func critiqueDraft(draft: String, extraction: StructuredMeetingExtraction) async throws -> [String] {
-        guard let token = try await keychain.loadGeminiSecret(), !token.isEmpty else {
-            throw GeminiError.missingCredentials
-        }
+        let token = try await geminiToken()
         let encodedFacts = String(data: try JSONEncoder().encode(extraction), encoding: .utf8) ?? "{}"
         let prompt = """
         Check whether the draft omits any decision, owner, due date, or risk present in the verified facts.
