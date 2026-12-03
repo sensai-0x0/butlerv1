@@ -13,6 +13,7 @@ from datetime import timedelta
 from common import Payload, additional_context, hook_context, knowledge_snapshot, run, spawn_flush
 
 EVENT = "SessionStart"
+TASK_CONTEXT_CHARS = 800  # unfinished work to resume; kept apart from the knowledge budget
 
 
 def handle(payload: Payload) -> None:
@@ -20,6 +21,7 @@ def handle(payload: Payload) -> None:
     from butler_intelligence.application.record_decision import set_current_session
     from butler_intelligence.application.retrieve_context import context_from_snapshot
     from butler_intelligence.governance.policy import EXPERIENCE_RETENTION_DAYS
+    from butler_intelligence.retrieval.task_context import build_task_context
 
     ctx = hook_context()
     capture_hook_event(ctx, payload)
@@ -37,7 +39,8 @@ def handle(payload: Payload) -> None:
         if pending
         else ""
     )
-    additional_context(EVENT, "\n\n".join(part for part in (context, notice) if part))
+    tasks = build_task_context(snapshot.open_tasks, TASK_CONTEXT_CHARS) if snapshot.ok else ""
+    additional_context(EVENT, "\n\n".join(part for part in (tasks, context, notice) if part))
 
 
 if __name__ == "__main__":

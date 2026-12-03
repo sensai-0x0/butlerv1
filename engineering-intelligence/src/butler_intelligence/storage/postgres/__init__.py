@@ -17,6 +17,7 @@ from .hypothesis_notes import PgHypothesisNotes
 from .links import PgLinks
 from .phase_reviews import PgPhaseReviews
 from .repositories import PgCandidates, PgEvaluations, PgExperiences, PgKnowledge, PgReflections
+from .tasks import PgTasks
 
 _TIER_QUERIES: dict[MemoryTier, str] = {
     MemoryTier.EPISODIC: "SELECT kind AS label, count(*) AS n FROM butler_intel.episodes GROUP BY kind",
@@ -67,6 +68,10 @@ class PostgresStore:
     @property
     def hypothesis_notes(self) -> PgHypothesisNotes:
         return PgHypothesisNotes(self._conn)
+
+    @property
+    def tasks(self) -> PgTasks:
+        return PgTasks(self._conn)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

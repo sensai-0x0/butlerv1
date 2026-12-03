@@ -27,6 +27,8 @@ HOOK_MODULES = (
     "butler_intelligence.ingestion.redaction",
     "butler_intelligence.application.record_decision",
     "butler_intelligence.retrieval.decision_context",
+    "butler_intelligence.application.track_task",
+    "butler_intelligence.retrieval.task_context",
 )
 
 
@@ -163,6 +165,17 @@ def test_fast_loop_round_trip_through_hooks(hook_env: dict[str, str], tmp_path: 
     )
     injected = json.loads(prompt.stdout)["hookSpecificOutput"]["additionalContext"]
     assert "[reversed] Keep hooks stdlib-only — superseded" in injected
+
+
+def test_session_start_offers_to_resume_unfinished_tasks(hook_env: dict[str, str], tmp_path: Path) -> None:
+    from butler_intelligence.domain.task import Task, TaskStatus
+
+    home = tmp_path / "intel"
+    task = Task(title="Finish Phase 5", session_id="old", status=TaskStatus.INTERRUPTED, checkpoint="CLI left")
+    write_snapshot(home / "knowledge-snapshot.json", [], pending_candidates=0, generated_at=T0, open_tasks=[task])
+    start = _run_hook("session_start.py", {"hook_event_name": "SessionStart", "session_id": "new"}, hook_env)
+    injected = json.loads(start.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert "Unfinished tasks" in injected and f"[interrupted] Finish Phase 5 ({task.id}) — CLI left" in injected
 
 
 def test_stop_check_reminds_to_consolidate_after_a_milestone_edit(hook_env: dict[str, str]) -> None:

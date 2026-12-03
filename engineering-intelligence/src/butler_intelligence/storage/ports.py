@@ -20,6 +20,7 @@ from ..domain.link import MemoryLink
 from ..domain.memory import MemoryTier
 from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
+from ..domain.task import Task, TaskStatus
 
 SEARCH_CANDIDATE_LIMIT = 200
 StatusFilter = CandidateStatus | frozenset[CandidateStatus] | None
@@ -109,6 +110,16 @@ class HypothesisNoteRepository(Protocol):
     def for_hypothesis(self, hypothesis_id: str) -> list[HypothesisNote]: ...
 
 
+class TaskRepository(Protocol):
+    def get(self, task_id: str) -> Task | None: ...
+
+    def upsert(self, task: Task) -> Task: ...
+
+    def list(self, statuses: frozenset[TaskStatus] | None = None) -> list[Task]: ...
+
+    def expire_closed_before(self, cutoff: datetime) -> int: ...
+
+
 class LinkRepository(Protocol):
     def add(self, link: MemoryLink) -> bool:
         """True when written; False when either record is absent or the link exists. Disallowed pairs raise."""
@@ -143,6 +154,9 @@ class MemoryStore(Protocol):
 
     @property
     def hypothesis_notes(self) -> HypothesisNoteRepository: ...
+
+    @property
+    def tasks(self) -> TaskRepository: ...
 
     def transaction(self) -> AbstractContextManager[None]: ...
 

@@ -59,7 +59,7 @@ def test_checkpoint_keeps_live_journal_and_is_idempotent(ws: Workspace) -> None:
     assert ws.reflections.latest(SESSION).candidate_ids == ()
     assert flush(ws, journal, session_id=SESSION).inserted == 0
     overview = memory_overview(ws, journal)
-    assert overview["tiers"]["working"] == {"journals": 1, "ended_unflushed": 0}
+    assert overview["tiers"]["working"] == {"journals": 1, "ended_unflushed": 0, "open_tasks": 0}
     assert sum(overview["tiers"]["episodic"].values()) == len(journal.for_session(SESSION))
 
 

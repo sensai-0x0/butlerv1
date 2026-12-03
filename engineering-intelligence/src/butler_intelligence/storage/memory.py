@@ -23,6 +23,7 @@ from ..domain.link import MemoryLink, link_allowed
 from ..domain.memory import MemoryTier, MemoryType, memory_type_of
 from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
+from ..domain.task import Task, TaskStatus
 from ..retrieval.lexical import tokenize
 from .ports import SEARCH_CANDIDATE_LIMIT, StatusFilter
 
@@ -43,6 +44,7 @@ class _Tables:
     refs: dict[str, MemoryType] = field(default_factory=dict)  # every record's type, like memory_records
     links: dict[tuple[str, str, str], MemoryLink] = field(default_factory=dict)
     notes: dict[int, HypothesisNote] = field(default_factory=dict)
+    tasks: dict[str, Task] = field(default_factory=dict)
 
     def copy(self) -> _Tables:
         return _Tables(**{name: dict(table) for name, table in vars(self).items()})
@@ -233,6 +235,33 @@ class _Notes:
         return [n for n in self._t.notes.values() if n.hypothesis_id == hypothesis_id]
 
 
+class _Tasks:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def get(self, task_id: str) -> Task | None:
+        return self._t.tasks.get(task_id)
+
+    def upsert(self, task: Task) -> Task:
+        parent = task.parent_id if task.parent_id in self._t.tasks else None
+        self._t.tasks[task.id] = replace(task, parent_id=parent, event_ids=())
+        self._t.refs[task.id] = MemoryType.TASK_STATE
+        return task
+
+    def list(self, statuses: frozenset[TaskStatus] | None = None) -> list[Task]:
+        rows = [t for t in self._t.tasks.values() if statuses is None or t.status in statuses]
+        return sorted(rows, key=lambda t: t.updated_at, reverse=True)
+
+    def expire_closed_before(self, cutoff: datetime) -> int:
+        doomed = {k for k, t in self._t.tasks.items() if t.closed_at is not None and t.closed_at < cutoff}
+        for key in doomed:
+            del self._t.tasks[key]
+            del self._t.refs[key]
+        for link_key in [k for k in self._t.links if k[0] in doomed or k[1] in doomed]:
+            del self._t.links[link_key]
+        return len(doomed)
+
+
 class _Links:
     def __init__(self, t: _Tables) -> None:
         self._t = t
@@ -288,6 +317,10 @@ class InMemoryStore:
     @property
     def hypothesis_notes(self) -> _Notes:
         return _Notes(self._tables)
+
+    @property
+    def tasks(self) -> _Tasks:
+        return _Tasks(self._tables)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

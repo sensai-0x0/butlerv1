@@ -24,6 +24,7 @@ class ExperienceKind(StrEnum):
     STOP = "stop"
     SESSION_END = "session_end"
     DECISION = "decision"  # fast loop: a structured decision or a status change to one
+    TASK = "task"  # task-state memory: a task started, moved, or checkpointed
 
 
 @dataclass(frozen=True, slots=True)

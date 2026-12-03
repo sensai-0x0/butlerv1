@@ -141,3 +141,25 @@ def test_decide_cli_runs_without_a_database(
     listed = json.loads(capsys.readouterr().out)
     assert listed[0]["status"] == "acknowledged" and listed[0]["alternatives"] == ["npm"]
     assert cli.main(["decide"]) == cli.EXIT_ERROR  # no text and no --ack/--reverse
+
+
+def test_task_cli_runs_without_a_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    monkeypatch.setenv("BUTLER_INTEL_HOME", str(tmp_path / "intel"))
+    monkeypatch.delenv("BUTLER_INTEL_DATABASE_URL", raising=False)
+    assert cli.main(["--json", "task", "start", "Write Phase 5 docs", "--owner", "agent:docs"]) == 0
+    task_id = json.loads(capsys.readouterr().out)["id"]
+    assert cli.main(["--json", "task", "block", task_id, "--reason", "Waiting for review"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "blocked"
+    assert cli.main(["--json", "task", "checkpoint", task_id, "--note", "Outline done"]) == 0
+    capsys.readouterr()
+    assert cli.main(["--json", "task", "resume", task_id]) == 0
+    assert cli.main(["--json", "task", "done", task_id]) == 0
+    capsys.readouterr()
+    assert cli.main(["--json", "tasks"]) == 0
+    [listed] = json.loads(capsys.readouterr().out)
+    assert listed["status"] == "done" and listed["checkpoint"] == "Outline done"
+    assert cli.main(["--json", "task", "resume", task_id]) == cli.EXIT_ERROR  # done is final
+    assert "cannot move" in capsys.readouterr().err

@@ -12,10 +12,12 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from ..domain.memory import LOOPS, MemoryTier
+from ..domain.task import OPEN
 from ..governance.policy import EXPERIENCE_RETENTION_DAYS
 from ..storage.journal import SessionJournal
 from ..storage.snapshot import write_snapshot
 from . import Workspace
+from .project_tasks import maintain_tasks, project_session_tasks
 from .reflect_session import reflect
 
 
@@ -28,6 +30,9 @@ class FlushResult:
     experiences_pruned: int
     journals_pruned: int
     snapshot_items: int
+    tasks_updated: int = 0
+    tasks_abandoned: int = 0
+    tasks_expired: int = 0
 
 
 def export_snapshot(ws: Workspace) -> int:
@@ -37,6 +42,7 @@ def export_snapshot(ws: Workspace) -> int:
         ws.knowledge.active(),
         pending_candidates=len(ws.candidates.list()),
         generated_at=ws.clock(),
+        open_tasks=ws.store.tasks.list(OPEN),
     )
 
 
@@ -49,9 +55,11 @@ def flush(
 ) -> FlushResult:
     """Flush one session (or every journal). `checkpoint` reflects a live session without proposing."""
     infos = [i for i in journal.journals() if session_id is None or i.session_id == session_id]
-    inserted = reflected = removed = 0
+    inserted = reflected = removed = tasks_updated = 0
     for info in infos:
-        inserted += ws.experiences.add_many(journal.for_session(info.session_id))
+        experiences = journal.for_session(info.session_id)
+        inserted += ws.experiences.add_many(experiences)
+        tasks_updated += project_session_tasks(ws, experiences, info.ended)
         if info.ended:
             reflect(ws, info.session_id, propose_candidates=True)
             journal.remove(info.session_id)
@@ -61,6 +69,7 @@ def flush(
             reflect(ws, info.session_id, propose_candidates=False)
             reflected += 1
     cutoff = ws.clock() - timedelta(days=retention_days)
+    tasks_abandoned, tasks_expired = maintain_tasks(ws, retention_days)
     return FlushResult(
         sessions=len(infos),
         inserted=inserted,
@@ -69,6 +78,9 @@ def flush(
         experiences_pruned=ws.experiences.prune_before(cutoff),
         journals_pruned=journal.prune_before(cutoff),
         snapshot_items=export_snapshot(ws),
+        tasks_updated=tasks_updated,
+        tasks_abandoned=tasks_abandoned,
+        tasks_expired=tasks_expired,
     )
 
 
@@ -78,6 +90,7 @@ def memory_overview(ws: Workspace, journal: SessionJournal) -> dict[str, object]
     working = {
         "journals": len(journals),
         "ended_unflushed": sum(1 for j in journals if j.ended),
+        "open_tasks": len(ws.store.tasks.list(OPEN)),
     }
     tiers = {tier.value: counts for tier, counts in ws.store.tier_counts().items()}
     loops = {

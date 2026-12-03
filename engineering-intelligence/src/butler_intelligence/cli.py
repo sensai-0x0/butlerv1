@@ -29,6 +29,7 @@ from .application.retrieve_context import context_for, retrieve
 from .application.supersede_knowledge import history, propose_supersession, retire
 from .cli_hypotheses import register as register_hypotheses
 from .cli_loops import register_local, register_phase
+from .cli_tasks import register as register_tasks
 from .config import load_config
 from .domain.candidate import UNDECIDED, CandidateStatus, KnowledgeCandidate
 from .domain.evidence import Evidence
@@ -348,6 +349,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--days", type=int, default=30)
     register_phase(add, _emit)
     register_hypotheses(sub, _emit)
+    register_tasks(sub)
     register_local(sub)
     return parser
 

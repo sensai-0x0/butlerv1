@@ -125,7 +125,7 @@ def test_snapshot_fails_closed(tmp_path: Path) -> None:
     doc["items"][0]["confidence"] = "high"
     from butler_intelligence.storage.snapshot import _digest
 
-    doc["digest"] = _digest(doc["items"])
+    doc["digest"] = _digest(doc["items"], doc["tasks"])
     path.write_text(json.dumps(doc))
     assert load_snapshot(path).error == "snapshot item failed validation"
     path.write_text(" " * 2_000_001)
