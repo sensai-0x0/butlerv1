@@ -300,7 +300,7 @@ public actor RuntimeConnection {
             activeHostRequests += 1
             Task {
                 await self.serveHostRequest(id: id, method: method, params: params)
-                await self.hostRequestFinished()
+                self.hostRequestFinished()
             }
         case let .response(_, inReplyTo, result):
             deliverResult(inReplyTo, result)
