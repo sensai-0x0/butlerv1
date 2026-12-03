@@ -1,6 +1,6 @@
 ---
 title: Supervisor memory — governed records and three loops on each prune
-status: planned (awaiting coordination with the Supervisor session)
+status: built (7 phases); ADR-0027 Proposed
 decided: 2026-12-03
 ---
 
@@ -64,4 +64,4 @@ decided: 2026-12-03
 | 4 | done: `maintenance/fast.py` (one hypothesis row per finding, lifecycle follows the finding via the agreed mapping; governed moves blocked), `session.py` (new session reflections linked as evidence to their hypotheses; S5 episodic rows linked derived_from), `phase.py` (expiry revisions; duplicate and contradiction links; drafts memory_promotion, memory_retirement and memory_restructure proposals, status awaiting_approval, linked `proposes`). Deterministic and idempotent. | see git log |
 | 5 | done: `maintenance/apply.py::apply_approved(store, proposal_id, public_key)` verifies the approval itself (approved; class, version and diff hash match; unexpired; `signing_key_id` = SHA-256 of the raw Ed25519 key; signature over `signing_payload()`), then the baseline revision and a legal move; writes new revisions and links (promotion creates a semantic copy linked `promoted_to`; restructure links `supersedes`); audits applied and refused; idempotent. Promoted hypotheses leave search (their copy is searched). Wiring to the server is S7. | see git log |
 | 6 | done: `butler-supervisor check` (errors: illegal lifecycle moves, governed states without an applied approval, dangling links; warnings: overdue hypotheses, failed or overdue loops, never maintained; exit 1 on errors). Eval: `evals/memory_loops.jsonl`, 12 deterministic scenarios across periodicity, lifecycle, governance and consolidation, replayed on a throwaway store with real Ed25519 approvals (`python -m butler_supervisor.maintenance.evaluate`); a test requires all to pass. Key id pinned to the vector shared with Swift. | see git log |
-| 7 | pending | |
+| 7 | done: ADR-0027 (Proposed; awaiting a person), `docs/supervisor/MEMORY-LOOPS.md` (people and agents), a section in the Supervisor AGENTS.md, `.agents/rules/supervisor.md` §2, `butlers-memory.md` §6. SUPERVISOR.md left to the S5 session (asked for a pointer). | see git log |

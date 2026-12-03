@@ -255,7 +255,12 @@ In engineering memory every record also has a UUID row in `memory_records` (type
 
 Known gaps against this specification, to address per domain:
 - **Engineering memory** covers all six types since the Engineering Memory phases (ADR-0026): typed tables, first-class links (including evidence against), a full hypothesis lifecycle with verification methods, and a task model with owners, subtasks and blockers. ADR-0026 still awaits a person's acceptance.
-- **Supervisor memory** has all six types, epistemic status, evidence links and supersession. Check it against the "must provide" lists above before extending it.
+- **Supervisor memory** has all six types, epistemic status and supersession. Since ADR-0027 it also has:
+  - a lifecycle on every revision;
+  - typed links;
+  - three loops (fast, session, phase) that run on each prune when due;
+  - approval-only promotion, rejection and retirement.
+  See `docs/supervisor/MEMORY-LOOPS.md`.
 - **Product memory** has four tiers. Normative and hypothesis memory for the person are handled by settings and person-approved lessons rather than as memory types.
 
 ---
