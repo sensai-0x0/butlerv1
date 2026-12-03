@@ -1,36 +1,79 @@
-# 🎩 Butler
+<p align="center"><img src="public/logo.png" alt="Butler" width="96"></p>
 
-> *Quietly one step ahead — without taking over.*
+# Butler
 
-Butler is an early-stage, local-first workflow companion designed to live alongside the tools you already use. Instead of being another workspace or chat box to manage, it aims to take the small, repetitive friction of carrying context off your mind—offering calm proposals, never surprises.
+> *Quietly one step ahead, without taking over.*
 
-We are starting small, learning carefully, and building step by step. 🌱
+Butler notices the workflows you repeat across your editor, browser, notes and AI tools, and offers the right next step just in time. It shows a quiet cue, gives the reason when you ask, and does nothing until you choose. It is local-first: learning is off by default, and what it learns stays on your Mac.
 
----
+## How it is built
 
-## ✨ What We're Exploring
+| Part | Where | What it does |
+|---|---|---|
+| **Butler for Mac** | [`core/macos/`](core/macos) | Swift menu-bar app. The one authority for planning, memory, consent, credentials and anything that acts. Includes the Butler bar ([`desktop-popup/`](core/macos/desktop-popup)), opened with ⌘⇧Space. |
+| **Chrome extension** | [`core/chrome/workflow-mirror/`](core/chrome/workflow-mirror) | WXT + React MV3 extension. A thin surface that captures workflow steps on sites you allow, and mirrors settings from the Mac. |
+| **butler-bridge** | [`shared/bridge/`](shared/bridge) | The only link between the two: Native Messaging to a `0600` Unix socket. Versioned envelope, closed payload schemas, shared fixtures. |
+| **Intelligence runtime** | [`core/intelligence/`](core/intelligence) | Python sidecar (`butler_runtime`) for model calls. Off by default, behind a separate cloud-inference consent; it proposes, Swift disposes. |
+| **Supervisor** | [`core/intelligence/supervisor/`](core/intelligence/supervisor) | Python service (`butler_supervisor`) that observes how Butler's AI performs, reflects and proposes changes. A person approves each one with Touch ID. Off by default. |
+| **Models** | [`mlOps/`](mlOps) | Trains the workflow recognizer that ships in the extension. |
+| **Engineering intelligence** | [`engineering-intelligence/`](engineering-intelligence) | Dev-time memory for coding agents, kept fully separate from Butler's own memory. |
 
-- **🧭 Quiet Foresight** — Surfacing a single, verifiable next step at natural breakpoints without stealing focus or interrupting flow.
-- **🔁 Teachable Routines** — Recognizing repeated local patterns (only when opted in) and turning them into transparent, editable workflows.
-- **🤝 Safe Cross-Tool Handoffs** — Connecting everyday tools (editor, browser, notes, and structured databases) with clear previews, local credentials, and explicit human approval.
+Shared sources of truth live in [`shared/`](shared): JSON Schemas for every contract, design tokens and UI copy (each generates the Swift and TypeScript versions), and Guided Goals blueprints.
 
----
+## Principles
 
-## 🛡️ Guiding Principles
+- **Reveal, then decide.** Show what would happen before anything changes.
+- **Local-first and private.** Learning is opt-in. Logs and telemetry carry shape, never content.
+- **Humble by design.** One suggestion at a time; abstain when unsure; never act silently.
 
-- **Reveal, then decide** — Show what would happen before anything changes.
-- **Local-first & private** — Keep workflow memory and control on your machine, with learning off by default.
-- **Humble by design** — Abstain when unsure; never guess or silently act.
+## Getting started
 
----
+Requirements: macOS 14+, Swift 6, [bun](https://bun.sh), [uv](https://docs.astral.sh/uv/), and Python 3.12 (3.13 for `engineering-intelligence`).
 
-## 🗺️ Repository Outline
+```sh
+# Mac app (in core/macos)
+swift build && swift test
+make app                         # builds and ad-hoc signs .build/Butler.app
 
-- [`docs/`](./docs) — Product vision, UX research, and architecture notes
-- [`analysis/`](./analysis) — Synthesized MVP goals, positioning, and component designs
+# Chrome extension (in core/chrome/workflow-mirror, bun only)
+bun install && bun run dev       # dev build with reload; `bun run build` writes .output/chrome-mv3 to load unpacked
+bun run lint && bun run typecheck && bun run test && bun run test:e2e
 
----
+# Python services
+cd core/intelligence && uv run pytest -q
+cd core/intelligence/supervisor && uv run pytest -q
+cd mlOps && uv run pytest -q
 
-## 🚧 Status
+# Everything at once, from the repo root
+python3 .agents/skills/butler-verify-gate/scripts/run_gate.py --run-tests
+```
 
-Early research, architecture, and prototyping phase. Ideas, feedback, and thoughtful critique are always welcome.
+After changing `shared/design/tokens.json` or `shared/copy/strings.json`, regenerate with `python3 shared/design/build_tokens.py` and `python3 shared/copy/build_copy.py`. Never edit the generated files.
+
+## Repository layout
+
+```
+core/            the product: macos/, chrome/, intelligence/ (runtime + supervisor)
+shared/          schemas, bridge contract, design tokens, copy, blueprints
+docs/            architecture, decisions (ADRs), UX research, runbooks
+analysis/        MVP goals, positioning and component designs
+mlOps/           workflow-recognizer training
+engineering-intelligence/   agent memory and governance (dev-time only)
+plugins/         Claude Code plugins (sensai-osint)
+.agents/         rules, skills and guard hooks shared by coding agents
+```
+
+## Documentation
+
+- [Engineering intelligence and ADRs](docs/engineering-intelligence/README.md): how the system works and why. Decisions live in [`adr/`](docs/engineering-intelligence/adr/README.md).
+- [Intelligence runtime](docs/intelligence-runtime/architecture.md) and [Supervisor](docs/supervisor/README.md)
+- [Observability](docs/observability.md): logging and monitoring across the four languages
+- [UX](docs/butler-uiux.md), [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) (instructions for coding agents)
+
+## Contributing
+
+Work happens on a branch from `develop`, test-first, with [conventional commits](https://www.conventionalcommits.org/). Branches merge into `develop`; `main` only takes what `develop` already has, as a fast-forward with a clean tree and a passing security audit. Hotfixes branch from `main` and go straight back into `develop`. Git hooks in `.githooks/` enforce this (`git config core.hooksPath .githooks`).
+
+## Status
+
+Pre-pilot. The Mac app, Chrome extension, bridge, Guided Goals and Butler bar are built and tested; the intelligence runtime and Supervisor are in progress behind their consents. Feedback and careful critique are welcome.
