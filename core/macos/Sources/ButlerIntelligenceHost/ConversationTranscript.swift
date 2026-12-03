@@ -1,7 +1,7 @@
 import ButlerCore
 import Foundation
 
-/// Butler-owned conversation state (P4.1, ADR-0002): the runtime is stateless, so every request
+/// Butler-owned conversation state (P4.1, ADR-0015): the runtime is stateless, so every request
 /// carries this history. Pure value type — the view model renders it, tests drive it directly.
 public struct ConversationTranscript: Sendable, Equatable {
     public struct Turn: Sendable, Equatable, Identifiable {
@@ -15,6 +15,9 @@ public struct ConversationTranscript: Sendable, Equatable {
         public var model: String?
         public var tier: String?
         public var sources: [RuntimeSourceRef] = []
+        /// The reasoning card (ADR-0021), shown collapsed; nil when the card was skipped or failed.
+        public var card: RuntimeReasoningCard?
+        public var reflection: RuntimeTurnReflection?
 
         public init(id: String = UUID().uuidString, role: Role, text: String, state: State = .complete, model: String? = nil) {
             self.id = id
@@ -45,7 +48,7 @@ public struct ConversationTranscript: Sendable, Equatable {
         let history = completedHistory()
         turns.append(Turn(role: .assistant, text: "", state: .streaming))
         return RuntimeModelRequest(modelProfile: profile, messages: history, tools: tools.isEmpty ? nil : tools,
-                                   metadata: RuntimeRequestMetadata(sessionId: id, complexityHint: hint))
+                                   metadata: RuntimeRequestMetadata(sessionId: id, complexityHint: hint, supervision: .card))
     }
 
     /// Re-asks the most recent question after a failure or stop.
@@ -67,6 +70,8 @@ public struct ConversationTranscript: Sendable, Equatable {
             answer.model = response.model
             answer.tier = response.tier
             answer.sources = response.sources ?? []
+            answer.card = response.card
+            answer.reflection = response.reflection
             record(usage: response.usage, model: response.model)
         case .error(let payload):
             answer.state = .failed(ConversationFailure(code: payload.code))

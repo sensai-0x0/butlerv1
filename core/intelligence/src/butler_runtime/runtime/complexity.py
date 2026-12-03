@@ -23,6 +23,7 @@ class Tier(StrEnum):
 # Task families named by the profile prefix (e.g. "summarize.fast" → "summarize").
 FAMILY_TIERS: dict[str, Tier] = {
     "summarize": Tier.FAST,
+    "reflect": Tier.FAST,
     "classify": Tier.FAST,
     "rewrite": Tier.FAST,
     "extract": Tier.STANDARD,

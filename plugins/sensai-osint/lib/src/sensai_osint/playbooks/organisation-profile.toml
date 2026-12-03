@@ -1,0 +1,15 @@
+name = "organisation-profile"
+summary = "Who an organisation is online: registrations, domains, email patterns, public documents and their metadata. Any move onto a named person pauses for your decision."
+subjects = ["organisation"]
+
+[[stages]]
+skill = "osint-organisation"
+max_steps = 30
+
+[[stages]]
+skill = "osint-infrastructure"
+max_steps = 30
+
+[[stages]]
+skill = "osint-pivot"
+max_steps = 20

@@ -4,7 +4,7 @@ Separate from `engineering-intelligence/evals/`; no shared data or code.
 
 | Suite | Provider | Metric |
 |---|---|---|
-| `routing` | fake (CI) | share of tasks routed to the expected tier (ADR-0006) |
+| `routing` | fake (CI) | share of tasks routed to the expected tier (ADR-0019) |
 | `context` | fake (CI) | exact match of selected memory items (sensitive dropped, caps) |
 | `approval` | fake (CI) | tool proposals resolved through the host, model told when approval is pending, no repeats |
 | `intent` | cloud (on demand) | intent classification accuracy (`classify.intent`) |

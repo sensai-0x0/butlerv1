@@ -43,7 +43,7 @@ let package = Package(
             path: "Sources/ButlerIntelligenceHost",
             exclude: ["Supervisor/AGENTS.md"]
         ),
-        // The Butler bar (desktop-popup/AGENTS.md, ADR-0014): a command bar over Butler's own actions.
+        // The Butler bar (desktop-popup/AGENTS.md, ADR-0025): a command bar over Butler's own actions.
         .target(
             name: "ButlerQuickBar",
             dependencies: ["ButlerCore"],

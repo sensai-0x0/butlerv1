@@ -465,6 +465,20 @@ public final class ToolRegistry: Sendable {
                 undo: "delete_goal"
             ),
             makeTool(
+                name: "memory.note.propose",
+                connector: "butler",
+                description: "Suggest a durable lesson, decision or fact the person stated, for Butler to remember. Butler shows it to the person, who approves, edits or declines it; nothing is stored before that",
+                requiredArgs: ["kind", "text", "sourceRefs"],
+                argProps: ["kind": ["type": .string("string"), "enum": .array([.string("lesson"), .string("decision"), .string("fact")])],
+                           "text": ["type": .string("string"), "minLength": .int(1), "maxLength": .int(500)],
+                           "sourceRefs": ["type": .string("array"), "maxItems": .int(5),
+                                          "items": .object(["type": .string("string"), "maxLength": .int(256)])]],
+                risk: .lowRiskWrite,
+                permissions: ["cloud_inference_consent"],
+                approvalPolicy: "user_confirmation",
+                undo: "delete_lesson"
+            ),
+            makeTool(
                 name: "goals.manual_step",
                 connector: "butler",
                 description: "A guided-goal step the person performs themselves; Butler only tracks its status",

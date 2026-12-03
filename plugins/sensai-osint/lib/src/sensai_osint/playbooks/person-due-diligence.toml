@@ -1,0 +1,11 @@
+name = "person-due-diligence"
+summary = "A named person's professional and online presence, within the case's lawful basis and hard limits. Presence only, never private content; no contact, no location."
+subjects = ["public_figure", "private_person"]
+
+[[stages]]
+skill = "osint-person"
+max_steps = 25
+
+[[stages]]
+skill = "osint-pivot"
+max_steps = 15

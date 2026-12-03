@@ -100,7 +100,7 @@ private let blueprintArgs: [String: JSONValue] = [
 
     @Test func allowListIsExactlyTheToolsWithExecutors() async {
         let names = Set(await PermissionBroker(registry: ToolRegistry(), consent: FakeConsent(true)).proposableTools().map(\.name))
-        #expect(names == ["memory.search", "goals.create"])
+        #expect(names == ["memory.search", "goals.create", "memory.note.propose"])
     }
 
     @Test func routerAdvertisesOnlyWhatItServes() async throws {

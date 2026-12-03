@@ -24,7 +24,7 @@ ED25519_SIGNATURE_PATTERN = r"^[A-Za-z0-9+/]{86}==$"
 
 
 class ApprovalDecision(StrictModel):
-    """Made only by Butler.app after LocalAuthentication; the Supervisor can verify but never create one (ADR-0009)."""
+    """Made only by Butler.app after LocalAuthentication; the Supervisor can verify but never create one (ADR-0022)."""
 
     approval_id: Id
     proposal_id: Id

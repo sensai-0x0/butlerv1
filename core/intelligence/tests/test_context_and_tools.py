@@ -45,7 +45,7 @@ class FakeHost:
         self.proposals: list[ToolCallProposal] = []
         self.credentials = creds
 
-    async def memory_search(self, query: str, limit: int) -> MemorySearchResult:
+    async def memory_search(self, query: str, limit: int, tiers=None) -> MemorySearchResult:
         self.searches.append((query, limit))
         if self.fail:
             raise RuntimeFault(ErrorCode.POLICY_DENIED)
@@ -124,7 +124,8 @@ async def test_service_injects_context_and_reports_sources() -> None:
     response = await service().generate(req(), host)
     assert response.sources[0].source_ref == "note:1" and response.tier == "fast"
     wire = response.to_wire()
-    assert wire["sources"] == [{"id": "m1", "sourceRef": "note:1", "title": "Note 1"}] and wire["tier"] == "fast"
+    assert wire["sources"] == [{"id": "m1", "sourceRef": "note:1", "title": "Note 1", "memoryTier": "semantic"}]
+    assert wire["tier"] == "fast"
 
 
 # --- tools -----------------------------------------------------------------------------------------
@@ -204,6 +205,6 @@ async def test_host_features_enable_memory_and_tools_over_frames() -> None:
                         "result": {"status": "executed", "output": {"hits": 1}}})
     result = await frames.wait_for(lambda f: f.get("inReplyTo") == "s1" and "result" in f)
     response = result["result"]["response"]
-    assert response["sources"] == [{"id": "m1", "sourceRef": "note:abc", "title": "Pricing"}]
+    assert response["sources"] == [{"id": "m1", "sourceRef": "note:abc", "title": "Pricing", "memoryTier": "semantic"}]
     assert response["toolRounds"] == 1 and response["content"] == "Done."
     assert "We chose annual pricing." in provider.seen[0].instructions

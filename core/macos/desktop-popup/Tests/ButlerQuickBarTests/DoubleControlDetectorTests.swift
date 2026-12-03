@@ -1,7 +1,7 @@
 import Testing
 @testable import ButlerQuickBar
 
-/// ADR-0014: two clean Control taps, each held under 250 ms, the second starting within 400 ms.
+/// ADR-0025: two clean Control taps, each held under 250 ms, the second starting within 400 ms.
 struct DoubleControlDetectorTests {
     private func run(_ events: [(Bool, Bool, Double)]) -> [Bool] {
         var detector = DoubleControlDetector()

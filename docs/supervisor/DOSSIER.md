@@ -6,10 +6,10 @@ original, unchanged. Where it and a Butler ADR differ, the ADR wins. -->
 | Dossier concept | Butler realisation |
 |---|---|
 | Layer 1, object-level intelligence (§3) | `butler_runtime` worker profiles: chat, summarize, classify, extract, draft, critique, plan, reason |
-| Layer 2, operational intelligence (§3) | `model_router` + `complexity` + `retrieval_plan` + supervision level, all driven by the active **behaviour bundle** (ADR-0009) |
-| Layer 3, meta-intelligence (§3) | `butler_supervisor` (ADR-0007) |
+| Layer 2, operational intelligence (§3) | `model_router` + `complexity` + `retrieval_plan` + supervision level, all driven by the active **behaviour bundle** (ADR-0022) |
+| Layer 3, meta-intelligence (§3) | `butler_supervisor` (ADR-0020) |
 | Sovereign supervisory data (§2, §12) | `supervisor.sqlite`, owned by `butler_supervisor`; never the product's `EncryptedStore` |
-| Memory types (§7) | **Supervisor memory**: one `supervisor_memory` table with types episodic, semantic, procedural, normative, hypothesis, task_state and an epistemic status (ADR-0010). Separate from the person's **product memory** tiers (working, episodic, semantic, procedural) in `EncryptedStore` (ADR-0008) |
+| Memory types (§7) | **Supervisor memory**: one `supervisor_memory` table with types episodic, semantic, procedural, normative, hypothesis, task_state and an epistemic status (ADR-0023). Separate from the person's **product memory** tiers (working, episodic, semantic, procedural) in `EncryptedStore` (ADR-0021) |
 | Epistemic discipline (§5) | `epistemic_status` on findings and memory rows; `verified` needs a deterministic check or an eval run |
 | Four operating modes (§9) | `AUTHORITY.md` and `policy.json` |
 | Protected evaluation (§10) | `core/intelligence/evals/manifest.sha256`, checked by the verify gate |

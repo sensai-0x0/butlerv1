@@ -1,6 +1,6 @@
 import Foundation
 
-// Mirrors shared/schemas/runtime/Supervision.schema.json (ADR-0008, ADR-0009).
+// Mirrors shared/schemas/runtime/Supervision.schema.json (ADR-0021, ADR-0022).
 
 /// Supervision objects are `additionalProperties: false`; unlike lenient Codable, reject unknown keys so a
 /// shape-only reflection can never smuggle free text (fail closed).
@@ -46,6 +46,11 @@ public struct RuntimeReasoningCard: Codable, Sendable, Equatable {
     public struct Basis: Codable, Sendable, Equatable {
         public let sourceIndex: Int?
         public let memoryTier: MemoryTier
+
+        public init(sourceIndex: Int?, memoryTier: MemoryTier) {
+            self.sourceIndex = sourceIndex
+            self.memoryTier = memoryTier
+        }
     }
 
     public let basedOn: [Basis]
@@ -180,7 +185,7 @@ public struct RuntimeLessonProposal: Codable, Sendable, Equatable {
 }
 
 public enum RuntimeBundleVersion {
-    /// sha256 hex of the active behaviour bundle's canonical JSON (ADR-0009).
+    /// sha256 hex of the active behaviour bundle's canonical JSON (ADR-0022).
     public static func isValid(_ value: String) -> Bool {
         value.count == 64 && value.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
     }

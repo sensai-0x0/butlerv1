@@ -20,7 +20,7 @@ date: 2026-12-02
 | Approved lessons (product memory) | `EncryptedStore` `lessons` | row id | Person | Propose lifecycle changes (`memory.lifecycle`) |
 | Supervisor store and migrations | `core/intelligence/supervisor/storage/` | Alembic revision | `butler_supervisor` maintainers | Own |
 | Approval signing key | Keychain, Butler.app | key id | Person / Butler.app | None |
-| Engineering intelligence | `engineering-intelligence/` | — | Repository owner | None (ADR-0003) |
+| Engineering intelligence | `engineering-intelligence/` | — | Repository owner | None (ADR-0016) |
 
 ## Anti-collision rules for building this
 

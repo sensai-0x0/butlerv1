@@ -6,12 +6,17 @@ user text change behaviour (the fake provider is never wired to real users):
 - ``#fault:<code>``  raise RuntimeFault(<code>) before any output.
 - ``#slow``          wait ``slow_delay_s`` between chunks (exercises cancel and deadlines).
 - ``#tool:<name>``   propose one tool call named <name> with ``{"query": "<rest>"}``.
+
+Per-profile scripts (``profile_scripts``) override everything for that profile. The ``reflect.card`` profile has
+a deterministic default: it cites every ``[n]`` in the answer, and proposes a lesson when the question contains
+``#lesson``, so real-process tests exercise the card without scripting.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
@@ -51,8 +56,10 @@ def _last_user_text(request: ModelRequest) -> str:
 class FakeProvider:
     name = "fake"
 
-    def __init__(self, script: FakeScript | None = None, chunk_delay_s: float = 0.0, slow_delay_s: float = 0.2):
+    def __init__(self, script: FakeScript | None = None, chunk_delay_s: float = 0.0, slow_delay_s: float = 0.2,
+                 profile_scripts: dict[str, FakeScript] | None = None):
         self._script = script
+        self._profile_scripts = dict(profile_scripts or {})
         self._chunk_delay_s = chunk_delay_s
         self._slow_delay_s = slow_delay_s
 
@@ -72,6 +79,10 @@ class FakeProvider:
     def _plan(self, request: ModelRequest) -> tuple[FakeScript, float]:
         said = _last_user_text(request)
         delay = self._slow_delay_s if "#slow" in said else self._chunk_delay_s
+        if request.model_profile in self._profile_scripts:
+            return self._profile_scripts[request.model_profile], delay
+        if request.model_profile == "reflect.card":
+            return FakeScript(structured=_default_card(said)), 0.0
         if self._script is not None:
             return self._script, delay
         if said.startswith("#fault:"):
@@ -125,6 +136,16 @@ class FakeProvider:
             yield ToolCallDelta(tool_call_id=call.id, name=call.name, arguments_delta=json.dumps(call.arguments))
         yield UsageEvent(usage=response.usage)
         yield DoneEvent(response=response)
+
+
+def _default_card(body: str) -> str:
+    answer = body.split("<<<answer", 1)[-1].split("<<<end answer>>>", 1)[0]
+    cited = sorted({int(n) for n in re.findall(r"\[(\d{1,2})\]", answer) if 1 <= int(n) <= 20})[:8]
+    card: dict = {"cited": cited, "used_conversation": False, "assumptions": [],
+                  "confidence": "high" if cited else "medium", "open_questions": [], "missing": ["none"]}
+    if "#lesson" in body:
+        card["lesson"] = {"kind": "decision", "text": "The person prefers annual pricing.", "cited": cited[:1]}
+    return json.dumps(card)
 
 
 def _chunks(text: str, size: int) -> list[str]:

@@ -1,7 +1,7 @@
 import ButlerCore
 import Foundation
 
-// Swift mirrors of shared/schemas/runtime/*.schema.json (ADR-0001, ADR-0002).
+// Swift mirrors of shared/schemas/runtime/*.schema.json (ADR-0014, ADR-0015).
 
 public enum RuntimeProtocol {
     public static let version = 1

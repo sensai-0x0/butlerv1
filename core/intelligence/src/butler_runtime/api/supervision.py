@@ -1,4 +1,4 @@
-"""Per-turn supervision types: mirror of shared/schemas/runtime/Supervision.schema.json (ADR-0008, ADR-0009)."""
+"""Per-turn supervision types: mirror of shared/schemas/runtime/Supervision.schema.json (ADR-0021, ADR-0022)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Search the Supervisor's own memory (ADR-0010): FTS5 + recency, latest revision only, unexpired, typed."""
+"""Search the Supervisor's own memory (ADR-0023): FTS5 + recency, latest revision only, unexpired, typed."""
 
 from __future__ import annotations
 

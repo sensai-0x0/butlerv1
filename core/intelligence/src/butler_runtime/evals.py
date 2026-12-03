@@ -114,7 +114,7 @@ class _ScriptedHost:
     async def credentials(self, provider: str) -> str:
         return "unused"
 
-    async def memory_search(self, query: str, limit: int) -> MemorySearchResult:
+    async def memory_search(self, query: str, limit: int, tiers=None) -> MemorySearchResult:
         raise RuntimeFault(ErrorCode.POLICY_DENIED)  # context is not under test in this suite
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:

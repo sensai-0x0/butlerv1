@@ -78,7 +78,7 @@ def check_python_runtime(repo_root: Path, run_tests: bool) -> dict:
 
 
 def check_python_supervisor(repo_root: Path, run_tests: bool) -> dict:
-    """Supervisor (core/intelligence/supervisor, ADR-0007): ruff and schema parity always; pytest with --run-tests."""
+    """Supervisor (core/intelligence/supervisor, ADR-0020): ruff and schema parity always; pytest with --run-tests."""
     pkg = repo_root / "core" / "intelligence" / "supervisor"
     result = {"skill": "supervisor", "ok": True, "warnings": [], "errors": []}
     if not (pkg / "pyproject.toml").exists():

@@ -33,7 +33,7 @@ Design tokens: `shared/design/tokens.json` is the single source for colours, spa
 
 Guided Goals (see `docs/engineering-intelligence/goals.md`): `swift test --filter "Goal|Blueprint|Document|Capability|DraftRubric"` in `core/macos/`; `uv run --with pyyaml --with jsonschema python3 shared/blueprints/build_blueprints.py --check` from the root (never edit `Resources/Blueprints/*.json`); opt-in live eval `BUTLER_LIVE_MODEL=1 swift test --filter LiveModelEvalTests`.
 
-macOS (in `core/macos/`): `swift build`, `swift test`, `swift test --filter BridgeContract` (shared fixtures), `swift test --filter BridgeSyncTests`. The Butler bar (`core/macos/desktop-popup/`, target `ButlerQuickBar`, ADR-0014): `swift test --filter "QuickBar|DoubleControl"`; `BUTLER_QUICKBAR_FIXTURE=1` shows sample data in DEBUG; guard tests run with `python3 -m unittest discover -s .agents/hooks/tests` from the root. `BUTLER_SCREENSHOTS=<dir> bun run test:e2e` saves popup screenshots for design review.
+macOS (in `core/macos/`): `swift build`, `swift test`, `swift test --filter BridgeContract` (shared fixtures), `swift test --filter BridgeSyncTests`. The Butler bar (`core/macos/desktop-popup/`, target `ButlerQuickBar`, ADR-0025): `swift test --filter "QuickBar|DoubleControl"`; `BUTLER_QUICKBAR_FIXTURE=1` shows sample data in DEBUG; guard tests run with `python3 -m unittest discover -s .agents/hooks/tests` from the root. `BUTLER_SCREENSHOTS=<dir> bun run test:e2e` saves popup screenshots for design review.
 
 Models (in `mlOps/`, uv): `uv run python -m butler_ml.train` trains and ships the workflow recognizer into the extension; `uv run pytest -q`. Results in `mlOps/reports/REPORT.md`.
 
@@ -47,10 +47,10 @@ Agent tooling (see `.agents/rules/engineering-intelligence.md`):
 # .claude/settings.json hooks inject human-approved knowledge, guard writes/commands, and capture metadata.
 # Kill switches: BUTLER_INTEL_DISABLED=1 (memory off, guards on), BUTLER_HOOKS_DISABLED=1 (all hooks off).
 # Memory hierarchy (read before touching agent memory): docs/engineering-intelligence/memory-hierarchy/README.md
-# Engineering memory is PostgreSQL (ADR-0011): set BUTLER_INTEL_DATABASE_URL, then `uv run butler-intel init`.
+# Engineering memory is PostgreSQL (ADR-0011, docs/engineering-intelligence/adr/): set BUTLER_INTEL_DATABASE_URL, then `uv run butler-intel init`.
 # Runbook: docs/engineering-intelligence/operations/intelligence-postgres.md. Hooks only journal + read the snapshot.
 cd engineering-intelligence && uv run butler-intel --help    # retrieve / propose / candidates / eval / health / memory / flush / import-sqlite
-# Three loops (ADR-0013): `butler-intel decide` each real decision (fast); session end is automatic; `butler-intel consolidate --phase <M>` when a milestone completes.
+# Three loops (ADR-0013, docs/engineering-intelligence/adr/): `butler-intel decide` each real decision (fast); session end is automatic; `butler-intel consolidate --phase <M>` when a milestone completes.
 cd engineering-intelligence && uv run --group dev pytest --cov                   # package tests (80% gate)
 uv run --group dev pytest tests/test_cli.py -k full_review_flow                 # single test
 python3 .agents/skills/butler-security-audit/scripts/security_audit.py           # guards + secret scan + hook wiring
@@ -74,11 +74,11 @@ Key docs, in reading order:
 
 Build Gen 1 first, then Gen 2. Don't add interfaces for Gen 3 capabilities (shell/task execution, PR/issue actions, sync) until asked.
 
-**Exception (ADR-0001, ADR-0002):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
+**Exception (ADR-0014, ADR-0015 in `docs/engineering-intelligence/adr/`):** the product intelligence runtime (`core/intelligence/`, package `butler_runtime`) and cloud inference through it are in scope, but only behind a separate, off-by-default, revocable cloud-inference consent. Swift stays the only authority for credentials, storage, and tool execution. See `docs/intelligence-runtime/` and `.agents/rules/intelligence.md`.
 
 **Guided Goals** (approved by the user on 2026-12-02; tasks in `plans/guided-goals-tasks.md`, ADRs 0008–0010 in `docs/engineering-intelligence/adr/`): blueprint-driven multi-stage goals in the Studio's Goals section. It runs in Swift `ButlerCore/Goals`, uses only on-device inference, user input and deterministic templates, and its only effect is an approved document export. Web research, cloud models, Chrome/bridge goal messages, and unattended execution stay out of scope.
 
-**Supervisor (ADR-0007 to ADR-0010 in `docs/adr/`, Proposed):** the metacognitive Supervisor (`core/intelligence/supervisor/`, package `butler_supervisor`) is in scope, off by default, behind cloud consent. It is the one narrow exception to Swift-only storage: it owns `supervisor.sqlite` for supervisory data only. It never reads product memory, never holds provider keys, and never approves or promotes anything; Swift does that after Touch ID. See `docs/supervisor/` and `.agents/rules/supervisor.md`.
+**Supervisor (ADR-0020 to ADR-0023 in `docs/engineering-intelligence/adr/`, Proposed):** the metacognitive Supervisor (`core/intelligence/supervisor/`, package `butler_supervisor`) is in scope, off by default, behind cloud consent. It is the one narrow exception to Swift-only storage: it owns `supervisor.sqlite` for supervisory data only. It never reads product memory, never holds provider keys, and never approves or promotes anything; Swift does that after Touch ID. See `docs/supervisor/` and `.agents/rules/supervisor.md`.
 
 ## MVP architecture (from the architecture guide)
 

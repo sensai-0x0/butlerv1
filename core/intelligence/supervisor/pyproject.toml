@@ -1,7 +1,7 @@
 [project]
 name = "butler-supervisor"
 version = "0.1.0"
-description = "Butler Supervisor: governed metacognition for Butler's in-app AI, with its own sovereign store (ADR-0007..0010)."
+description = "Butler Supervisor: governed metacognition for Butler's in-app AI, with its own sovereign store (ADR-0020..0023)."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

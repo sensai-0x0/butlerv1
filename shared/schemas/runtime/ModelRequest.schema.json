@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://butler.metacogna.local/schemas/runtime/ModelRequest.schema.json",
   "title": "ModelRequest",
-  "description": "Provider-neutral model request. Butler owns the canonical history and sends the budgeted turns every time; provider-side conversation state is never used (ADR-0002).",
+  "description": "Provider-neutral model request. Butler owns the canonical history and sends the budgeted turns every time; provider-side conversation state is never used (ADR-0015).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -232,7 +232,7 @@
           "type": "boolean"
         },
         "supervision": {
-          "description": "Per-turn supervision level (ADR-0008). Default: reflect.",
+          "description": "Per-turn supervision level (ADR-0021). Default: reflect.",
           "$ref": "Supervision.schema.json#/$defs/SupervisionLevel"
         }
       }

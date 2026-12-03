@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Butler pre-commit: main takes merges only; develop and other branches are unrestricted here.
+
+Enable once per clone: `git config core.hooksPath .githooks`. Policy: .agents/hooks/branch_policy.py.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+POLICY = Path(__file__).resolve().parent.parent / ".agents" / "hooks" / "branch_policy.py"
+
+
+def load_policy():
+    spec = importlib.util.spec_from_file_location("butler_branch_policy", POLICY)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def main() -> int:
+    policy = load_policy()
+    if policy is None:
+        print(f"[butler] branch policy not found at {POLICY}; commit allowed.", file=sys.stderr)
+        return 0
+    reason = policy.commit_verdict(policy.run_git(Path.cwd()))
+    if reason:
+        print(f"[butler] {reason}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

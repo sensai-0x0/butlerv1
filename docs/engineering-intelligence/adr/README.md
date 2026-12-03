@@ -10,6 +10,8 @@ python3 .agents/skills/butler-adr-lifecycle/scripts/adr.py status 3 accepted --b
 
 Agents create ADRs as **Proposed**; only a person moves one to Accepted, Rejected or Deprecated (`.agents/rules/engineering-intelligence.md`). Never edit a decided ADR's decision; supersede it with a new one. [template.md](template.md) shows the format.
 
+**Numbering.** This is the only ADR series. ADR-0014 to ADR-0023 were first numbered 0001 to 0010 in a separate `docs/adr/` folder (intelligence runtime and Supervisor); they were renumbered on 2026-12-03 so every number is unique. Commits before then use the old numbers.
+
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](0001-shared-design-tokens.md) | One token file generates the Chrome and Mac themes | Proposed |
@@ -25,3 +27,14 @@ Agents create ADRs as **Proposed**; only a person moves one to Accepted, Rejecte
 | [0011](0011-memory-domain-separation-and-a-governed-engineering-memory-h.md) | Product and engineering memory are separate domains; engineering memory is a governed, typed hierarchy on PostgreSQL | Accepted |
 | [0012](0012-agent-autonomy-grows-by-capability-behind-explicit-approval-.md) | Agent autonomy grows per capability behind explicit approval boundaries | Accepted |
 | [0013](0013-three-memory-loops-fast-decisions-session-lessons-phase-insi.md) | Three memory loops: fast decisions, session lessons, phase insights at milestone completion | Accepted |
+| [0014](0014-product-intelligence-runtime-is-a-python-sidecar-supervised-.md) | Product intelligence runtime is a Python sidecar supervised by Butler for Mac | Proposed |
+| [0015](0015-butler-owns-canonical-conversation-state-behind-a-provider-n.md) | Butler owns canonical conversation state behind a provider-neutral interface | Proposed |
+| [0016](0016-product-runtime-package-is-butler-runtime-isolated-from-engi.md) | Product runtime package is butler_runtime, isolated from engineering intelligence; contracts live in shared/schemas/runtime | Proposed |
+| [0017](0017-swift-toolregistry-stays-the-single-tool-authority-the-runti.md) | Swift ToolRegistry stays the single tool authority; the runtime only proposes | Proposed |
+| [0018](0018-developer-only-langsmith-tracing-of-runtime-model-calls-shap.md) | Developer-only LangSmith tracing of runtime model calls, shape-only by default | Proposed |
+| [0019](0019-complexity-based-model-routing-across-fast-standard-and-deep.md) | Complexity-based model routing across fast, standard and deep tiers | Proposed |
+| [0020](0020-sovereign-supervisor-service-and-store-butler-supervisor.md) | Sovereign Supervisor service and store (butler_supervisor) | Proposed |
+| [0021](0021-per-turn-supervision-reasoning-card-product-memory-tiers-and.md) | Per-turn supervision, reasoning card, product memory tiers and person-approved lessons | Proposed |
+| [0022](0022-behaviour-bundles-with-touch-id-approval-signed-promotion-an.md) | Behaviour bundles with Touch ID approval, signed promotion and pre-authorised rollback | Proposed |
+| [0023](0023-supervisor-memory-hierarchy-with-epistemic-labels-separate-f.md) | Supervisor memory hierarchy with epistemic labels, separate from product memory | Proposed |
+| [0025](0025-opt-in-double-control-launcher-via-a-flagschanged-only-globa.md) | Opt-in double-Control launcher for the Butler bar via a flagsChanged-only global monitor (first merged as a second ADR-0014) | Accepted |

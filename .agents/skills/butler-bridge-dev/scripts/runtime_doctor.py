@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Self-test for the Butler for Mac <-> butler_runtime stdio channel (ADR-0001).
+Self-test for the Butler for Mac <-> butler_runtime stdio channel (ADR-0014).
 
 Spawns the runtime with the fake provider, then checks framing (4-byte LE length prefix),
 the hello handshake, a streamed generation, a typed error, cancel, and a clean shutdown.

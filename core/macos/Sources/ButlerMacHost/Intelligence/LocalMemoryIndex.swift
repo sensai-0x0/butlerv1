@@ -4,21 +4,18 @@ import ButlerIntelligenceHost
 import CryptoKit
 import Foundation
 
-/// Read-only memory over the person's own material (P5.2): saved conversations, project records,
-/// approved goals, and notes in authorized folders. Lexical, deterministic ranking. Source refs are
-/// opaque (`note:<hash>`, `project:<id>`, …); only this index can turn one back into a location.
+/// Read-only memory over the person's own material (P5.2), organised in product memory tiers (ADR-0021):
+/// episodic (saved conversations, goals, history), semantic (projects, notes, approved lessons) and procedural
+/// (routines, workflows). Lexical, deterministic ranking. Source refs are opaque (`note:<hash>`, `project:<id>`,
+/// …); only this index can turn one back into a location.
 public actor LocalMemoryIndex: MemoryIndexPort {
-    private let store: EncryptedStore
-    private let notes: LocalMarkdownNotesConnector
+    let store: EncryptedStore
+    let notes: LocalMarkdownNotesConnector
     private let validator = SafeValidator()
-    private var notePaths: [String: String] = [:]  // opaque ref → path, for reveal only
+    var notePaths: [String: String] = [:]  // opaque ref → path, for reveal only
 
     static let stopwords: Set<String> = ["the", "and", "for", "with", "that", "this", "what", "about", "from",
                                          "have", "did", "was", "were", "are", "our", "you", "your", "how", "why"]
-    static let sensitivePatterns: [NSRegularExpression] = [
-        #"\b(?:\d[ -]?){13,19}\b"#, #"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b"#, #"\b\d{3}-\d{2}-\d{4}\b"#,
-        #"(?i)\b(password|passcode|passport|pin code|social security|tax file number|api[_ -]?key)\b"#,
-    ].compactMap { try? NSRegularExpression(pattern: $0) }
 
     public init(store: EncryptedStore, notes: LocalMarkdownNotesConnector) {
         self.store = store
@@ -26,43 +23,26 @@ public actor LocalMemoryIndex: MemoryIndexPort {
     }
 
     public func search(query: String, limit: Int) async throws -> [MemoryHit] {
+        try await search(query: query, limit: limit, tiers: nil)
+    }
+
+    /// Collectors for tiers outside `tiers` are skipped entirely, so a procedural question never scans notes.
+    public func search(query: String, limit: Int, tiers: Set<MemoryTier>?) async throws -> [MemoryHit] {
         let terms = Self.terms(query)
         guard !terms.isEmpty else { return [] }
-        var candidates: [(score: Int, hit: MemoryHit)] = []
-        func consider(id: String, title: String, body: String, ref: String) {
-            let score = Self.score(title: title, body: body, terms: terms)
-            guard score > 0 else { return }
-            let snippet = Self.snippet(body, terms: terms)
-            candidates.append((score, MemoryHit(id: id, title: title, snippet: snippet, sourceRef: ref,
-                                                sensitive: Self.isSensitive(title + "\n" + body))))
+        let wanted = tiers ?? Set(MemoryTier.searchable)
+        var documents: [MemoryDocument] = []
+        if wanted.contains(.episodic) { documents += await episodicDocuments() }
+        if wanted.contains(.semantic) { documents += await semanticDocuments(terms: terms) }
+        if wanted.contains(.procedural) { documents += await proceduralDocuments() }
+        let ranked: [(score: Int, hit: MemoryHit)] = documents.compactMap { doc in
+            let score = Self.score(title: doc.title, body: doc.body, terms: terms)
+            guard score > 0 else { return nil }
+            return (score, MemoryHit(id: doc.ref, title: doc.title, snippet: Self.snippet(doc.body, terms: terms),
+                                     sourceRef: doc.ref, sensitive: SensitiveText.contains(doc.title + "\n" + doc.body),
+                                     memoryTier: doc.tier))
         }
-        for record in (try? await store.listConversations()) ?? [] where record.saved {
-            let turns = (try? await store.listConversationTurns(conversationID: record.id)) ?? []
-            consider(id: "conversation:\(record.id)", title: record.title ?? "Saved conversation",
-                     body: turns.map(\.text).joined(separator: "\n"), ref: "conversation:\(record.id)")
-        }
-        for project in (try? await store.listProjectRecords()) ?? [] {
-            let body = [project.status, project.owner, project.decisions, project.risks,
-                        project.actionItems?.joined(separator: "; ")].compactMap { $0 }.joined(separator: "\n")
-            consider(id: "project:\(project.id)", title: project.project, body: body, ref: "project:\(project.id)")
-        }
-        for goal in (try? await store.listSuggestedGoals()) ?? [] {
-            consider(id: "goal:\(goal.id)", title: goal.title,
-                     body: goal.objective + "\n" + goal.steps.map(\.title).joined(separator: "\n"), ref: "goal:\(goal.id)")
-        }
-        var notePathsFound: [String] = []
-        for term in terms.prefix(5) {  // the connector matches one substring, so search per term
-            for path in await notes.searchNotes(query: term) where !notePathsFound.contains(path) {
-                notePathsFound.append(path)
-            }
-        }
-        for path in notePathsFound.prefix(50) {
-            guard let text = try? await notes.readNote(at: path) else { continue }
-            let ref = "note:" + Self.digest(path)
-            notePaths[ref] = path
-            consider(id: ref, title: URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent, body: text, ref: ref)
-        }
-        return candidates.sorted { ($0.score, $1.hit.id) > ($1.score, $0.hit.id) }.prefix(limit).map(\.hit)
+        return ranked.sorted { ($0.score, $1.hit.id) > ($1.score, $0.hit.id) }.prefix(limit).map(\.hit)
     }
 
     /// Opens a note source in its default app after re-validating it is inside an authorized folder.
@@ -98,10 +78,7 @@ public actor LocalMemoryIndex: MemoryIndexPort {
         return String(body[start..<end])
     }
 
-    static func isSensitive(_ text: String) -> Bool {
-        let range = NSRange(text.startIndex..., in: text)
-        return sensitivePatterns.contains { $0.firstMatch(in: text, range: range) != nil }
-    }
+    static func isSensitive(_ text: String) -> Bool { SensitiveText.contains(text) }
 
     static func digest(_ path: String) -> String {
         SHA256.hash(data: Data(path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()

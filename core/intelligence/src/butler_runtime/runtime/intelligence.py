@@ -7,16 +7,17 @@ The server calls this for runtime.generate and runtime.stream; nothing else talk
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from butler_runtime.api.errors import ErrorCode, RuntimeFault
 from butler_runtime.api.events import DoneEvent, ModelEvent
 from butler_runtime.api.messages import ModelRequest, ModelResponse, RequestMetadata, SourceRef, ToolCallProposal, Usage
 from butler_runtime.api.methods import MemorySearchResult, ToolProposeResult
+from butler_runtime.api.supervision import SearchableMemoryTier
 from butler_runtime.diagnostics import log
 from butler_runtime.orchestration.tool_coordinator import MAX_TOOL_ROUNDS, resolve_round
-from butler_runtime.runtime.context_builder import assemble
+from butler_runtime.runtime.context_builder import ContextPackage, assemble
 from butler_runtime.runtime.conversation import fit_to_budget
 from butler_runtime.runtime.model_router import ModelRouter, Route
 from butler_runtime.runtime.prompts import prompt_for_profile
@@ -27,7 +28,8 @@ class HostServices(Protocol):
 
     async def credentials(self, provider: str) -> str: ...
 
-    async def memory_search(self, query: str, limit: int) -> MemorySearchResult: ...
+    async def memory_search(self, query: str, limit: int,
+                            tiers: tuple[SearchableMemoryTier, ...] | None = None) -> MemorySearchResult: ...
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult: ...
 
@@ -38,7 +40,8 @@ class CredentialsOnlyHost:
     def __init__(self, credentials) -> None:  # type: ignore[no-untyped-def]
         self.credentials = credentials
 
-    async def memory_search(self, query: str, limit: int) -> MemorySearchResult:
+    async def memory_search(self, query: str, limit: int,
+                            tiers: tuple[SearchableMemoryTier, ...] | None = None) -> MemorySearchResult:
         raise RuntimeFault(ErrorCode.POLICY_DENIED, "Memory is not available here.")
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:
@@ -53,10 +56,11 @@ class AdvertisedHost:
         self.features = features
         self.credentials = host.credentials
 
-    async def memory_search(self, query: str, limit: int) -> MemorySearchResult:
+    async def memory_search(self, query: str, limit: int,
+                            tiers: tuple[SearchableMemoryTier, ...] | None = None) -> MemorySearchResult:
         if "memory.search" not in self.features:
             raise RuntimeFault(ErrorCode.POLICY_DENIED, "The host does not serve memory.")
-        return await self._host.memory_search(query, limit)
+        return await self._host.memory_search(query, limit, tiers)
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:
         if "tool.propose" not in self.features:
@@ -68,7 +72,11 @@ class AdvertisedHost:
 class PreparedCall:
     route: Route
     request: ModelRequest
-    sources: tuple[SourceRef, ...] = ()
+    context: ContextPackage = field(default_factory=ContextPackage.empty)
+
+    @property
+    def sources(self) -> tuple[SourceRef, ...]:
+        return self.context.sources
 
 
 def _add(total: Usage, more: Usage) -> Usage:
@@ -99,7 +107,7 @@ class IntelligenceService:
         log("route", profile=request.model_profile, provider=route.provider.name, model=route.context.model,
             reason=reasons, count=len(request.messages) - len(fitted.messages))
         context_ctx = replace(route.context, prompt_version=prompt_version)
-        return PreparedCall(route=replace(route, context=context_ctx), request=fitted, sources=context.sources)
+        return PreparedCall(route=replace(route, context=context_ctx), request=fitted, context=context)
 
     def _stamp(self, response: ModelResponse, call: PreparedCall, usage: Usage, rounds: int) -> ModelResponse:
         ctx = call.route.context
@@ -112,7 +120,13 @@ class IntelligenceService:
         })
 
     async def generate(self, request: ModelRequest, host: HostServices) -> ModelResponse:
-        call = await self.prepare(request, host)
+        return await self.run_generate(await self.prepare(request, host), host)
+
+    async def stream(self, request: ModelRequest, host: HostServices) -> AsyncIterator[ModelEvent]:
+        async for event in self.run_stream(await self.prepare(request, host), host):
+            yield event
+
+    async def run_generate(self, call: PreparedCall, host: HostServices) -> ModelResponse:
         current, usage = call.request, Usage(input_tokens=0, output_tokens=0)
         for rounds in range(MAX_TOOL_ROUNDS + 1):
             response = await call.route.provider.generate(current, call.route.context)
@@ -123,8 +137,7 @@ class IntelligenceService:
             current = current.model_copy(update={"messages": (*current.messages, assistant, results)})
         raise AssertionError("unreachable")  # pragma: no cover
 
-    async def stream(self, request: ModelRequest, host: HostServices) -> AsyncIterator[ModelEvent]:
-        call = await self.prepare(request, host)
+    async def run_stream(self, call: PreparedCall, host: HostServices) -> AsyncIterator[ModelEvent]:
         current, usage = call.request, Usage(input_tokens=0, output_tokens=0)
         for rounds in range(MAX_TOOL_ROUNDS + 1):
             final: ModelResponse | None = None

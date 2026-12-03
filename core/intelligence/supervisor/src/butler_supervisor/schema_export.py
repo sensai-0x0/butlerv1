@@ -35,11 +35,11 @@ DESCRIPTIONS: dict[str, str] = {
     "Finding": "A diagnosed condition with evidence, confidence and inspected versions (P3.5).",
     "ImprovementProposal": "A candidate change: evidence, baseline, diff hash, evaluation and rollback plan (P5.2).",
     "ExperimentRun": "Baseline versus candidate result on a versioned fixture dataset with the fake provider (P6).",
-    "ApprovalDecision": "A person's decision, signed by Butler.app after LocalAuthentication (ADR-0009).",
+    "ApprovalDecision": "A person's decision, signed by Butler.app after LocalAuthentication (ADR-0022).",
     "DeploymentRecord": "What Butler.app promoted or rolled back, and why (P7.5, P7.6).",
     "AuditEvent": "Append-only, hash-chained governance and security audit entry (P1.5).",
-    "SupervisorMemoryRecord": "Butler's institutional memory about itself (ADR-0010), separate from product memory.",
-    "BehaviourBundle": "The only in-app change surface: profiles, tiers, retrieval plan, prompt versions (ADR-0009).",
+    "SupervisorMemoryRecord": "Butler's institutional memory about itself (ADR-0023), separate from product memory.",
+    "BehaviourBundle": "The only in-app change surface: profiles, tiers, retrieval plan, prompt versions (ADR-0022).",
 }
 
 SINGLE: dict[str, Any] = {

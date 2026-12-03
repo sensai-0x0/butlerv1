@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Butler pre-push: develop is minimal (no deletes or history rewrites); main is strict.
+
+main accepts only fast-forwards of work already on develop (or from a hotfix/* branch), with a clean
+working tree and a passing security audit. Enable once per clone: `git config core.hooksPath .githooks`.
+Policy: .agents/hooks/branch_policy.py.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+POLICY = ROOT / ".agents" / "hooks" / "branch_policy.py"
+AUDIT = ROOT / ".agents" / "skills" / "butler-security-audit" / "scripts" / "security_audit.py"
+AUDIT_TIMEOUT_S = 120
+
+
+def load_policy():
+    spec = importlib.util.spec_from_file_location("butler_branch_policy", POLICY)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def security_audit() -> bool:
+    if not AUDIT.is_file():
+        return True  # an older checkout without the audit: nothing to run
+    try:
+        result = subprocess.run(
+            [sys.executable, str(AUDIT)], cwd=str(Path.cwd()), capture_output=True, text=True,
+            timeout=AUDIT_TIMEOUT_S, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def read_updates(stream) -> list[tuple[str, str, str, str]]:
+    updates = []
+    for line in stream:
+        parts = line.split()
+        if len(parts) == 4:
+            updates.append((parts[0], parts[1], parts[2], parts[3]))
+    return updates
+
+
+def main(argv: list[str]) -> int:
+    policy = load_policy()
+    if policy is None:
+        print(f"[butler] branch policy not found at {POLICY}; push allowed.", file=sys.stderr)
+        return 0
+    remote = argv[1] if len(argv) > 1 else "origin"
+    errors, notes = policy.push_verdicts(policy.run_git(Path.cwd()), remote, read_updates(sys.stdin), security_audit)
+    for note in notes:
+        print(f"[butler] {note}", file=sys.stderr)
+    for error in errors:
+        print(f"[butler] push refused: {error}", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -57,7 +57,7 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
   - [x] P0.1.2 ADR: Provider abstraction. Butler owns the canonical conversation state, and provider-side state is never relied on (§4.2).
   - [x] P0.1.3 ADR: Package naming and isolation from `engineering-intelligence` (R1) and contract location (R2).
   - [x] P0.1.4 ADR: Single tool authority stays in the Swift `ToolRegistry` (R3).
-  - **Done when:** the ADRs are accepted by a human and linked from `docs/intelligence-runtime/architecture.md`. *(ADR-0001 to ADR-0004 are drafted as Proposed and linked. Human acceptance is pending.)*
+  - **Done when:** the ADRs are accepted by a human and linked from `docs/intelligence-runtime/architecture.md`. *(ADR-0014 to ADR-0017 are drafted as Proposed and linked. Human acceptance is pending.)*
 - [x] **P0.2 Update the scope guardrails** (R8)
   - [x] P0.2.1 Amend `CLAUDE.md` "Product generations" and `.claude/rules/architecture.md` to allow the runtime and cloud inference behind consent, citing the ADR.
   - [x] P0.2.2 Add `.agents/rules/intelligence.md` (owner surface, invariants, forbidden actions), plus `core/intelligence/AGENTS.md`.
@@ -127,7 +127,7 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 - [x] **P4.5 Conversation UI** in the Butler panel: streaming text, a Stop button (→ `runtime.cancel`), a retry on typed errors with plain-language copy from `shared/copy`, VoiceOver announcements for stream completion, and no focus stealing.
 - [x] **P4.6 Token and cost tracking**: per-session usage shown on request, and a configurable soft budget that warns before it is exceeded.
 - **Done when:** e2e with the fake provider covers send → stream → stop → retry, and one manual run with the real provider succeeds. *(The fake-provider e2e runs from Swift against the real runtime process. The manual run with a real provider is waiting on keys in the Keychain.)*
-- [x] **P4.7 Complexity-based model routing** (ADR-0006, added on request): fast (Haiku 5.5 or Gemini Flash), standard and deep (Opus 5.5), chosen per task, with a caller override and a Gemini adapter.
+- [x] **P4.7 Complexity-based model routing** (ADR-0019, added on request): fast (Haiku 5.5 or Gemini Flash), standard and deep (Opus 5.5), chosen per task, with a caller override and a Gemini adapter.
 
 ## P5 — Context, memory, structured outputs, and tools
 
@@ -162,19 +162,19 @@ These decisions change the source doc's proposed layout. Each is recorded as an 
 - [x] **P7.3 Regression thresholds**: wire them into `butler-verify-gate`, failing on a drop below threshold or a regression greater than 0.05 (mirrors `butler-intel eval`).
 - [x] **P7.4 Resilience tests**: provider outage, rate limit storm, sidecar OOM, slow stream with a deadline, Keychain locked, consent revoked mid-stream.
 - [x] **P7.5 Privacy review**: assess provider retention and data-use terms, document the result in `security.md`, and show it in the consent copy.
-- [x] **P7.6 Optional dev tracing** (LangSmith or similar) behind a dev-only flag. Butler's own audit records stay the source of truth. *(Done early: ADR-0005, `providers/traced.py`, `observability/`, stub-session tests.)*
+- [x] **P7.6 Optional dev tracing** (LangSmith or similar) behind a dev-only flag. Butler's own audit records stay the source of truth. *(Done early: ADR-0018, `providers/traced.py`, `observability/`, stub-session tests.)*
 - [x] **P7.7 Release checklist**: add runtime rows to the architecture guide's release gates (latency p95 to first token, cancel latency, crash recovery, a11y of the conversation UI).
 
 ---
 
 ## P8 — Supervisor: governed metacognition for the in-app AI
 
-Source: `docs/supervisor/TASKS.md` and `DOSSIER.md` (each opens with a Butler mapping). Decisions: ADR-0007 to ADR-0010. Rules: `.agents/rules/supervisor.md`. Built in phases S0–S9 as a vertical slice; the specialist auditors (TASKS P4.1–P4.3, P4.5), blinded evaluators, real-provider replay, dashboard, SLOs and pilot are later waves.
+Source: `docs/supervisor/TASKS.md` and `DOSSIER.md` (each opens with a Butler mapping). Decisions: ADR-0020 to ADR-0023. Rules: `.agents/rules/supervisor.md`. Built in phases S0–S9 as a vertical slice; the specialist auditors (TASKS P4.1–P4.3, P4.5), blinded evaluators, real-provider replay, dashboard, SLOs and pilot are later waves.
 
-- [x] **S0 Constitution and ADRs:** `CHARTER.md`, `AUTHORITY.md`, `THREAT-MODEL.md`, `DATA-CLASSIFICATION.md`, `OWNERSHIP.md`, `policy.json` (+ `SupervisorPolicy.schema.json`), ADR-0007 to ADR-0010. *Exit gate: human review of the charter and authority matrix before any code.*
+- [x] **S0 Constitution and ADRs:** `CHARTER.md`, `AUTHORITY.md`, `THREAT-MODEL.md`, `DATA-CLASSIFICATION.md`, `OWNERSHIP.md`, `policy.json` (+ `SupervisorPolicy.schema.json`), ADR-0020 to ADR-0023. *Exit gate: human review of the charter and authority matrix before any code.*
 - [x] **S1 Contracts:** `shared/schemas/supervisor/` (events, evidence, reflection, finding, proposal, experiment, approval, deployment, audit, memory record, behaviour bundle, protocol) and runtime additions (`supervision`, `card`, `reflection`, `bundleVersion`, `memoryTier`), with fixtures, Pydantic export, parity tests and Swift mirrors.
 - [x] **S2 Sovereign store:** `butler_supervisor` package; SQLite + FTS5, SQLAlchemy 2, Alembic; sealed evidence; append-only hash-chained audit; provenance; backup, restore, doctor. *(Also an OCEL 2.0 object-centric process log projected from every event in the same transaction, with flat-log and directly-follows views and a spec-named export: `docs/supervisor/PROCESS-LOG.md`. The S1 event contract gained `objects` (hashed session, turn, conversation, lesson and goal ids) and millisecond timestamps for this.)*
-- [ ] **S3 Product memory tiers, per-turn supervision, card and lessons:** retrieval plan, tier quota, `reflect.card`, `ReasoningCardView`, `LessonCenter`, migration v7.
+- [x] **S3 Product memory tiers, per-turn supervision, card and lessons:** retrieval plan, tier quota, `reflect.card`, `ReasoningCardView`, `LessonCenter`, migration v7.
 - [ ] **S4 Observation and ingestion:** event taxonomy v1, Swift outbox, `SupervisorProcess`, idempotent ingestion with allow-list redaction, health report.
 - [ ] **S5 Reflection and supervisor memory:** evidence bundles, `supervise.reflect`, epistemic rules, finding lifecycle, memory writer and retrieval, triggers and budget, `supervisor_reflection` eval.
 - [ ] **S6 Proposals and experiments:** proposal state machine, behaviour bundles and `--bundle`, baseline-versus-candidate replay, protected evals manifest.

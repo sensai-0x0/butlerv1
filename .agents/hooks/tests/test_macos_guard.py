@@ -1,4 +1,4 @@
-"""Tests for the ADR-0014 exception in macos-guard.py.
+"""Tests for the ADR-0025 exception in macos-guard.py.
 
 Run: python3 -m unittest discover -s .agents/hooks/tests
 """

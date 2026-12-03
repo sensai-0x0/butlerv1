@@ -200,7 +200,7 @@
     },
     "ApprovalDecision": {
       "additionalProperties": false,
-      "description": "Made only by Butler.app after LocalAuthentication; the Supervisor can verify but never create one (ADR-0009).",
+      "description": "Made only by Butler.app after LocalAuthentication; the Supervisor can verify but never create one (ADR-0022).",
       "properties": {
         "approval_id": {
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",

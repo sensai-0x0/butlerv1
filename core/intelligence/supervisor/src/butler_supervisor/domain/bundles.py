@@ -1,4 +1,4 @@
-"""BehaviourBundle (ADR-0009): the only thing the Supervisor can change in-app, after the person approves.
+"""BehaviourBundle (ADR-0022): the only thing the Supervisor can change in-app, after the person approves.
 
 `bundle_version` is the sha256 of the bundle's canonical JSON bytes. Butler.app never re-serialises a bundle:
 it hashes the exact bytes it stores, and the runtime refuses bytes that are not in canonical form.

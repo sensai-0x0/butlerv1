@@ -1,4 +1,4 @@
-"""Supervisor memory (ADR-0010): Butler's institutional memory about itself, separate from product memory."""
+"""Supervisor memory (ADR-0023): Butler's institutional memory about itself, separate from product memory."""
 
 from __future__ import annotations
 

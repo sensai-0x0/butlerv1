@@ -45,6 +45,9 @@ After a workblock all agents MUST amend the ***plans/STATE.md*** file
 
 - **Branch from `develop`:** All feature, fix, docs, and milestone branches **MUST** branch off `develop` (e.g., `git checkout -b feat/<name> develop`).
 - **Protect `main`:** Never commit directly to `main`, and **only merge to `main` when explicitly instructed by the user**.
+- **Work on a branch or worktree, tests first:** never edit while `develop` or `main` is checked out; write the test before the code; commit on the branch; merge into `develop`. `main` only receives what `develop` already has.
+- **Hotfixes stay in their stream:** branch `hotfix/<name>` from `main`, push to `main`, then merge straight back into `develop`.
+- **Enforcement:** `.agents/hooks/branch_policy.py`, used by the Claude Code guard (agents) and by `.githooks/` (everyone; enable with `git config core.hooksPath .githooks`). `develop` is minimal (no deletes or history rewrites); `main` is strict (merges only, fast-forward from `develop` or `hotfix/*`, clean tree, passing security audit). See `.claude/rules/collaboration.md`.
 
 ## 4. Core Product & Engineering Guardrails
 

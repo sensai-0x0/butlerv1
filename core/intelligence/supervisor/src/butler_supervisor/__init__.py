@@ -1,4 +1,4 @@
-"""Butler Supervisor: governed metacognition for Butler's in-app AI (ADR-0007..0010).
+"""Butler Supervisor: governed metacognition for Butler's in-app AI (ADR-0020..0023).
 
 Never imports `butler_intelligence` (engineering memory). May import `butler_runtime` as a library for
 experiments; `butler_runtime` never imports this package.

@@ -21,6 +21,7 @@ from butler_runtime.api.methods import (
     ToolProposeParams,
     ToolProposeResult,
 )
+from butler_runtime.api.supervision import SearchableMemoryTier
 
 R = TypeVar("R", bound=WireModel)
 DEFAULT_HOST_TIMEOUT_S = 10.0
@@ -70,18 +71,19 @@ class HostClient:
             if not future.done():
                 future.set_exception(fault)
 
-    async def memory_search(self, query: str, limit: int) -> MemorySearchResult:
+    async def memory_search(self, query: str, limit: int,
+                            tiers: tuple[SearchableMemoryTier, ...] | None = None) -> MemorySearchResult:
         """Read-only, consent-scoped retrieval from Butler for Mac's store (P5.2). The runtime never opens it."""
-        params = MemorySearchParams(query=query[:2000], limit=max(1, min(limit, 20)))
+        params = MemorySearchParams(query=query[:2000], limit=max(1, min(limit, 20)), memory_tiers=tiers or None)
         return await self.call(Method.MEMORY_SEARCH, params, MemorySearchResult)
 
     async def tool_propose(self, call: ToolCallProposal) -> ToolProposeResult:
-        """Hands a model tool call to the Swift gate (ADR-0004); the runtime never executes anything."""
+        """Hands a model tool call to the Swift gate (ADR-0017); the runtime never executes anything."""
         params = ToolProposeParams(tool_call_id=call.id, name=call.name, arguments=call.arguments)
         return await self.call(Method.TOOL_PROPOSE, params, ToolProposeResult)
 
     async def credentials(self, provider: str) -> str:
-        """Credential supplier for providers: one fetch per call, never cached (ADR-0001)."""
+        """Credential supplier for providers: one fetch per call, never cached (ADR-0014)."""
         result = await self.call(Method.CREDENTIALS_GET, CredentialsGetParams(provider=provider), CredentialsGetResult)
         if result.provider != provider:
             raise RuntimeFault(ErrorCode.POLICY_DENIED, "Butler for Mac returned a key for another provider.")

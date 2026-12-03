@@ -84,7 +84,7 @@ struct PanelSettingsView: View {
         .font(ButlerStyle.body)
     }
 
-    /// Butler bar shortcut and the opt-in double-Control gesture (ADR-0014).
+    /// Butler bar shortcut and the opt-in double-Control gesture (ADR-0025).
     private var quickBarSettings: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
             LabeledContent(ButlerCopy.quickbarShortcut, value: settings.quickBarShortcut)

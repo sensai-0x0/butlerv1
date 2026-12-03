@@ -1,0 +1,17 @@
+{
+  "name": "sensai-osint",
+  "version": "0.1.0",
+  "description": "Governed, compounding OSINT investigations of named entities: cases with lawful basis and scope, sandboxed tool adapters feeding a PostgreSQL entity graph, an ethics hook that pauses grey-area steps, and seven composable skills.",
+  "author": {
+    "name": "Metacogna"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "osint",
+    "investigations",
+    "entity-graph",
+    "ethics",
+    "skills",
+    "hooks"
+  ]
+}

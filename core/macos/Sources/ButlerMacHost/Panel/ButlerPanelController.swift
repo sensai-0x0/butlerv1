@@ -43,6 +43,7 @@ public final class ButlerPanelController {
     let conversation: ConversationViewModel
     let runtime: IntelligenceRuntimeController
     let goals: SuggestedGoalCenter
+    let lessons: LessonCenter
     let tracker = FrontmostAppTracker()
     private let panel = ButlerPanel()
     private let settings: PanelSettingsModel
@@ -51,7 +52,9 @@ public final class ButlerPanelController {
     public var isVisible: Bool { panel.isVisible }
 
     public init(model: ButlerPanelModel, settings: PanelSettingsModel, library: RoutineLibrary, runner: RoutineRunner,
-                conversation: ConversationViewModel, runtime: IntelligenceRuntimeController, goals: SuggestedGoalCenter) {
+                conversation: ConversationViewModel, runtime: IntelligenceRuntimeController, goals: SuggestedGoalCenter,
+                lessons: LessonCenter) {
+        self.lessons = lessons
         self.model = model
         self.settings = settings
         self.library = library
@@ -93,6 +96,7 @@ public final class ButlerPanelController {
             conversation: conversation,
             runtime: runtime,
             goals: goals,
+            lessons: lessons,
             onPlacement: { [weak self] in self?.setPlacement($0) },
             onClose: { [weak self] in self?.hide() }
         )

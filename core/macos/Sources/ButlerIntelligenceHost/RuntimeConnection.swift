@@ -16,7 +16,7 @@ public enum RuntimeHostError: Error, Equatable, Sendable {
 }
 
 /// Answers `host.*` calls from the runtime. Throw `RuntimeHostError.runtime(_)` for a typed
-/// refusal; any other error becomes `internal`. Swift stays the authority (ADR-0001).
+/// refusal; any other error becomes `internal`. Swift stays the authority (ADR-0014).
 public protocol RuntimeHostHandler: Sendable {
     func handle(method: RuntimeMethod, params: [String: JSONValue]) async throws -> [String: JSONValue]
 }
