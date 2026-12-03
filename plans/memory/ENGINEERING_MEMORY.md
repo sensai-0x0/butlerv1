@@ -83,7 +83,7 @@ The guide describes engineering memory as an engineered knowledge system, not a 
 ## Progress
 | Phase | Status | Commit |
 |---|---|---|
-| 1 | pending | |
+| 1 | done: knowledge-architecture.md, authority + conflict policy in memory-governance rule, guide copied into the repo | see git log |
 | 2 | pending | |
 | 3 | pending (question) | |
 | 4 | pending | |

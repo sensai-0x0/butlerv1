@@ -2,7 +2,7 @@
 
 How Butler's agents remember, who may change what they remember, how memory moves on three loops of different speeds, and how it is forgotten. This page has two parts: an explanation for people, and the operating rules for agents. The decisions behind it are [ADR-0011](../adr/0011-memory-domain-separation-and-a-governed-engineering-memory-h.md) (domains and tiers) and [ADR-0013](../adr/0013-three-memory-loops-fast-decisions-session-lessons-phase-insi.md) (the three loops). The runbook for the database is [operations/intelligence-postgres.md](../operations/intelligence-postgres.md).
 
-The conceptual model behind every Butler memory store (the six memory types, and how type differs from storage, lifecycle, authority and scope) is [`.agents/memory/butlers-memory.md`](../../../.agents/memory/butlers-memory.md). This page describes how engineering memory implements it today.
+The conceptual model behind every Butler memory store (the six memory types, and how type differs from storage, lifecycle, authority and scope) is [`.agents/memory/butlers-memory.md`](../../../.agents/memory/butlers-memory.md). This page describes how engineering memory implements it today. How memory fits with Butler's other knowledge mechanisms (root instructions, rules, skills, agents, hooks), the authority hierarchy and the conflict policy are in [`knowledge-architecture.md`](knowledge-architecture.md).
 
 ---
 
