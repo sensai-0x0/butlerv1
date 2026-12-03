@@ -16,6 +16,7 @@ from typing import Any
 from .application import HookContext, Workspace
 from .application.check_integrity import Finding, db_findings, file_findings
 from .application.consolidate_phase import consolidate
+from .application.evaluate_memory import evaluate_memory
 from .application.export_ocel import export_ocel
 from .application.normative_sync import sync_normative
 from .application.record_decision import (
@@ -158,6 +159,18 @@ def register_phase(add: Add, emit: Emit) -> None:
         return _report(file_findings(root) + db_findings(ws, root), emit, args.json)
 
     add("check", cmd_check, "memory integrity checks: files and the store (exit 2 on any error)")
+
+    def cmd_eval_memory(ws: Workspace, args: argparse.Namespace) -> int:
+        report, reasons = evaluate_memory(ws, Path(args.dataset), persist=not args.no_persist)
+        failed = [r.case_id for r in report.results if r.reciprocal_rank < 1.0]
+        problems = {r.case_id: list(r.retrieved_keys) for r in report.results if r.retrieved_keys}
+        row = {"dataset": report.dataset, "passed": report.passed, "metrics": dict(report.metrics)}
+        emit({**row, "reasons": reasons, "failed_cases": failed, "problems": problems}, args.json)
+        return 0 if report.passed else CHECK_FAILED
+
+    p = add("eval-memory", cmd_eval_memory, "memory eval: conflicts, staleness, provenance, regressions (exit 2)")
+    p.add_argument("dataset", help="JSONL memory eval cases, e.g. engineering-intelligence/evals/memory.jsonl")
+    p.add_argument("--no-persist", action="store_true")
 
     p = add("normative", cmd_normative, "normative register: mirror ADRs and rules (sync) or list them")
     p.add_argument("action", choices=["sync", "list"])

@@ -1,0 +1,13 @@
+// Memory eval (butler-intel eval-memory). Built on this repository's ADRs and rules, so it passes on any store after `butler-intel normative sync`.
+// required = must be shown; forbidden = must never be shown as guidance (proposed/superseded sources, stale keys); warnings = {key: expected ⚠ note text}.
+{"id": "authority-engineering-memory-store", "category": "authority", "query": "where does engineering memory live, postgresql or sqlite", "required": ["ADR-0011"]}
+{"id": "authority-memory-loops", "category": "authority", "query": "fast decisions session lessons phase insights memory loops", "required": ["ADR-0013"]}
+{"id": "authority-guided-goals-on-device", "category": "authority", "query": "can guided goals use a cloud model for inference", "required": ["ADR-0009"]}
+{"id": "conflict-proposed-supervisor-memory-vs-accepted", "category": "conflict", "query": "memory hierarchy separate from product memory", "required": ["ADR-0011"], "forbidden": ["ADR-0023", "ADR-0021"]}
+{"id": "conflict-proposed-runtime-vs-accepted-goals", "category": "conflict", "query": "guided goals inference on-device or runtime sidecar", "required": ["ADR-0009"], "forbidden": ["ADR-0014"]}
+{"id": "staleness-proposed-bridge-contract-not-guidance", "category": "staleness", "query": "bridge protocol source of truth closed schemas fixtures", "forbidden": ["ADR-0003", "ADR-0002"]}
+{"id": "staleness-proposed-tokens-not-guidance", "category": "staleness", "query": "design token file generates chrome and mac themes", "forbidden": ["ADR-0001", "ADR-0007"]}
+{"id": "provenance-goal-memory-isolated", "category": "provenance", "query": "goal memory product store isolated from engineering intelligence", "required": ["ADR-0010"]}
+{"id": "provenance-agent-autonomy", "category": "provenance", "query": "agent autonomy explicit approval boundaries capability", "required": ["ADR-0012"]}
+{"id": "regression-proposed-supervisor-store-never-authoritative", "category": "regression", "query": "sovereign supervisor service and sqlite store", "forbidden": ["ADR-0020", "ADR-0022"]}
+{"id": "regression-launcher-accepted", "category": "regression", "query": "double control launcher global monitor flagschanged", "required": ["ADR-0025"]}
