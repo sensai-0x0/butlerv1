@@ -2,11 +2,14 @@
 
 A case is one JSON line: {"id", "category", "steps": [...], "expect": {...}}.
 Steps:   {"finding": {"id", "status", "title"?, "signature"?, "reflections"?}} · {"reflection": {"id"}}
-         {"maintain": {"milestone"?}} · {"advance_days": n} · {"approve": {"type", "finding"}}
+         {"maintain": {"milestone"?, "host"?: {"judge": [verdict...], "edit": {...}}}}
+         {"advance_days": n} · {"approve": {"type", "finding"}}
+         A scripted host stands in for Butler.app's model calls (mem_agent); memory ids are refs.
 Expect:  {"lifecycle": {finding id | "sem:<finding id>": state}} · {"proposals": ["<type>:<finding id>", ...]}
          {"proposal_history": {"<type>:<finding id>": [status, ...]}}
          {"loops": {"fast": completed runs, ...}} · {"links": [[relation, ref, ref], ...]}
-         {"search": {"query", "refs": [...]}}
+         {"search": {"query", "refs": [...]}} · {"amendments": {ref: [status, ...]}}
+         {"effective_summary": {ref: text}}
 Refs: "hyp:<f>" (the finding's hypothesis), "sem:<f>" (its promoted copy), "find:<f>", "refl:<r>".
 """
 
@@ -26,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import select
 
+from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.domain.governance import ApprovalDecision, signing_key_id
 from butler_supervisor.domain.links import LinkRelation, NodeType
 from butler_supervisor.domain.loops import DAY_US
@@ -34,7 +38,9 @@ from butler_supervisor.domain.proposals import ImprovementProposal
 from butler_supervisor.domain.reflections import Finding, Reflection
 from butler_supervisor.maintenance.apply import apply_approved, promoted_id
 from butler_supervisor.maintenance.fast import hypothesis_id
-from butler_supervisor.maintenance.maintain import maintain
+from butler_supervisor.maintenance.maintain import MemAgentHost, maintain
+from butler_supervisor.maintenance.mem_agent import JUDGE_PROFILE
+from butler_supervisor.storage.amendments import Amendments
 from butler_supervisor.storage.clock import from_us
 from butler_supervisor.storage.database import Store, open_store
 from butler_supervisor.storage.memory_links import MemoryLinks
@@ -44,7 +50,8 @@ from butler_supervisor.storage.schema import TABLES
 
 START_US = 1_796_000_000_000_000
 STEPS = frozenset({"finding", "reflection", "maintain", "advance_days", "approve"})
-EXPECTATIONS = frozenset({"lifecycle", "proposals", "proposal_history", "loops", "links", "search"})
+EXPECTATIONS = frozenset({"lifecycle", "proposals", "proposal_history", "loops", "links", "search", "amendments",
+                          "effective_summary"})
 CATEGORIES = frozenset({"periodicity", "lifecycle", "governance", "consolidation"})
 TITLE = "Procedural questions miss procedural memory"
 
@@ -131,11 +138,15 @@ class _Scenario:
         actions: dict[str, Callable[[Any], None]] = {
             "finding": lambda s: self.records.save(_finding(s, self.store.workspace_id, self.clock())),
             "reflection": lambda s: self.records.save(_reflection(s, self.store.workspace_id, self.clock())),
-            "maintain": lambda s: maintain(self.store, clock=self.clock, milestone=bool(s.get("milestone"))),
+            "maintain": self._maintain,
             "advance_days": self._advance,
             "approve": self._approve,
         }
         actions[name](spec)
+
+    def _maintain(self, spec: dict[str, Any]) -> None:
+        host = _scripted_host(spec["host"]) if "host" in spec else None
+        maintain(self.store, clock=self.clock, milestone=bool(spec.get("milestone")), host=host)
 
     def _advance(self, days: Any) -> None:
         self.clock.now += int(days) * DAY_US
@@ -198,8 +209,36 @@ class _Scenario:
         return counts
 
 
+def _scripted_host(spec: dict[str, Any]) -> MemAgentHost:
+    def resolve(item: dict[str, Any]) -> dict[str, Any]:
+        out = dict(item)
+        for key in ("memory_id", "merge_with"):
+            if isinstance(out.get(key), str) and ":" in out[key]:
+                out[key] = _resolve(out[key])[1]
+        return out
+
+    judge = spec.get("judge")
+    verdicts = {"verdicts": [resolve(v) for v in judge]} if isinstance(judge, list) else judge
+    edit = resolve(spec["edit"]) if isinstance(spec.get("edit"), dict) else spec.get("edit")
+
+    def call(method: str, params: dict[str, Any]) -> dict[str, Any]:
+        judging = params["profile"] == JUDGE_PROFILE
+        return {"output": verdicts if judging else edit, "model": "claude-opus-5-5" if judging else "claude-sonnet-5-5"}
+
+    return MemAgentHost(host_call=call, policy=SupervisorPolicy(), mode="reflect")
+
+
 def _compare(scenario: _Scenario, expect: dict[str, Any]) -> list[str]:
     problems = []
+    for ref, statuses in expect.get("amendments", {}).items():
+        got = [a.status.value for a in Amendments(scenario.store).for_memory(_resolve(ref)[1])]
+        if got != statuses:
+            problems.append(f"{ref} amendments: expected {statuses}, got {got}")
+    for ref, summary in expect.get("effective_summary", {}).items():
+        record = scenario.records.latest(SupervisorMemoryRecord, _resolve(ref)[1])
+        got = None if record is None else Amendments(scenario.store).effective(record).record.summary
+        if got != summary:
+            problems.append(f"{ref} summary: expected {summary!r}, got {got!r}")
     for ref, state in expect.get("lifecycle", {}).items():
         got = scenario.lifecycle(ref)
         if got != state:

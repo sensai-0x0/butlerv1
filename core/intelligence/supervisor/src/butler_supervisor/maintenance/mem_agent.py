@@ -56,12 +56,19 @@ def _approved(record: SupervisorMemoryRecord, ctx: LoopContext) -> bool:
     return any(x.relation is LinkRelation.PROMOTED_TO for x in ctx.links.to_node(NodeType.MEMORY, record.memory_id))
 
 
-def _window(ctx: LoopContext) -> list[Row]:
-    rows = [r for r in latest_memory(ctx.store, ctx.records)
-            if r[0].memory_type is not MemoryType.NORMATIVE and r[0].effective_lifecycle not in GONE
-            and (ctx.since_us is None or to_us(r[0].created_at) > ctx.since_us)]
-    rows.sort(key=lambda r: to_us(r[0].created_at), reverse=True)
-    return rows[:MAX_REVIEW]
+def _touched_us(record: SupervisorMemoryRecord, amendments: Amendments) -> int:
+    """When the memory last changed: its latest revision or its latest amendment, whichever is newer."""
+    changed = [to_us(a.created_at) for a in amendments.for_memory(record.memory_id)]
+    return max([to_us(record.created_at), *changed])
+
+
+def _window(ctx: LoopContext, amendments: Amendments) -> list[Row]:
+    """Memory touched in this phase window, so an amendment made last epoch is judged again in this one."""
+    touched = [(r, _touched_us(r[0], amendments)) for r in latest_memory(ctx.store, ctx.records)
+               if r[0].memory_type is not MemoryType.NORMATIVE and r[0].effective_lifecycle not in GONE]
+    recent = [(r, t) for r, t in touched if ctx.since_us is None or t > ctx.since_us]
+    recent.sort(key=lambda pair: pair[1], reverse=True)
+    return [r for r, _ in recent[:MAX_REVIEW]]
 
 
 def _view(record: SupervisorMemoryRecord, amendments: Amendments, ctx: LoopContext) -> dict[str, Any]:
@@ -101,7 +108,7 @@ class _Agent:
         return result.get("output"), str(result.get("model") or "unknown")[:64]
 
     def run(self) -> dict[str, int]:
-        rows = _window(self.ctx)
+        rows = _window(self.ctx, self.amendments)
         if not rows:
             return self.counts
         if self.remaining() < 1:

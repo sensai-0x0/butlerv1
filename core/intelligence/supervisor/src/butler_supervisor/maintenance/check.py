@@ -75,6 +75,30 @@ def _history_issues(store: Store, records: RecordStore, links: MemoryLinks, now_
     return issues
 
 
+def _amendment_issues(store: Store, records: RecordStore, links: MemoryLinks) -> list[Issue]:
+    """Amendments must point at a real revision, and approved memory is amended only by an approved proposal."""
+    from butler_supervisor.domain.amendments import AmendmentStatus
+    from butler_supervisor.maintenance.phase import amendment_proposal_id
+    from butler_supervisor.storage.amendments import Amendments
+
+    applied = _applied_proposals(store)
+    issues: list[Issue] = []
+    for amendment_id in ids(store, "memory_amendments", "amendment_id"):
+        amendment = Amendments(store).latest(amendment_id)
+        history = records.history(SupervisorMemoryRecord, amendment.memory_id)
+        if amendment.base_revision > len(history):
+            issues.append(Issue("error", "amendment-orphan", f"{amendment_id} amends a revision that does not "
+                                "exist", amendment_id))
+            continue
+        promoted = history[-1].effective_lifecycle is MemoryLifecycle.PROMOTED or any(
+            x.relation is LinkRelation.PROMOTED_TO for x in links.to_node(NodeType.MEMORY, amendment.memory_id))
+        proposal = amendment_proposal_id(amendment.memory_id, amendment_id)
+        if promoted and amendment.status is AmendmentStatus.APPLIED and proposal not in applied:
+            issues.append(Issue("error", "unapproved-amendment", f"{amendment_id} changes approved memory "
+                                f"{amendment.memory_id} without an applied approval", amendment_id))
+    return issues
+
+
 def _link_issues(store: Store, links: MemoryLinks) -> list[Issue]:
     known = {node: set(ids(store, *where)) for node, where in ENDPOINTS.items()}
     issues = []
@@ -105,4 +129,5 @@ def _loop_issues(store: Store, now_us: int) -> list[Issue]:
 
 def check_memory(store: Store, now_us: int) -> list[Issue]:
     records, links = RecordStore(store), MemoryLinks(store)
-    return _history_issues(store, records, links, now_us) + _link_issues(store, links) + _loop_issues(store, now_us)
+    return (_history_issues(store, records, links, now_us) + _amendment_issues(store, records, links)
+            + _link_issues(store, links) + _loop_issues(store, now_us))

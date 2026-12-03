@@ -20,6 +20,7 @@ from butler_supervisor.maintenance.maintain import LoopContext, MemAgentHost, ma
 from butler_supervisor.maintenance.mem_agent import EDIT_PROFILE, JUDGE_PROFILE, run_mem_agent
 from butler_supervisor.maintenance.phase import proposal_id
 from butler_supervisor.storage.amendments import Amendments
+from butler_supervisor.storage.clock import to_us
 from butler_supervisor.storage.database import Store
 from butler_supervisor.storage.memory_links import MemoryLinks
 from butler_supervisor.storage.memory_search import search
@@ -129,6 +130,22 @@ def test_a_worse_amendment_is_withdrawn_and_the_original_returns(store: Store, c
     [amendment] = Amendments(store).for_memory(HYP)
     assert amendment.status is AmendmentStatus.WITHDRAWN
     assert search(store, "procedural", clock=lambda: 0)[0].summary == f.finding()["description"]
+
+
+def test_an_amendment_made_last_epoch_is_reviewed_again_this_epoch(store: Store, clock) -> None:
+    _hypothesis(store, clock)
+    since = clock()  # the memory itself does not change after this
+    first = LoopContext(store=store, clock=clock, now_us=clock(), run_id="loop-1", records=RecordStore(store, clock),
+                        links=MemoryLinks(store, clock), since_us=since, host=_host(Host(judge=_amend(), edit=EDIT)))
+    assert run_mem_agent(first)["reviewed"] == 0  # untouched since the last phase
+    clock.now += 86_400_000_000  # a day later the memory is amended; the memory row itself never changes
+    run_mem_agent(_ctx(store, clock, _host(Host(judge=_amend(), edit=EDIT))))
+    [amendment] = Amendments(store).for_memory(HYP)
+    window_start = to_us(amendment.created_at) - 1  # after the memory's last revision, before the amendment
+    host = Host(judge={"verdicts": [{"memory_id": HYP, "value": 0.9, "action": "keep", "reason": "good now"}]})
+    again = LoopContext(store=store, clock=clock, now_us=clock(), run_id="loop-3", records=RecordStore(store, clock),
+                        links=MemoryLinks(store, clock), since_us=window_start, host=_host(host))
+    assert run_mem_agent(again)["reviewed"] == 1  # reviewed again because its amendment is new in this window
 
 
 def test_retire_and_merge_verdicts_become_proposals(store: Store, clock) -> None:

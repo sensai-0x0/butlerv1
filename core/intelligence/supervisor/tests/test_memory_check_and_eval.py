@@ -65,6 +65,27 @@ def test_dangling_links_overdue_hypotheses_and_loop_health(store: Store, clock) 
     assert "never-maintained" not in codes
 
 
+def test_amendment_integrity(store: Store, clock) -> None:
+    from butler_supervisor.domain.amendments import MemoryAmendment
+    from butler_supervisor.storage.amendments import Amendments
+
+    records = RecordStore(store, clock)
+    records.save(SupervisorMemoryRecord.model_validate(f.memory_record(memory_id="sem-1")))
+    MemoryLinks(store, clock).add(MemoryLink(relation=LinkRelation.PROMOTED_TO, source_type=NodeType.MEMORY,
+                                             source_id="hyp-x", target_type=NodeType.MEMORY, target_id="sem-1"))
+    author = {"judge_model": "j", "editor_model": "e", "prompt_version": "supervise-v1"}
+    base = {"workspace_id": "ws-local", "base_revision": 1, "summary": "Better text.", "reason": "r",
+            "value_before": 0.3, "value_after": 0.8, "author": author, "status": "applied", "created_at": f.T2}
+    amendments = Amendments(store, clock)
+    amendments.save(MemoryAmendment.model_validate(base | {"amendment_id": "amd-1", "memory_id": "sem-1"}))
+    amendments.save(MemoryAmendment.model_validate(base | {"amendment_id": "amd-2", "memory_id": "mem-gone"}))
+    amendments.save(MemoryAmendment.model_validate(base | {"amendment_id": "amd-3", "memory_id": "sem-1",
+                                                           "base_revision": 9}))
+    issues = [(i.code, i.ref) for i in check_memory(store, clock()) if i.severity == "error"]
+    assert ("unapproved-amendment", "amd-1") in issues  # approved memory, applied without an approval
+    assert ("amendment-orphan", "amd-2") in issues and ("amendment-orphan", "amd-3") in issues
+
+
 def test_check_cli_exits_1_on_errors(tmp_path, monkeypatch, capsys) -> None:
     import base64
     import io
