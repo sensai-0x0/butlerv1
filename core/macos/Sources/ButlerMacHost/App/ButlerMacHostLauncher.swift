@@ -13,8 +13,11 @@ public enum ButlerMacHostLauncher {
 
     public static func run() -> Never {
         let app = NSApplication.shared
-        let keychain = KeychainService()
+        let environment = AppEnvironment.resolve()
+        let keychain = KeychainService(service: environment.keychainService)
+        let providerCredentials = makeProviderCredentialStore(environment: environment, keychain: keychain)
         let controller = Controller(clock: SystemClock())
+        launcherLogger.info("Butler environment: \(environment.rawValue, privacy: .public)")
 
         let key: SymmetricKey
         do {
@@ -24,7 +27,7 @@ public enum ButlerMacHostLauncher {
             key = SymmetricKey(size: .bits256)
         }
 
-        guard let store = try? EncryptedStore(encryptionKey: key) else {
+        guard let store = try? EncryptedStore(directoryURL: environment.applicationSupportDirectory, encryptionKey: key) else {
             fatalError("Failed to initialize Butler EncryptedStore")
         }
 
@@ -43,6 +46,8 @@ public enum ButlerMacHostLauncher {
             controller: controller,
             store: store,
             keychain: keychain,
+            environment: environment,
+            providerCredentials: providerCredentials,
             notesConnector: notesConnector,
             projectsDB: projectsDB,
             bridgeServer: bridgeServer
@@ -53,6 +58,24 @@ public enum ButlerMacHostLauncher {
         app.delegate = delegate
         app.run()
         exit(0)
+    }
+
+    private static func makeProviderCredentialStore(
+        environment: AppEnvironment, keychain: KeychainService
+    ) -> any ProviderCredentialStore {
+        #if DEBUG
+        if environment.usesDotenvCredentials {
+            do {
+                let store = try DotenvCredentialStore.loadDevelopment(config: environment.config)
+                launcherLogger.info("Development provider credentials: dotenv")
+                return store
+            } catch {
+                launcherLogger.error("Development dotenv could not be read; no provider keys loaded.")
+                return DotenvCredentialStore(values: [:], config: environment.config)
+            }
+        }
+        #endif
+        return keychain
     }
 }
 

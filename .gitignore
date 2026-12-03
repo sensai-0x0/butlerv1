@@ -1,5 +1,8 @@
 *.pdf
 .env
+.env.*
+!.env.example
+!.env.*.example
 plans/
 __pycache__/
 *.pyc

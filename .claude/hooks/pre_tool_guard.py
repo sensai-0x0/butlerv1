@@ -20,7 +20,8 @@ EVENT = "PreToolUse"
 WRITE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
 DOC_SUFFIXES = frozenset({".md", ".mdx", ".txt"})  # guards target code/config, not prose about it
 ENV_FILE_RE = re.compile(r"(^|/)\.env(\.[^/]+)?$")
-ENV_FILE_ALLOWED = (".env.example", ".env.sample", ".env.template")
+# Templates (`.env.example`, `.env.<env>.example`, …) carry key names only; mirrors .gitignore.
+ENV_TEMPLATE_RE = re.compile(r"(^|/)\.env(\.[A-Za-z0-9_-]+)?\.(example|sample|template)$")
 
 DENY_COMMANDS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f?[a-zA-Z]*\s+(/|~|\$HOME)(\s|$)"), "Refusing recursive delete of / or home."),
@@ -146,7 +147,7 @@ def check_write(tool_input: dict, tool: str) -> tuple[str, str] | None:
     path, text = _write_payload(tool, tool_input)
     if _names_store_home(path, _configured_store()[0]):
         return "deny", STORE_REASON
-    if ENV_FILE_RE.search(path) and not path.endswith(ENV_FILE_ALLOWED):
+    if ENV_FILE_RE.search(path) and not ENV_TEMPLATE_RE.search(path):
         return "deny", "[Butler guard] Do not write .env files; secrets belong in the macOS Keychain or local env."
     branch_reason = _branch_edit_reason(path)
     if branch_reason:

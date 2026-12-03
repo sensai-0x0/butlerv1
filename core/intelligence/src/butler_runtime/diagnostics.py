@@ -16,6 +16,17 @@ ALLOWED_KEYS = frozenset({
     "latency_ms", "input_tokens", "output_tokens", "bytes", "count", "version", "attempt", "reason",
 })
 _LOGGER_NAME = "butler_runtime"
+# Level names shared with config/schema.json (`logging.runtime`); Butler for Mac passes one as --log-level.
+LEVELS: dict[str, int] = {
+    "debug": logging.DEBUG, "info": logging.INFO, "warning": logging.WARNING, "error": logging.ERROR,
+}
+
+
+def level_from_name(name: str) -> int:
+    try:
+        return LEVELS[name]
+    except KeyError:
+        raise ValueError(f"unknown log level: {name!r}") from None
 
 
 def configure(level: int = logging.INFO) -> logging.Logger:

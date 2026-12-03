@@ -206,6 +206,11 @@
           "type": "string",
           "maxLength": 128
         },
+        "transactionId": {
+          "description": "Stable UUID correlating every model call, including tool rounds, in one logical request. The runtime generates one when omitted.",
+          "type": "string",
+          "format": "uuid"
+        },
         "contextRefIds": {
           "type": "array",
           "maxItems": 64,

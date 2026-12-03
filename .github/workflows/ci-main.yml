@@ -365,6 +365,16 @@ jobs:
           python3 -m pip install --quiet "jsonschema>=4.18"
           python3 shared/schemas/validate_fixtures.py
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify layered environment config is valid and generated
+        run: |
+          uv run --with pyyaml --with jsonschema python3 shared/config/build_config.py --check
+          uv run --with pyyaml --with jsonschema --with pytest pytest -q shared/config/tests
+
       - name: Run Chrome lint, typecheck, unit tests & production build
         if: steps.detect.outputs.dir != ''
         working-directory: ${{ steps.detect.outputs.dir }}

@@ -118,6 +118,12 @@ import Testing
         #expect(String(decoding: data, as: UTF8.self).contains("\"supervision\":\"card\""))
     }
 
+    @Test func transactionIdEncodesForCrossCallTraceCorrelation() throws {
+        let tx = "6f9619ff-8b86-d011-b42d-00c04fc964ff"
+        let data = try JSONEncoder().encode(RuntimeRequestMetadata(sessionId: "s", transactionId: tx))
+        #expect(String(decoding: data, as: UTF8.self).contains("\"transactionId\":\"\(tx)\""))
+    }
+
     @Test func modelRequestEncodesToSchemaShape() throws {
         let request = RuntimeModelRequest(
             requestId: "r1", modelProfile: "chat.default",

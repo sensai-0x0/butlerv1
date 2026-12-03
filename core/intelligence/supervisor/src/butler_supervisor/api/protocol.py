@@ -12,7 +12,16 @@ from pydantic import Field, field_validator, model_validator
 
 from butler_supervisor.domain.events import SupervisorEvent
 from butler_supervisor.domain.governance import ApprovalDecision, DeploymentRecord
-from butler_supervisor.domain.primitives import Id, ModelId, ModelTier, Sha256, StrictModel, VersionId, Workspace
+from butler_supervisor.domain.primitives import (
+    Id,
+    ModelId,
+    ModelTier,
+    Sha256,
+    Slug,
+    StrictModel,
+    VersionId,
+    Workspace,
+)
 from butler_supervisor.domain.proposals import ExperimentRun, ImprovementProposal, ProposalStatus
 from butler_supervisor.domain.reflections import Finding
 
@@ -23,7 +32,8 @@ BASE64_32_BYTES = r"^[A-Za-z0-9+/]{43}=$"
 SupervisorMethod = Literal[
     "supervisor.hello", "supervisor.ingest", "supervisor.status", "supervisor.reflect", "supervisor.proposals.list",
     "supervisor.proposal.show", "supervisor.experiment.run", "supervisor.approval.record",
-    "supervisor.deployment.record", "supervisor.memory.apply", "supervisor.bundle.get", "supervisor.shutdown",
+    "supervisor.deployment.record", "supervisor.memory.apply", "supervisor.bundle.get", "supervisor.maintain",
+    "supervisor.shutdown",
     "host.model.generate", "host.approval.request", "host.rollback.request",
 ]
 Mode = Literal["observe", "reflect", "experiment", "governed_improvement"]
@@ -175,6 +185,28 @@ class MemoryApplyResult(StrictModel):
     reason: str = Field(min_length=1, max_length=200)
 
 
+class MaintainParams(StrictModel):
+    """One prune (ADR-0027). `milestone` makes the phase epoch due now."""
+
+    milestone: bool = False
+
+
+class LoopRunResult(StrictModel):
+    loop: Literal["fast", "session", "phase"]
+    status: Literal["completed", "skipped", "failed"]
+    reason: str = Field(min_length=1, max_length=200)
+    counts: dict[Slug, Annotated[int, Field(ge=0)]] = Field(default_factory=dict, max_length=32)
+    next_due_us: Annotated[int, Field(ge=0)] | None = None
+
+
+class MaintainResult(StrictModel):
+    """What the prune did: governed retention, then each loop's run or skip with its next due time."""
+
+    purged_events: Annotated[int, Field(ge=0)]
+    purged_dead_letters: Annotated[int, Field(ge=0)]
+    loops: tuple[LoopRunResult, ...] = Field(max_length=3)
+
+
 class BundleGetParams(StrictModel):
     bundle_version: Sha256
 
@@ -253,6 +285,7 @@ METHOD_MODELS: dict[str, tuple[type[StrictModel] | None, type[StrictModel]]] = {
     "supervisor.deployment.record": (DeploymentRecordParams, GovernanceResult),
     "supervisor.memory.apply": (MemoryApplyParams, MemoryApplyResult),
     "supervisor.bundle.get": (BundleGetParams, BundleGetResult),
+    "supervisor.maintain": (MaintainParams, MaintainResult),
     "supervisor.shutdown": (None, Ok),
     "host.model.generate": (HostModelGenerateParams, HostModelGenerateResult),
     "host.approval.request": (HostApprovalRequestParams, HostApprovalRequestResult),

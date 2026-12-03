@@ -19,7 +19,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[4]
 MAX_SCAN_BYTES = 2_000_000
 FORBIDDEN_FILE_RE = re.compile(r"(^|/)\.env(\.[^/]+)?$|\.(pem|p12|key|keychain-db)$|(^|/)\.butler-intelligence/")
-ALLOWED_ENV_FILES = (".env.example", ".env.sample", ".env.template")
+ENV_TEMPLATE_RE = re.compile(r"(^|/)\.env(\.[A-Za-z0-9_-]+)?\.(example|sample|template)$")
 FALLBACK_SECRET_PATTERNS = (
     ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("github_token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}")),
@@ -62,7 +62,7 @@ def scan_tracked(files: list[str]) -> list[str]:
     errors = []
     patterns = secret_patterns()
     for rel in files:
-        if FORBIDDEN_FILE_RE.search(rel) and not rel.endswith(ALLOWED_ENV_FILES):
+        if FORBIDDEN_FILE_RE.search(rel) and not ENV_TEMPLATE_RE.search(rel):
             errors.append(f"Forbidden tracked file: {rel}")
             continue
         path = REPO_ROOT / rel
