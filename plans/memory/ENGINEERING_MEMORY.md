@@ -86,7 +86,7 @@ The guide describes engineering memory as an engineered knowledge system, not a 
 | 1 | done: knowledge-architecture.md, authority + conflict policy in memory-governance rule, guide copied into the repo | see git log |
 | 2 | done: six path-scoped rules (chrome, macos, bridge, intelligence-runtime, supervisor, engineering-intelligence) pointing to `.agents/rules/*`; test enforces valid frontmatter, real paths and coverage | see git log |
 | 3 | done: migration 0004 (`memory_records` with UUIDs; `episodes`, `hypotheses`, `semantic_facts`, `procedures`, `norms`; `knowledge_keys`; typed `memory_links` with DB-enforced type pairs; authority kept in step by triggers; old names are read-only views). Decided: replace + compatibility views. Application writes evidence, promotion, supersession and derivation links. | see git log |
-| 4 | pending | |
+| 4 | done: migration 0005; statuses open(`pending`) → investigating → supported / refuted → promoted(`approved`) / rejected, transition table identical in Python and SQL; refuted can never be promoted; agents may investigate, attach evidence for/against, support, refute and record results; only reviewers decide (DB role check); append-only `hypothesis_notes`; `butler-intel hypothesis …`; review queue defaults to all undecided. Docs in Phase 13. | see git log |
 | 5 | pending | |
 | 6 | pending | |
 | 7 | pending | |

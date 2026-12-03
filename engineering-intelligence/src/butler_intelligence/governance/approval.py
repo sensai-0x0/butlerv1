@@ -7,6 +7,7 @@ from datetime import datetime
 from ..domain._common import utc_now
 from ..domain.approval import ApprovalDecision, Verdict
 from ..domain.candidate import CandidateStatus, KnowledgeCandidate
+from ..domain.hypothesis import can_transition
 from ..domain.knowledge import KnowledgeItem
 from . import GovernanceError
 from .policy import is_human_reviewer, validate_candidate
@@ -24,6 +25,12 @@ def decide(
 ) -> tuple[ApprovalDecision, KnowledgeCandidate]:
     if not candidate.is_pending:
         raise GovernanceError(f"Candidate {candidate.id} is already {candidate.status.value}")
+    target = CandidateStatus.APPROVED if verdict is Verdict.APPROVE else CandidateStatus.REJECTED
+    if not can_transition(candidate.status, target):
+        raise GovernanceError(
+            f"Candidate {candidate.id} is {candidate.status.value} and cannot be promoted; "
+            "reject it or investigate again"
+        )
     if not is_human_reviewer(reviewer):
         raise GovernanceError("Only a named human reviewer may approve or reject knowledge")
     if len(rationale.strip()) < MIN_RATIONALE_CHARS:

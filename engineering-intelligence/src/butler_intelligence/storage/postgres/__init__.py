@@ -13,6 +13,7 @@ import psycopg
 
 from ...domain.memory import MemoryTier
 from .connection import applied_migrations, connect, migrate, redacted
+from .hypothesis_notes import PgHypothesisNotes
 from .links import PgLinks
 from .phase_reviews import PgPhaseReviews
 from .repositories import PgCandidates, PgEvaluations, PgExperiences, PgKnowledge, PgReflections
@@ -62,6 +63,10 @@ class PostgresStore:
     @property
     def links(self) -> PgLinks:
         return PgLinks(self._conn)
+
+    @property
+    def hypothesis_notes(self) -> PgHypothesisNotes:
+        return PgHypothesisNotes(self._conn)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

@@ -195,3 +195,21 @@ def test_phase_loop_commands(capsys: pytest.CaptureFixture[str]) -> None:
     assert code == cli.EXIT_ERROR
     code, _ = run_json(capsys, "consolidate", "--phase", "M4", "--since", "2999-01-01T00:00:00+00:00")
     assert code == cli.EXIT_ERROR
+
+
+def test_hypothesis_commands(capsys: pytest.CaptureFixture[str]) -> None:
+    _, proposed = run_json(capsys, *PROPOSE)
+    cid = proposed["candidate"]
+    _, started = run_json(capsys, "hypothesis", "investigate", cid, "--method", "Grep for TCP listeners in the host.")
+    assert started["status"] == "investigating"
+    _, queue = run_json(capsys, "candidates")
+    assert [c["status"] for c in queue] == ["investigating"]  # the default queue is everything undecided
+    run_json(capsys, "hypothesis", "result", cid, "--text", "No TCP listeners found.")
+    _, attached = run_json(capsys, "hypothesis", "evidence", cid, "--ref", "exp_missing")
+    assert attached["added"] is False
+    _, supported = run_json(capsys, "hypothesis", "support", cid, "--reason", "Grep agrees with the rule.")
+    assert supported["status"] == "supported"
+    _, notes = run_json(capsys, "hypothesis", "notes", cid)
+    assert [n["kind"] for n in notes] == ["status", "result", "status"] and notes[0]["by"] == "agent:cli"
+    code, _ = run_json(capsys, "hypothesis", "refute", cid, "--reason", "too late now")
+    assert code == cli.EXIT_ERROR  # supported -> refuted needs a new investigation first

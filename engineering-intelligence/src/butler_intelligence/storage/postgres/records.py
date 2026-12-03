@@ -20,6 +20,9 @@ KNOWLEDGE_TABLES: dict[MemoryType, str] = {
 
 _CANDIDATE_AUTHORITY = {
     CandidateStatus.PENDING: Authority.PROVISIONAL,
+    CandidateStatus.INVESTIGATING: Authority.PROVISIONAL,
+    CandidateStatus.SUPPORTED: Authority.PROVISIONAL,
+    CandidateStatus.REFUTED: Authority.PROVISIONAL,
     CandidateStatus.APPROVED: Authority.APPROVED,
     CandidateStatus.REJECTED: Authority.REJECTED,
 }

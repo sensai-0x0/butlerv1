@@ -92,7 +92,7 @@ def _links(conn: psycopg.Connection) -> set[tuple[str, str, str]]:
 
 
 def test_every_legacy_row_moves_with_a_uuid_and_its_links(legacy_db: psycopg.Connection) -> None:
-    assert migrate(legacy_db) == ["0004_typed_memory_records.sql"]
+    assert migrate(legacy_db, until="0004_typed_memory_records.sql") == ["0004_typed_memory_records.sql"]
     rows = legacy_db.execute(
         "SELECT ref, id, memory_type, authority FROM butler_intel.memory_records ORDER BY ref"
     ).fetchall()

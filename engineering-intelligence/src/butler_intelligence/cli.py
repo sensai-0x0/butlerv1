@@ -27,9 +27,10 @@ from .application.propose_knowledge import propose
 from .application.reflect_session import reflect
 from .application.retrieve_context import context_for, retrieve
 from .application.supersede_knowledge import history, propose_supersession, retire
+from .cli_hypotheses import register as register_hypotheses
 from .cli_loops import register_local, register_phase
 from .config import load_config
-from .domain.candidate import CandidateStatus, KnowledgeCandidate
+from .domain.candidate import UNDECIDED, CandidateStatus, KnowledgeCandidate
 from .domain.evidence import Evidence
 from .domain.knowledge import KnowledgeKind
 from .evaluation.datasets import DatasetError
@@ -138,7 +139,7 @@ def cmd_propose(ws: Workspace, args: argparse.Namespace) -> int:
 
 
 def cmd_candidates(ws: Workspace, args: argparse.Namespace) -> int:
-    status = None if args.status == "all" else CandidateStatus(args.status)
+    status = None if args.status == "all" else UNDECIDED if args.status == "undecided" else CandidateStatus(args.status)
     rows = [
         {
             "id": c.id,
@@ -310,7 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--supersedes", action="store_true", help="replace the active version of --key")
     _add_proposal_args(p)
     p = add("candidates", cmd_candidates, "list candidates")
-    p.add_argument("--status", default="pending", choices=[*[s.value for s in CandidateStatus], "all"])
+    p.add_argument("--status", default="undecided", choices=[*[s.value for s in CandidateStatus], "undecided", "all"])
     p.add_argument("--verbose", action="store_true")
     for name, handler in (("approve", cmd_approve), ("reject", cmd_reject)):
         p = add(name, handler, f"{name} a candidate (human only)")
@@ -346,6 +347,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("prune", cmd_prune, "delete experiences older than the retention window")
     p.add_argument("--days", type=int, default=30)
     register_phase(add, _emit)
+    register_hypotheses(sub, _emit)
     register_local(sub)
     return parser
 

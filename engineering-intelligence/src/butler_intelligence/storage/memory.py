@@ -14,16 +14,17 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from ..domain.approval import ApprovalDecision
-from ..domain.candidate import CandidateStatus, KnowledgeCandidate
+from ..domain.candidate import UNDECIDED, CandidateStatus, KnowledgeCandidate
 from ..domain.evaluation import EvalReport
 from ..domain.experience import Experience, ExperienceKind
+from ..domain.hypothesis import HypothesisNote, can_transition
 from ..domain.knowledge import KnowledgeItem
 from ..domain.link import MemoryLink, link_allowed
 from ..domain.memory import MemoryTier, MemoryType, memory_type_of
 from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
 from ..retrieval.lexical import tokenize
-from .ports import SEARCH_CANDIDATE_LIMIT
+from .ports import SEARCH_CANDIDATE_LIMIT, StatusFilter
 
 
 class IntegrityError(ValueError):
@@ -41,6 +42,7 @@ class _Tables:
     phase_reviews: dict[str, PhaseReview] = field(default_factory=dict)
     refs: dict[str, MemoryType] = field(default_factory=dict)  # every record's type, like memory_records
     links: dict[tuple[str, str, str], MemoryLink] = field(default_factory=dict)
+    notes: dict[int, HypothesisNote] = field(default_factory=dict)
 
     def copy(self) -> _Tables:
         return _Tables(**{name: dict(table) for name, table in vars(self).items()})
@@ -99,8 +101,9 @@ class _Candidates:
     def get(self, candidate_id: str) -> KnowledgeCandidate | None:
         return self._t.candidates.get(candidate_id)
 
-    def list(self, status: CandidateStatus | None = CandidateStatus.PENDING) -> list[KnowledgeCandidate]:
-        rows = [c for c in self._t.candidates.values() if status is None or c.status is status]
+    def list(self, status: StatusFilter = UNDECIDED) -> list[KnowledgeCandidate]:
+        wanted = None if status is None else ({status} if isinstance(status, CandidateStatus) else status)
+        rows = [c for c in self._t.candidates.values() if wanted is None or c.status in wanted]
         return sorted(rows, key=lambda c: c.created_at)
 
     def pending_for_key(self, key: str) -> list[KnowledgeCandidate]:
@@ -108,7 +111,13 @@ class _Candidates:
 
     def set_status(self, candidate: KnowledgeCandidate) -> None:
         current = self._t.candidates[candidate.id]
+        if candidate.status is not current.status and not can_transition(current.status, candidate.status):
+            raise IntegrityError(f"candidate {current.id} cannot move from {current.status} to {candidate.status}")
         self._t.candidates[candidate.id] = replace(current, status=candidate.status)
+
+    def set_verification(self, candidate: KnowledgeCandidate) -> None:
+        current = self._t.candidates[candidate.id]
+        self._t.candidates[candidate.id] = replace(current, verification_method=candidate.verification_method)
 
     def record_decision(self, decision: ApprovalDecision) -> None:
         if decision.candidate_id not in self._t.candidates:
@@ -210,6 +219,20 @@ class _PhaseReviews:
         return rows[-1] if rows else None
 
 
+class _Notes:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, note: HypothesisNote) -> HypothesisNote:
+        if note.hypothesis_id not in self._t.candidates:
+            raise IntegrityError("note references an unknown hypothesis")
+        self._t.notes[len(self._t.notes)] = note
+        return note
+
+    def for_hypothesis(self, hypothesis_id: str) -> list[HypothesisNote]:
+        return [n for n in self._t.notes.values() if n.hypothesis_id == hypothesis_id]
+
+
 class _Links:
     def __init__(self, t: _Tables) -> None:
         self._t = t
@@ -261,6 +284,10 @@ class InMemoryStore:
     @property
     def links(self) -> _Links:
         return _Links(self._tables)
+
+    @property
+    def hypothesis_notes(self) -> _Notes:
+        return _Notes(self._tables)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

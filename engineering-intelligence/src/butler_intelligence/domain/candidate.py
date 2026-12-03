@@ -12,9 +12,21 @@ from .knowledge import KnowledgeKind
 
 
 class CandidateStatus(StrEnum):
-    PENDING = "pending"
-    APPROVED = "approved"
-    REJECTED = "rejected"
+    """A hypothesis's lifecycle (butlers-memory.md, type 5). Stored names predate the lifecycle:
+    `pending` means **open** and `approved` means **promoted** to durable knowledge."""
+
+    PENDING = "pending"  # open: proposed, not yet looked into
+    INVESTIGATING = "investigating"  # a verification method is being applied
+    SUPPORTED = "supported"  # evidence agrees; ready for a person to promote
+    REFUTED = "refuted"  # evidence disagrees; can only be rejected or reinvestigated
+    APPROVED = "approved"  # promoted by a named person
+    REJECTED = "rejected"  # rejected by a named person
+
+
+UNDECIDED: frozenset[CandidateStatus] = frozenset(
+    {CandidateStatus.PENDING, CandidateStatus.INVESTIGATING, CandidateStatus.SUPPORTED, CandidateStatus.REFUTED}
+)
+MAX_VERIFICATION_CHARS = 500
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,10 +44,16 @@ class KnowledgeCandidate:
     status: CandidateStatus = CandidateStatus.PENDING
     created_at: datetime = field(default_factory=utc_now)
     id: str = field(default_factory=lambda: new_id("cand"))
+    verification_method: str = ""
+
+    def __post_init__(self) -> None:
+        if len(self.verification_method) > MAX_VERIFICATION_CHARS:
+            raise ValueError(f"verification method exceeds {MAX_VERIFICATION_CHARS} chars")
 
     @property
     def is_pending(self) -> bool:
-        return self.status is CandidateStatus.PENDING
+        """Still awaiting a person's decision (open, investigating, supported or refuted)."""
+        return self.status in UNDECIDED
 
     def with_status(self, status: CandidateStatus) -> KnowledgeCandidate:
         return replace(self, status=status)

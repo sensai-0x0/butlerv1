@@ -10,7 +10,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from ...domain.approval import ApprovalDecision
-from ...domain.candidate import CandidateStatus, KnowledgeCandidate
+from ...domain.candidate import UNDECIDED, CandidateStatus, KnowledgeCandidate
 from ...domain.evaluation import EvalReport
 from ...domain.experience import Experience, ExperienceKind
 from ...domain.knowledge import KnowledgeItem, KnowledgeKind, KnowledgeStatus
@@ -25,7 +25,7 @@ from ..codec import (
     provenance_from_json,
     provenance_to_json,
 )
-from ..ports import SEARCH_CANDIDATE_LIMIT, iter_chunks
+from ..ports import SEARCH_CANDIDATE_LIMIT, StatusFilter, iter_chunks
 from .records import candidate_authority, knowledge_authority, knowledge_table, record_params, with_record
 
 Row = Mapping[str, Any]
@@ -50,6 +50,7 @@ HYPOTHESIS_INSERT = with_record(
         "supersedes_key",
         "status",
         "created_at",
+        "verification_method",
     ),
 )
 KNOWLEDGE_COLUMNS = (
@@ -163,6 +164,7 @@ def _candidate(row: Row) -> KnowledgeCandidate:
         supersedes_key=row["supersedes_key"],
         status=CandidateStatus(row["status"]),
         created_at=row["created_at"],
+        verification_method=row["verification_method"],
     )
 
 
@@ -195,6 +197,7 @@ class PgCandidates:
                 "supersedes_key": c.supersedes_key,
                 "status": c.status.value,
                 "created_at": c.created_at,
+                "verification_method": c.verification_method,
             },
         )
         return c
@@ -203,23 +206,36 @@ class PgCandidates:
         row = self._conn.execute("SELECT * FROM butler_intel.hypotheses WHERE id = %s", (candidate_id,)).fetchone()
         return _candidate(row) if row else None
 
-    def list(self, status: CandidateStatus | None = CandidateStatus.PENDING) -> list[KnowledgeCandidate]:
+    def list(self, status: StatusFilter = UNDECIDED) -> list[KnowledgeCandidate]:
+        wanted = (
+            None
+            if status is None
+            else sorted(s.value for s in ({status} if isinstance(status, CandidateStatus) else status))
+        )
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.hypotheses WHERE (%(s)s::text IS NULL OR status = %(s)s)"
+            "SELECT * FROM butler_intel.hypotheses WHERE (%(s)s::text[] IS NULL OR status = ANY(%(s)s))"
             " ORDER BY created_at, id",
-            {"s": status.value if status else None},
+            {"s": wanted},
         ).fetchall()
         return [_candidate(r) for r in rows]
 
     def pending_for_key(self, key: str) -> list[KnowledgeCandidate]:
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.hypotheses WHERE key = %s AND status = 'pending'", (key,)
+            "SELECT * FROM butler_intel.hypotheses WHERE key = %s"
+            " AND status IN ('pending', 'investigating', 'supported', 'refuted')",
+            (key,),
         ).fetchall()
         return [_candidate(r) for r in rows]
 
     def set_status(self, candidate: KnowledgeCandidate) -> None:
         self._conn.execute(
             "UPDATE butler_intel.hypotheses SET status = %s WHERE id = %s", (candidate.status.value, candidate.id)
+        )
+
+    def set_verification(self, candidate: KnowledgeCandidate) -> None:
+        self._conn.execute(
+            "UPDATE butler_intel.hypotheses SET verification_method = %s WHERE id = %s",
+            (candidate.verification_method, candidate.id),
         )
 
     def record_decision(self, d: ApprovalDecision) -> None:

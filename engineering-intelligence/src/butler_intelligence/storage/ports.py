@@ -11,9 +11,10 @@ from datetime import datetime
 from typing import Protocol
 
 from ..domain.approval import ApprovalDecision
-from ..domain.candidate import CandidateStatus, KnowledgeCandidate
+from ..domain.candidate import UNDECIDED, CandidateStatus, KnowledgeCandidate
 from ..domain.evaluation import EvalReport
 from ..domain.experience import Experience, ExperienceKind
+from ..domain.hypothesis import HypothesisNote
 from ..domain.knowledge import KnowledgeItem
 from ..domain.link import MemoryLink
 from ..domain.memory import MemoryTier
@@ -21,6 +22,7 @@ from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
 
 SEARCH_CANDIDATE_LIMIT = 200
+StatusFilter = CandidateStatus | frozenset[CandidateStatus] | None
 
 
 class ExperienceSink(Protocol):
@@ -48,11 +50,15 @@ class CandidateRepository(Protocol):
 
     def get(self, candidate_id: str) -> KnowledgeCandidate | None: ...
 
-    def list(self, status: CandidateStatus | None = CandidateStatus.PENDING) -> list[KnowledgeCandidate]: ...
+    def list(self, status: StatusFilter = UNDECIDED) -> list[KnowledgeCandidate]:
+        """One status, a set of statuses (default: everything awaiting a decision), or None for all."""
+        ...
 
     def pending_for_key(self, key: str) -> list[KnowledgeCandidate]: ...
 
     def set_status(self, candidate: KnowledgeCandidate) -> None: ...
+
+    def set_verification(self, candidate: KnowledgeCandidate) -> None: ...
 
     def record_decision(self, decision: ApprovalDecision) -> None: ...
 
@@ -97,6 +103,12 @@ class PhaseReviewRepository(Protocol):
     def list(self, phase: str | None = None) -> list[PhaseReview]: ...
 
 
+class HypothesisNoteRepository(Protocol):
+    def add(self, note: HypothesisNote) -> HypothesisNote: ...
+
+    def for_hypothesis(self, hypothesis_id: str) -> list[HypothesisNote]: ...
+
+
 class LinkRepository(Protocol):
     def add(self, link: MemoryLink) -> bool:
         """True when written; False when either record is absent or the link exists. Disallowed pairs raise."""
@@ -128,6 +140,9 @@ class MemoryStore(Protocol):
 
     @property
     def links(self) -> LinkRepository: ...
+
+    @property
+    def hypothesis_notes(self) -> HypothesisNoteRepository: ...
 
     def transaction(self) -> AbstractContextManager[None]: ...
 
