@@ -362,3 +362,15 @@ def test_git_hook_scripts(repo: Path) -> None:
     pushed = run_hook("pre-push", repo, line, "origin", "unused-url")
     assert pushed.returncode == 1 and "develop first" in pushed.stderr
     assert os.access(GITHOOKS / "pre-commit", os.X_OK) and os.access(GITHOOKS / "pre-push", os.X_OK)
+
+
+def test_supervisor_review_is_opt_in_main_only_and_never_blocks(repo: Path) -> None:
+    sh(repo, "config", "butler.supervisorReview", "true")
+    sh(repo, "checkout", "-q", "-b", "feat/review")
+    head = commit(repo, "b.py")
+    to_develop = f"refs/heads/feat/review {head} refs/heads/develop {remote_sha(repo, 'develop')}\n"
+    pushed = run_hook("pre-push", repo, to_develop, "origin", "unused-url")
+    assert pushed.returncode == 0 and "Supervisor review" not in pushed.stderr  # not main: no review
+    to_main = f"refs/heads/feat/review {head} refs/heads/main {remote_sha(repo, 'main')}\n"
+    refused = run_hook("pre-push", repo, to_main, "origin", "unused-url")
+    assert refused.returncode == 1 and "Supervisor review" not in refused.stderr  # a refused push is not reviewed

@@ -2,7 +2,7 @@
 
 The Supervisor is Butler's metacognition for its in-app AI: it watches **how** Butler's answers are produced, works out what could be better, and proposes changes that **a person approves**. It never sees what the person asked, what Butler answered, or anything in their memory, and it can never change Butler by itself.
 
-This page describes the function as built (S0–S7) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
+This page describes the function as built (S0–S8) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
 
 ## 1. Three layers and one authority
 
@@ -258,16 +258,51 @@ After each ingest the Supervisor compares the turns since the promotion with the
 - **Breach:** it is audited once. In `governed_improvement` mode the Supervisor asks Butler to roll back (`host.rollback.request`). Rollback was authorised with the approval, so it doesn't ask the person again. Butler restores the previous bundle, restarts the runtime and records the rollback; the proposal is **rolled back**.
 - **Lower modes:** the breach is recorded, and the person can undo the change from the Supervisor card at any time.
 
-## 8. What comes next
+## 8. The repository review and the command line (S8, shipped)
+
+### Reviewing the repository
+
+`butler-supervisor review` runs deterministic architecture checks over the repository. Every finding is written as a **proposal for a person**; the Supervisor has no write path to the repository, and nothing here changes it.
+
+| Check | Finds |
+|---|---|
+| `prompt_edited_in_place` | A shipped prompt (`<family>-vN.md`) modified instead of a new `vN+1`, which would blur traces, bundles and experiments |
+| `schema_without_fixtures` | A schema added or changed with no fixture change alongside |
+| `adr_missing` / `adr_unindexed` | An ADR referenced but never written, or written but missing from the index (tests may cite made-up ADRs and are skipped) |
+| `prompt_family_without_eval` | A shipped prompt family that no runtime eval exercises |
+| `contract_drift` / `protected_dataset_drift` | Supervisor schemas or protected datasets out of step with their source |
+| `eval_regression` | `supervisor_reflection` below its threshold |
+
+It runs in two places, and is advisory in both:
+- **Pre-push (opt-in).** `git config butler.supervisorReview true` makes `.githooks/pre-push` run the review on pushes to `main` that the branch policy already allowed. The report goes to `.butler-review/` (gitignored), and the hook prints the counts. It never changes whether the push goes through.
+- **CI.** The `metacognition-review` job in `ci-main.yml` reviews each push or pull request against its base. It adds the report to the run summary and keeps it as an artifact for 30 days. It is read-only, `continue-on-error`, and not a dependency of the gate, so it never blocks `main`.
+
+### The command line
+
+`butler-supervisor` works on the developer store by default and on Butler.app's store with `--store app`. The app store is read-only from the command line.
+
+| Command | What it does | App store |
+|---|---|---|
+| `status`, `doctor`, `audit-verify`, `export-ocel` | Health, integrity, the audit chain, the process log | Yes |
+| `events [--limit N]` | Event counts by type and the latest events (shape only) | Yes |
+| `findings` | Findings, latest revision, with sessions and epistemic status | Yes |
+| `proposals [--status S]`, `proposal <id>` | Proposals, and one proposal with its experiments | Yes |
+| `reflect <session>` | A deterministic reflection, with no model call | Refused |
+| `experiment <proposal>` | Replay a bundle proposal against its baseline | Refused |
+| `ingest`, `backup`, `restore` | Development and recovery | Refused |
+| `review [--base REF] [--out DIR]` | The repository review above (no store needed) | n/a |
+
+There is deliberately **no approve, promote or roll back** on the command line. Those happen only in Butler.app, after Touch ID (section 7). The memory-loop commands (`maintain`, `loops`, `check`) are described in [MEMORY-LOOPS.md](MEMORY-LOOPS.md).
+
+## 9. What comes next
 
 | Phase | Function |
 |---|---|
-| S8 Repo review | `butler-supervisor` CLI and a read-only architecture audit on pushes to `main` that writes proposals, never code |
 | S9 Acceptance | One end-to-end run from observation to rollback and restore, with no unapproved write anywhere |
 
 New prompt text, agents and skills are never promoted in the app; they become repository proposals that a person reviews.
 
-## 9. Running it
+## 10. Running it
 
 ```sh
 cd core/intelligence/supervisor
