@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 
 from butler_supervisor.api.protocol import ReflectResult
+from butler_supervisor.application.budget import MODEL_CALL_ACTION as MODEL_CALL_ACTION  # re-exported for callers
 from butler_supervisor.application.budget import ModelBudget
 from butler_supervisor.application.detectors import CheckResult, run_checks
 from butler_supervisor.application.evidence import EventView, EvidenceBundle, session_events
