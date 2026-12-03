@@ -24,6 +24,7 @@ public final class SupervisorController: ObservableObject {
     }
     public static let autonomyKey = "butler.supervisor.autonomy"
     public static let enabledKey = "butler.supervisor.enabled"
+    public static let lastMaintainedKey = "butler.supervisor.lastMaintained"
     static let storeKeyAccount = "butler.supervisor.store"
     static let approvalKeyAccount = "butler.supervisor.approval"
     static let maxRestarts = 5
@@ -31,6 +32,8 @@ public final class SupervisorController: ObservableObject {
     @Published public private(set) var status: Status = .off
     @Published public private(set) var delivered = 0
     @Published public private(set) var reflections = 0
+    /// The last daily prune's report (ADR-0027), for the settings card and tests.
+    @Published public private(set) var lastMaintenance: SupervisorMaintenanceReport?
     @Published public var autonomy: Autonomy {
         didSet {
             guard autonomy != oldValue else { return }
@@ -59,6 +62,8 @@ public final class SupervisorController: ObservableObject {
     private let idleAfter: TimeInterval
     /// Sessions seen in delivered events and when they were last active; reflected on once idle (S5).
     private var lastSeen: [String: Date] = [:]
+    /// The daily `supervisor.maintain` prune; the last success survives relaunch.
+    private var maintenance: SupervisorMaintenanceSchedule
     private var handle: RuntimeProcessHandle?
     private var client: SupervisorClient?
     private var drainTask: Task<Void, Never>?
@@ -83,6 +88,7 @@ public final class SupervisorController: ObservableObject {
         self.drainInterval = drainInterval
         self.enabled = defaults.bool(forKey: Self.enabledKey)
         self.autonomy = defaults.string(forKey: Self.autonomyKey).flatMap(Autonomy.init(rawValue:)) ?? .reflect
+        self.maintenance = SupervisorMaintenanceSchedule(lastSuccess: defaults.object(forKey: Self.lastMaintainedKey) as? Date)
     }
 
     public var feed: SupervisorFeed {
@@ -197,6 +203,7 @@ public final class SupervisorController: ObservableObject {
         while !Task.isCancelled {
             await drainOnce()
             await reflectOnIdleSessions()
+            await maintainIfDue()
             try? await Task.sleep(for: drainInterval)
         }
     }
@@ -255,6 +262,25 @@ public final class SupervisorController: ObservableObject {
     private func reflect(_ session: String) async {
         guard hostHandler != nil, let client else { return }
         if case .reflected? = try? await client.reflect(session: session) { reflections += 1 }
+    }
+
+    // MARK: Maintenance (ADR-0027): one prune a day
+
+    /// Runs `supervisor.maintain` when a day has passed since the last success. Only in modes that may write
+    /// supervisor memory (not observe), which are also the ones that serve the mem_agent's model calls. A refusal
+    /// or failure (including a retryable `conflict` while a prune is running) waits an hour before trying again.
+    @discardableResult
+    public func maintainIfDue(now: Date = Date()) async -> Bool {
+        guard hostHandler != nil, let client, maintenance.isDue(at: now) else { return false }
+        do {
+            lastMaintenance = try await client.maintain()
+            maintenance.recordSuccess(at: now)
+            defaults.set(now, forKey: Self.lastMaintainedKey)
+            return true
+        } catch {
+            maintenance.recordFailure(at: now)
+            return false
+        }
     }
 
     // MARK: Keys and configuration

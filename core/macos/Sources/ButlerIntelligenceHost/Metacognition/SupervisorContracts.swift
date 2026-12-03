@@ -433,7 +433,7 @@ public struct SupervisorEnvelope: Codable, Sendable, Equatable {
         "supervisor.hello", "supervisor.ingest", "supervisor.status", "supervisor.reflect",
         "supervisor.proposals.list", "supervisor.proposal.show", "supervisor.experiment.run",
         "supervisor.approval.record", "supervisor.deployment.record", "supervisor.memory.apply",
-        "supervisor.bundle.get", "supervisor.shutdown",
+        "supervisor.bundle.get", "supervisor.maintain", "supervisor.shutdown",
         "host.model.generate", "host.approval.request", "host.rollback.request",
     ]
 
