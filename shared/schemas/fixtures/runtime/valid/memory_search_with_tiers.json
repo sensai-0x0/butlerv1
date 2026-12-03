@@ -8,6 +8,7 @@
     "memoryTiers": [
       "procedural",
       "semantic"
-    ]
+    ],
+    "requestId": "req-1"
   }
 }

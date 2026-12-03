@@ -17,22 +17,29 @@ from butler_supervisor.ops import backup, doctor, restore
 from butler_supervisor.processlog.export import export_ocel
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.audit import AuditLog
-from butler_supervisor.storage.database import StoreError, open_store
+from butler_supervisor.storage.database import StoreError, open_existing_store, open_store
 from butler_supervisor.storage.events import EventStore
 
-DEFAULT_DIR = Path.home() / "Library" / "Application Support" / "Butler" / "dev" / "Supervisor"
-KEYCHAIN_SERVICE = "com.metacogna.butler.dev"
-KEYCHAIN_ACCOUNT = "butler.supervisor.store.key"
+# Two stores: the developer's own, and the one Butler.app runs (inspected read-only; its Keychain item is the
+# one SupervisorController creates, so macOS asks the person before the CLI may read it).
+STORES = {
+    "dev": (Path.home() / "Library" / "Application Support" / "Butler" / "dev" / "Supervisor",
+            "com.metacogna.butler.dev", "butler.supervisor.store.key"),
+    "app": (Path.home() / "Library" / "Application Support" / "Butler" / "Supervisor",
+            "com.metacogna.butler", "butler.supervisor.store"),
+}
+WRITE_COMMANDS = frozenset({"ingest", "restore", "backup"})  # backup rotates files in Butler's directory
 
 
-def read_key(source: str) -> bytes:
+def read_key(source: str, store: str = "dev") -> bytes:
     if source == "stdin":
         encoded = sys.stdin.readline().strip()
     else:
-        proc = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", KEYCHAIN_SERVICE,
-                               "-a", KEYCHAIN_ACCOUNT, "-w"], capture_output=True, text=True, check=False)
+        _, service, account = STORES[store]
+        proc = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", service,
+                               "-a", account, "-w"], capture_output=True, text=True, check=False)
         if proc.returncode != 0:
-            raise StoreError(f"no store key in the Keychain ({KEYCHAIN_SERVICE} / {KEYCHAIN_ACCOUNT})")
+            raise StoreError(f"no store key in the Keychain ({service} / {account})")
         encoded = proc.stdout.strip()
     key = base64.b64decode(encoded, validate=True)
     if len(key) != 32:
@@ -42,7 +49,9 @@ def read_key(source: str) -> bytes:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="butler-supervisor", description=__doc__)
-    parser.add_argument("--dir", type=Path, default=DEFAULT_DIR, help="store directory")
+    parser.add_argument("--store", choices=tuple(STORES), default="dev",
+                        help="dev: your developer store; app: Butler.app's store, read-only")
+    parser.add_argument("--dir", type=Path, help="store directory (default: the chosen store's)")
     parser.add_argument("--workspace", default="ws-local")
     parser.add_argument("--key-from", choices=("keychain", "stdin"), default="keychain")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -80,13 +89,16 @@ def _emit(payload: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    args.dir = args.dir or STORES[args.store][0]
     try:
-        key = read_key(args.key_from)
+        if args.store == "app" and args.command in WRITE_COMMANDS:
+            raise StoreError(f"Butler.app's store is read-only from the CLI; {args.command} is refused")
+        key = read_key(args.key_from, args.store)
         if args.command == "restore":
             restore(args.backup, args.dir, key, args.workspace)
             _emit({"restored": str(args.backup)})
             return 0
-        store = open_store(args.dir, key, args.workspace)
+        store = open_existing_store(args.dir, key) if args.store == "app" else open_store(args.dir, key, args.workspace)
     except StoreError as error:
         sys.stderr.write(f"error: {error}\n")
         return 2

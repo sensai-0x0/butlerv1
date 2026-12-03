@@ -97,6 +97,8 @@ class CredentialsGetResult(WireModel):
 class MemorySearchParams(WireModel):
     query: str = Field(min_length=1, max_length=2000)
     limit: int = Field(ge=1, le=20)
+    # The model request this search serves, so Butler can join the observation to its turn (S4).
+    request_id: Id | None = None
     memory_tiers: tuple[SearchableMemoryTier, ...] | None = Field(default=None, min_length=1, max_length=3)
 
     @field_validator("memory_tiers")
@@ -124,6 +126,7 @@ class ToolProposeParams(WireModel):
     tool_call_id: Id
     name: str = Field(pattern=TOOL_NAME_PATTERN, max_length=64)
     arguments: dict[str, Any]
+    request_id: Id | None = None
 
 
 class ToolProposeResult(WireModel):

@@ -52,10 +52,19 @@ public struct MemorySearchBroker: Sendable {
         self.observe = observe
     }
 
+    /// The optional model request id a host call names (1–128 characters), or nil.
+    static func requestID(_ params: [String: JSONValue]) -> String? {
+        guard let id = params["requestId"]?.stringValue, (1...128).contains(id.count) else { return nil }
+        return id
+    }
+
     public func search(params: [String: JSONValue]) async throws -> [String: JSONValue] {
         guard let query = params["query"]?.stringValue, !query.isEmpty, query.count <= 2000,
               let limit = params["limit"]?.intValue, (1...Self.maxLimit).contains(limit),
               case .some(let tiers) = MemoryTierParams.parse(params["memoryTiers"]) else {
+            throw RuntimeHostError.runtime(RuntimeErrorPayload(code: .invalidRequest, message: "The memory request was not valid."))
+        }
+        if params["requestId"] != nil, Self.requestID(params) == nil {
             throw RuntimeHostError.runtime(RuntimeErrorPayload(code: .invalidRequest, message: "The memory request was not valid."))
         }
         // Memory leaves the Mac only inside a cloud prompt, so it needs the same consent.
@@ -63,7 +72,8 @@ public struct MemorySearchBroker: Sendable {
             throw RuntimeHostError.runtime(RuntimeErrorPayload(code: .policyDenied, message: "Cloud inference is turned off in Butler's settings."))
         }
         let hits = try await index.search(query: query, limit: limit, tiers: tiers).prefix(limit)
-        await observe?(SupervisorEventFactory.memorySearch(origin: "context", requested: tiers, hits: Array(hits)))
+        await observe?(SupervisorEventFactory.memorySearch(origin: "context", requested: tiers, hits: Array(hits)),
+                       Self.requestID(params))
         return ["items": .array(hits.map { hit in
             .object([
                 "id": .string(String(hit.id.prefix(128))),
@@ -119,15 +129,17 @@ public struct ToolProposalBroker: Sendable {
               let name = params["name"]?.stringValue, case .object(let arguments)? = params["arguments"] else {
             throw RuntimeHostError.runtime(RuntimeErrorPayload(code: .invalidRequest, message: "The tool proposal was not valid."))
         }
-        let result = try await decide(callID: callID, name: name, arguments: arguments)
+        let requestID = MemorySearchBroker.requestID(params)
+        let result = try await decide(callID: callID, name: name, arguments: arguments, requestID: requestID)
         if let observe, case .string(let status)? = result["status"],
            let payload = SupervisorEventFactory.toolProposal(tool: name, status: status, reason: result["reason"]?.stringValue) {
-            await observe(payload)
+            await observe(payload, requestID)
         }
         return result
     }
 
-    private func decide(callID: String, name: String, arguments: [String: JSONValue]) async throws -> [String: JSONValue] {
+    private func decide(callID: String, name: String, arguments: [String: JSONValue],
+                        requestID: String?) async throws -> [String: JSONValue] {
         guard await permissions.mayPropose(name), let meta = registry.metadata(for: name) else {
             return Self.result("denied", reason: "not_allowed")
         }
@@ -142,7 +154,7 @@ public struct ToolProposalBroker: Sendable {
             let query = arguments["query"]?.stringValue ?? ""
             let limit = min(max(arguments["limit"]?.intValue ?? 5, 1), 10)
             let found = try await memory.search(query: query, limit: limit)
-            await observe?(SupervisorEventFactory.memorySearch(origin: "tool", requested: nil, hits: found))
+            await observe?(SupervisorEventFactory.memorySearch(origin: "tool", requested: nil, hits: found), requestID)
             let hits = found.filter { !$0.sensitive }
             return Self.result("executed", output: ["items": .array(hits.map {
                 .object(["title": .string($0.title), "snippet": .string(String($0.snippet.prefix(1000))),
