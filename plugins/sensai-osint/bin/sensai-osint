@@ -1,0 +1,4 @@
+#!/bin/sh
+# Launcher for the sensai-osint engine shipped in this plugin (lib/). Uses the locked environment.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+exec uv run --project "$ROOT/lib" --locked --quiet sensai-osint "$@"
