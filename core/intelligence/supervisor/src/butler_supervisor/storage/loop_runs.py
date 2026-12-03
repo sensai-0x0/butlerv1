@@ -41,7 +41,7 @@ class LoopRuns:
         self._audit = AuditLog(store, clock)
 
     def add(self, run: LoopRunRecord, correlation_id: str = "maintenance") -> None:
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             self.add_in(connection, run, correlation_id)
 
     def add_in(self, connection: Connection, run: LoopRunRecord, correlation_id: str = "maintenance") -> None:
@@ -59,16 +59,16 @@ class LoopRuns:
         """Start time of each loop's latest completed run (skips and failures never count as a run)."""
         query = (select(TABLE.c.loop, func.max(TABLE.c.started_at_us))
                  .where(TABLE.c.status == "completed").group_by(TABLE.c.loop))
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             return {MemoryLoop(loop): started for loop, started in connection.execute(query)}
 
     def first_started(self) -> int | None:
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             return connection.execute(select(func.min(TABLE.c.started_at_us))).scalar()
 
     def recent(self, limit: int = RECENT) -> list[LoopRunRecord]:
         query = select(TABLE).order_by(TABLE.c.started_at_us.desc(), TABLE.c.run_id).limit(limit)
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             return [LoopRunRecord(loop=MemoryLoop(r.loop), status=r.status, reason=r.reason,
                                   started_at_us=r.started_at_us, finished_at_us=r.finished_at_us,
                                   counts=json.loads(r.counts_json), next_due_us=r.next_due_us, run_id=r.run_id)

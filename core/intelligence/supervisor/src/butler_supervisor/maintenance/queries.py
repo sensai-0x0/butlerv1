@@ -12,7 +12,7 @@ from butler_supervisor.storage.schema import TABLES
 
 def ids(store: Store, table_name: str, key: str) -> list[str]:
     table = TABLES[table_name]
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         return list(connection.execute(select(table.c[key]).distinct().order_by(table.c[key])).scalars())
 
 
@@ -22,7 +22,7 @@ def session_reflections_since(store: Store, since_us: int | None) -> list[str]:
     query = select(table.c.reflection_id).where(table.c.scope == "session", table.c.revision == 1)
     if since_us is not None:
         query = query.where(table.c.created_at_us > since_us)
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         return list(connection.execute(query.order_by(table.c.created_at_us, table.c.reflection_id)).scalars())
 
 
@@ -31,7 +31,7 @@ def memory_from_source(store: Store, record_type: str, record_id: str) -> list[s
     query = (select(table.c.memory_id).distinct()
              .where(table.c.source_record_type == record_type, table.c.source_record_id == record_id)
              .order_by(table.c.memory_id))
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         return list(connection.execute(query).scalars())
 
 

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from butler_supervisor.application.bundles import baseline
 from butler_supervisor.application.experiments import ExperimentError, ExperimentRunner
+from butler_supervisor.application.governance import active_bundle, promotion_under_watch
 from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.application.proposals import RULES, ProposalBook, Rule, detector_for
 from butler_supervisor.domain.proposals import ExperimentRun, ImprovementProposal
@@ -42,9 +42,14 @@ class Improver:
     def after_reflection(self, findings: Iterable[Finding]) -> tuple[ImprovementProposal, ...]:
         if not self._policy.allows(self._mode, "create_proposals"):
             return ()
-        base = baseline()
-        self._records.add_bundle(base, origin="baseline")
-        drafted = tuple(p for f in findings if (p := self.proposals.draft(f, base)) is not None)
+        base = active_bundle(self._store)
+        if base.parent_version is None:
+            self._records.add_bundle(base, origin="baseline")
+        # While a promotion is monitored, a second bundle change would blur its verdict: wait for it.
+        hold_bundles = promotion_under_watch(self._store)
+        drafted = tuple(p for f in findings
+                        if (p := self.proposals.draft(f, base, hold_bundles=hold_bundles,
+                                                      refused_areas=self._policy.refused_change_areas)) is not None)
         if self._policy.allows(self._mode, "run_experiments"):
             for proposal in drafted:
                 if proposal.candidate_bundle_version is not None:

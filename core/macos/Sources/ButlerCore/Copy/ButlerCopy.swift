@@ -305,6 +305,7 @@ public enum ButlerCopy {
     public static let supervisorErrorStale = "This change was updated. Review it again."
     public static let supervisorErrorRuntimeNotReady = "Butler's assistant isn't running right now. Try again once it has started."
     public static let supervisorErrorDraftedElsewhere = "This change was prepared for a different setup. Close this and review it again later."
+    public static let supervisorErrorOutsideScope = "This change reaches into settings a suggestion isn't allowed to change, so Butler won't apply it. Reject it."
     public static let supervisorErrorCandidate = "This change doesn't match what was shown and tested, so Butler won't apply it. Reject it, or wait for a new suggestion."
     public static let supervisorErrorAuthUnavailable = "Touch ID or your Mac password isn't available. Check System Settings > Touch ID & Password, then try again."
     public static let supervisorErrorNoKey = "Butler's approval key is missing. Turn the Supervisor off and on again, then try again."
@@ -316,4 +317,9 @@ public enum ButlerCopy {
     public static let supervisorModeReflect = "Review and suggest"
     public static let supervisorModeExperiment = "Also test its suggestions"
     public static let supervisorModeGoverned = "Also undo approved changes that make answers worse"
+    public static let supervisorModeReflectDetail = "It reviews how answers went and suggests changes. Nothing is tested or changed until you approve it."
+    public static let supervisorModeExperimentDetail = "It also tests each suggestion against saved examples, on this Mac, before showing it to you. Nothing changes until you approve it."
+    public static let supervisorModeGovernedDetail = "It also watches a change you approved. If answers get worse, Butler undoes it without asking again. You can always undo a change yourself."
+    public static let supervisorReviewAsked = "The Supervisor has a change for you to look at."
+    public static let supervisorUndoneWhileOff = "Change undone. The Supervisor will be told when it's back on."
 }

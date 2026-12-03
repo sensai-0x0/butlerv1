@@ -90,6 +90,20 @@
       "pattern": "^[A-Za-z0-9+/]{86}==$",
       "title": "Signature",
       "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The workspace the decision is for, inside the signature. Required on every new decision; absent only on decisions recorded before it was bound.",
+      "title": "Workspace Id"
     }
   },
   "required": [

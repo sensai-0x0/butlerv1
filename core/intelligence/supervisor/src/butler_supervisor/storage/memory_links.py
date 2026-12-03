@@ -28,7 +28,7 @@ class MemoryLinks:
 
     def add(self, link: MemoryLink, loop_run_id: str | None = None, correlation_id: str = "supervisor") -> bool:
         """Record a link once; returns False when the same link already exists."""
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             return self.add_in(connection, link, loop_run_id, correlation_id)
 
     def add_in(self, connection: Connection, link: MemoryLink, loop_run_id: str | None = None,
@@ -60,6 +60,6 @@ class MemoryLinks:
         return self._select()
 
     def _select(self, *where) -> list[MemoryLink]:
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             rows = connection.execute(select(TABLE).where(*where).order_by(TABLE.c.created_at_us, TABLE.c.link_id))
             return [_link(r) for r in rows]

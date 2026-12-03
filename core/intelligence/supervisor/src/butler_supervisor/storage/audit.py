@@ -52,7 +52,7 @@ class AuditLog:
 
     def verify(self) -> ChainReport:
         table = TABLES["audit_events"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             rows = connection.execute(select(*[table.c[c] for c in COLUMNS]).order_by(table.c.sequence)).mappings()
             previous: str | None = None
             count = 0

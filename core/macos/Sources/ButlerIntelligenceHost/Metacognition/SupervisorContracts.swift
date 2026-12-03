@@ -348,6 +348,9 @@ public struct SupervisorApprovalDecision: Codable, Sendable, Equatable {
     /// Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key (`SupervisorApprovalKey.keyID`).
     public var signingKeyId: String
     public var signature: String
+    /// The workspace the decision is for, inside the signature. Every decision Butler signs names it; nil only
+    /// when reading one signed before it was bound (the encoder then leaves it out, as Python does).
+    public var workspaceId: String?
 
     /// Exactly what Butler.app signs: every field except `signature`, canonical JSON.
     public func signingPayload() throws -> Data {

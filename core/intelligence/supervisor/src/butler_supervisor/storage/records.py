@@ -81,7 +81,7 @@ class RecordStore:
         table = TABLES[table_name]
         record_id = getattr(record, key)
         body = canonical_json(record.model_dump(mode="json")).encode("utf-8")
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             revision = 1 + (connection.execute(select(func.max(table.c.revision)).where(
                 table.c[key] == record_id)).scalar() or 0)
             connection.execute(insert(table).values(
@@ -98,7 +98,7 @@ class RecordStore:
     def latest(self, model: type[M], record_id: str) -> M | None:
         table_name, key = VERSIONED[model]
         table = TABLES[table_name]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             row = connection.execute(select(table.c.revision, table.c.record_sealed).where(
                 table.c[key] == record_id).order_by(table.c.revision.desc()).limit(1)).first()
         return None if row is None else self._open(model, table_name, record_id, row.revision, row.record_sealed)
@@ -106,7 +106,7 @@ class RecordStore:
     def history(self, model: type[M], record_id: str) -> list[M]:
         table_name, key = VERSIONED[model]
         table = TABLES[table_name]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             rows = connection.execute(select(table.c.revision, table.c.record_sealed).where(
                 table.c[key] == record_id).order_by(table.c.revision)).all()
         return [self._open(model, table_name, record_id, r.revision, r.record_sealed) for r in rows]
@@ -138,7 +138,7 @@ class RecordStore:
 
     def add_experiment(self, run: ExperimentRun) -> None:
         body = canonical_json(run.model_dump(mode="json")).encode("utf-8")
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             connection.execute(insert(TABLES["experiment_runs"]).values(
                 experiment_id=run.experiment_id, workspace_id=self._store.workspace_id,
                 proposal_id=run.proposal_id, proposal_version=run.proposal_version, diff_hash=run.diff_hash,
@@ -177,7 +177,7 @@ class RecordStore:
 
     def _append_governance(self, table_name: str, record_id: str, actor_type: ActorType, actor_id: str,
                            row: dict[str, object], correlation_id: str) -> None:
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             connection.execute(insert(TABLES[table_name]).values(**row))
             self._audit.append(connection, actor_id=actor_id, actor_type=actor_type, action=f"{table_name}.recorded",
                                target_type=table_name, target_id=record_id, correlation_id=correlation_id,
@@ -185,7 +185,7 @@ class RecordStore:
 
     def add_bundle(self, bundle: BehaviourBundle, origin: str) -> str:
         version = bundle.version()
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             connection.execute(insert(TABLES["bundle_versions"]).prefix_with("OR IGNORE").values(
                 bundle_version=version, parent_version=bundle.parent_version, origin=origin,
                 created_at_us=self._clock(), canonical=bundle.canonical_bytes()))
@@ -193,5 +193,5 @@ class RecordStore:
 
     def count(self, table: str | Table) -> int:
         target = TABLES[table] if isinstance(table, str) else table
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             return connection.execute(select(func.count()).select_from(target)).scalar_one()

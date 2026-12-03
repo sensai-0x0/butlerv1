@@ -118,7 +118,7 @@ def test_rows_from_before_v2_keep_their_default_lifecycle(tmp_path) -> None:
     migrator.upgrade(engine)
     with engine.connect() as connection:
         assert connection.execute(text("SELECT lifecycle FROM supervisor_memory")).scalar() is None
-    hits = search(SimpleNamespace(engine=engine), "procedural memory", clock=lambda: 0)  # type: ignore[arg-type]
+    hits = search(SimpleNamespace(engine=engine, connect=engine.connect), "procedural memory", clock=lambda: 0)  # type: ignore[arg-type]
     assert [h.memory_id for h in hits] == ["mem-old"]
     migrator.downgrade(engine, "0001")
     with engine.connect() as connection:

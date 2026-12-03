@@ -58,7 +58,7 @@ def run_review(args: argparse.Namespace) -> dict[str, Any]:
 
 def _latest(store: Store, table_name: str, key: str) -> list[str]:
     table = TABLES[table_name]
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         return list(connection.execute(select(table.c[key]).group_by(table.c[key])
                                        .order_by(func.max(table.c.created_at_us).desc())).scalars())
 
@@ -68,7 +68,7 @@ def run_store_command(args: argparse.Namespace, store: Store) -> tuple[dict[str,
     match args.command:
         case "events":
             table = TABLES["supervisor_events"]
-            with store.engine.connect() as connection:
+            with store.connect() as connection:
                 counts = dict(connection.execute(select(table.c.event_type, func.count())
                                                  .group_by(table.c.event_type)).all())
                 latest = connection.execute(select(table.c.event_type, table.c.occurred_at_us, table.c.correlation_id)

@@ -8,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
+from alembic.util import CommandError
 from sqlalchemy import Engine
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
@@ -31,6 +32,14 @@ def downgrade(engine: Engine, target: str) -> None:
 def current(engine: Engine) -> str | None:
     with engine.connect() as connection:
         return MigrationContext.configure(connection).get_current_revision()
+
+
+def known(engine: Engine, revision: str) -> bool:
+    """Whether this build ships the migration `revision` (a store migrated by a newer build has one it does not)."""
+    try:
+        return ScriptDirectory.from_config(config(engine)).get_revision(revision) is not None
+    except CommandError:
+        return False
 
 
 def head(engine: Engine) -> str | None:

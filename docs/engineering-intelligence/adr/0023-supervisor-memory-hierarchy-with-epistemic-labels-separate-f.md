@@ -19,3 +19,10 @@ Two memory hierarchies with different owners and readers (see CHARTER.md). Old c
 ## Alternatives considered
 
 Six separate tables (rejected: same lifecycle, more joins); reusing engineering-intelligence memory (rejected: ADR-0016); vector store (rejected: no measured need).
+
+## Implementation notes (2026-12-03)
+
+What is built, so this proposal is not read as a description of shipped code:
+- **Built writers:** reflections become episodic rows; findings and memory loops write semantic and hypothesis rows; an approved `memory.lifecycle` change can promote a row to semantic or procedural (`maintenance/apply.py`).
+- **Not built yet:** normative mirrors of the charter and policy, task-state checkpoints, and procedural rows for promoted bundles. The `normative` and `task_state` types and their rules exist in `domain/memory.py`, but nothing writes them. Until a writer exists, no reflection or agent may assume those rows are there.
+

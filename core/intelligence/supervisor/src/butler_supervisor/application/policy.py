@@ -44,6 +44,8 @@ DEFAULT_GUARDRAILS: dict[str, tuple[GuardrailSpec, ...]] = {
                              _guard("card_invalid_rate", "max_increase_abs", 0.05),
                              _guard("retry_rate", "max_increase_abs", 0.05)),
 }
+DEFAULT_REFUSED_AREAS = ("privacy", "consent", "credentials", "sensitivity_rules", "guardrails", "approval_classes",
+                         "audit_retention", "policy")
 DEFAULT_TTL_HOURS = {"bundle.low": 24, "bundle.routing": 24, "bundle.prompt_select": 24, "memory.lifecycle": 24,
                      "repo": 168}
 
@@ -57,6 +59,7 @@ class SupervisorPolicy:
     experiment_timeout_seconds: int = 300
     ttl_hours: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_TTL_HOURS))
     guardrails_by_class: dict[str, tuple[GuardrailSpec, ...]] = field(default_factory=lambda: dict(DEFAULT_GUARDRAILS))
+    refused_change_areas: tuple[str, ...] = DEFAULT_REFUSED_AREAS
 
     def allows(self, mode: str, *operations: str) -> bool:
         allowed = self.modes.get(mode, frozenset())
@@ -76,7 +79,8 @@ class SupervisorPolicy:
         modes = {name: frozenset(spec.get("allowed", ())) for name, spec in data.get("modes", {}).items()}
         budgets = data.get("budgets", {})
         classes: dict[str, Any] = data.get("approvalClasses", {})
-        return cls(modes=modes or dict(DEFAULT_MODES),
+        refused = tuple(data.get("refusedChangeAreas", DEFAULT_REFUSED_AREAS))
+        return cls(modes=modes or dict(DEFAULT_MODES), refused_change_areas=refused,
                    supervise_calls_per_day=int(budgets.get("superviseCallsPerDay", 20)),
                    reflection_min_interval_minutes=int(budgets.get("reflectionMinIntervalMinutes", 30)),
                    experiment_cases_max=int(budgets.get("experimentCasesMax", 500)),

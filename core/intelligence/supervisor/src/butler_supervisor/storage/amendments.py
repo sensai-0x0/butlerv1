@@ -33,7 +33,7 @@ class Amendments:
         """Every amendment of a memory, each at its latest revision, oldest first."""
         query = (select(TABLE.c.amendment_id).where(TABLE.c.memory_id == memory_id)
                  .group_by(TABLE.c.amendment_id).order_by(TABLE.c.amendment_id))
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             ids = list(connection.execute(query).scalars())
         found = [a for a in (self.latest(i) for i in ids) if a is not None]
         return sorted(found, key=lambda a: (a.created_at, a.amendment_id))
@@ -41,7 +41,7 @@ class Amendments:
     def with_status(self, status: AmendmentStatus) -> list[MemoryAmendment]:
         """Amendments whose latest revision has this status."""
         query = select(TABLE.c.amendment_id).group_by(TABLE.c.amendment_id).order_by(TABLE.c.amendment_id)
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             ids = list(connection.execute(query).scalars())
         return [a for a in (self.latest(i) for i in ids) if a is not None and a.status is status]
 

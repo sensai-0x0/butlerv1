@@ -11,7 +11,7 @@ import Testing
         let governor: [SupervisorGovernor.Failure] = [
             .notAwaitingApproval, .repoProposal, .noPassingExperiment, .noApprovalKey, .notConnected,
             .authenticationUnavailable, .nothingToRollBack, .runtimeNotReady, .draftedForAnotherSetup,
-            .candidateDoesNotMatch, .recordRefused("internal detail from the supervisor"),
+            .candidateDoesNotMatch, .outsideItsScope, .recordRefused("internal detail from the supervisor"),
         ]
         let failures: [Error] = governor + [
             SupervisorClientError.refused(code: "conflict", message: "server text"), SupervisorClientError.timeout,
@@ -25,6 +25,13 @@ import Testing
         #expect(SupervisorDecisionError.describe(SupervisorGovernor.Failure.candidateDoesNotMatch)
                 == ButlerCopy.supervisorErrorCandidate)
         #expect(SupervisorDecisionError.describe(SupervisorClientError.timeout) == ButlerCopy.supervisorErrorGeneric)
+    }
+
+    @Test func everyAutonomyModeIsExplained() {
+        let texts = SupervisorController.Autonomy.allCases.map(SupervisorSettingsCard.explanation)
+        #expect(Set(texts).count == SupervisorController.Autonomy.allCases.count)
+        #expect(texts.allSatisfy { !$0.isEmpty && $0.hasSuffix(".") })
+        #expect(SupervisorSettingsCard.explanation(.governed).contains("undo"))
     }
 
     @Test func cancellingTouchIDIsQuiet() {

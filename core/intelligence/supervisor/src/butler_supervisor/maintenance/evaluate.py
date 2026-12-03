@@ -170,7 +170,8 @@ class _Scenario:
                   "diff_hash": proposal.proposed_diff_hash, "reviewer_id": "person:local", "reviewer_role": "owner",
                   "decision": "approved", "rationale": "", "decided_at": from_us(now),
                   "expires_at": from_us(now + DAY_US), "authentication_reference": "test_stub",
-                  "signing_key_id": signing_key_id(self.public), "signature": "A" * 86 + "=="}
+                  "signing_key_id": signing_key_id(self.public), "signature": "A" * 86 + "==",
+                  "workspace_id": self.store.workspace_id}
         payload = ApprovalDecision.model_validate(fields).signing_payload()
         fields["signature"] = base64.b64encode(self.private.sign(payload)).decode()
         # as Butler.app does: record the verified decision (the proposal moves to approved), then apply
@@ -188,7 +189,7 @@ class _Scenario:
     def proposals(self) -> set[str]:
         table = TABLES["improvement_proposals"]
         found = set()
-        with self.store.engine.connect() as connection:
+        with self.store.connect() as connection:
             rows = connection.execute(select(table.c.proposal_id, table.c.proposal_type).distinct()).all()
         by_memory = {hypothesis_id(f): f for f in self._finding_ids()}
         for pid, kind in rows:
@@ -199,12 +200,12 @@ class _Scenario:
 
     def _finding_ids(self) -> list[str]:
         table = TABLES["findings"]
-        with self.store.engine.connect() as connection:
+        with self.store.connect() as connection:
             return list(connection.execute(select(table.c.finding_id).distinct()).scalars())
 
     def completed_runs(self) -> dict[str, int]:
         table = TABLES["loop_runs"]
-        with self.store.engine.connect() as connection:
+        with self.store.connect() as connection:
             rows = connection.execute(select(table.c.loop).where(table.c.status == "completed")).scalars()
             counts: dict[str, int] = {}
             for loop in rows:

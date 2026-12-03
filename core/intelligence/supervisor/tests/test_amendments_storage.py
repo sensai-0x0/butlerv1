@@ -35,7 +35,7 @@ def _seed(store: Store, clock) -> RecordStore:
 
 
 def test_store_is_at_0003_with_amendments_and_the_amends_link(store: Store) -> None:
-    assert migrator.current(store.engine) == migrator.head(store.engine) == "0003"
+    assert migrator.current(store.engine) == migrator.head(store.engine) == "0004"
     with store.engine.connect() as connection:
         names = {r[0] for r in connection.execute(text("SELECT name FROM sqlite_master WHERE type = 'table'"))}
         pairs = connection.execute(text("SELECT count(*) FROM memory_link_pairs WHERE relation = 'amends'")).scalar()
@@ -90,7 +90,7 @@ def test_upgrade_from_0002_and_back(tmp_path) -> None:
     engine = make_engine(tmp_path / "old.sqlite")
     migrator.upgrade(engine, "0002")
     migrator.upgrade(engine)
-    assert migrator.current(engine) == "0003"
+    assert migrator.current(engine) == "0004"
     migrator.downgrade(engine, "0002")
     with engine.connect() as connection:
         names = {r[0] for r in connection.execute(text("SELECT name FROM sqlite_master WHERE type = 'table'"))}

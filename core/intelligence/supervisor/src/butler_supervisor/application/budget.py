@@ -30,7 +30,7 @@ class ModelBudget:
         """Calls recorded on the current UTC day, by every caller."""
         day = from_us(self._clock()).date().isoformat()
         audit = TABLES["audit_events"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             return connection.execute(select(func.count()).select_from(audit).where(
                 audit.c.action == MODEL_CALL_ACTION, audit.c.occurred_at.like(f"{day}%"))).scalar_one()
 
@@ -44,7 +44,7 @@ class ModelBudget:
 
     def spend(self, *, target_type: str, target_id: str, correlation_id: str, reason: str) -> None:
         """Record one call before making it (in its own transaction, so it survives the call failing)."""
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             AuditLog(self._store, self._clock).append(
                 connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR, action=MODEL_CALL_ACTION,
                 target_type=target_type, target_id=target_id, correlation_id=correlation_id, reason=reason)

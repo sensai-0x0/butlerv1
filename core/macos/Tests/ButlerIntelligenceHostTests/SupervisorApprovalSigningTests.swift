@@ -45,7 +45,8 @@ import Testing
         let approval = try SupervisorApprovalSigner.sign(
             proposal: Self.detail, decision: "approved", rationale: "Looks right — “quoted” café.",
             decidedAt: Date(timeIntervalSince1970: 1_800_000_000.5), ttlHours: 24, authentication: .testStub,
-            privateKey: key)
+            workspaceID: "ws-test", privateKey: key)
+        #expect(String(decoding: try approval.signingPayload(), as: UTF8.self).contains(#""workspace_id":"ws-test""#))
         // Base64 on argv: Foundation hands arguments over in decomposed Unicode, which frames never are.
         let json = try SupervisorCanonical.encoder().encode(approval).base64EncodedString()
         let payload = try approval.signingPayload().base64EncodedString()
@@ -58,6 +59,7 @@ import Testing
         assert python == swift, f"payload bytes differ:\\nPY {python!r}\\nSW {swift!r}"
         public = base64.b64decode(sys.argv[3])
         assert a.signing_key_id == signing_key_id(public), "key id differs"
+        assert a.workspace_id == "ws-test", "workspace not bound"
         Ed25519PublicKey.from_public_bytes(public).verify(base64.b64decode(a.signature), a.signing_payload())
         print("verified")
         """

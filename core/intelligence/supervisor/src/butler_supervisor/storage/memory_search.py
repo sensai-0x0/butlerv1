@@ -56,7 +56,7 @@ def _amended(store: Store, memory_ids: Sequence[str]) -> set[str]:
     sql = f"""SELECT DISTINCT a.memory_id FROM memory_amendments a WHERE a.memory_id IN ({names})
               AND a.status = 'applied'
               AND a.revision = (SELECT MAX(revision) FROM memory_amendments WHERE amendment_id = a.amendment_id)"""
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         return set(connection.execute(text(sql), {f"m{i}": m for i, m in enumerate(memory_ids)}).scalars())
 
 
@@ -108,6 +108,6 @@ def search(store: Store, query: str, *, types: Sequence[MemoryType] = (), limit:
           AND (m.lifecycle IS NULL OR m.lifecycle NOT IN ({_EXCLUDED}))
         ORDER BY rank, m.created_at_us DESC LIMIT :limit
     """
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         hits = [MemoryHit(*row) for row in connection.execute(text(sql), params).all()]
     return _overlay(store, hits)

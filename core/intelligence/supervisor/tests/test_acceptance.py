@@ -175,7 +175,7 @@ def sign(proposal: ImprovementProposal, decided: datetime, key: Ed25519PrivateKe
         "diff_hash": proposal.proposed_diff_hash, "reviewer_id": "person:local", "reviewer_role": "owner",
         "decision": "approved", "rationale": "Procedures should be in reach for chat.", "decided_at": decided,
         "expires_at": decided + timedelta(hours=24), "authentication_reference": "test_stub",
-        "signing_key_id": signing_key_id(public), "signature": "A" * 86 + "=="})
+        "signing_key_id": signing_key_id(public), "signature": "A" * 86 + "==", "workspace_id": f.WS})
     signature = base64.b64encode(key.sign(unsigned.signing_payload())).decode()
     return unsigned.model_copy(update={"signature": signature})
 

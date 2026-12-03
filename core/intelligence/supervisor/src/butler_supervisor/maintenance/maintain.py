@@ -71,7 +71,7 @@ def ended_sessions_since(store: Store, since_us: int | None) -> int:
     query = select(func.count()).select_from(table).where(table.c.scope == "session", table.c.revision == 1)
     if since_us is not None:
         query = query.where(table.c.created_at_us > since_us)
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         return connection.execute(query).scalar_one()
 
 

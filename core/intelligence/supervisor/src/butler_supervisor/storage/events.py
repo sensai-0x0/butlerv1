@@ -46,7 +46,7 @@ class EventStore:
     def ingest(self, raw_events: Sequence[Any]) -> IngestResult:
         """Validate, deduplicate, store and project a batch of raw event objects (decoded JSON)."""
         total = IngestResult()
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             for raw in raw_events:
                 total = total + self._ingest_one(connection, raw)
         return total
@@ -100,7 +100,7 @@ class EventStore:
     def payload(self, event_id: str) -> dict[str, Any]:
         """Open a stored payload (authenticated against its row and checked against its hash)."""
         events = TABLES["supervisor_events"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             sealed, expected = connection.execute(
                 select(events.c.payload_sealed, events.c.payload_hash).where(events.c.event_id == event_id)).one()
         payload = json.loads(self._store.sealer.open(sealed, f"supervisor_events:{event_id}"))
@@ -109,6 +109,6 @@ class EventStore:
         return payload
 
     def counts(self) -> dict[str, int]:
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             return {name: connection.execute(select(func.count()).select_from(TABLES[name])).scalar_one()
                     for name in ("supervisor_events", "dead_letters", "ocel_event", "ocel_object")}

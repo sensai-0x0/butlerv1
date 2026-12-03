@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,7 @@ from typing import Any, BinaryIO
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from butler_supervisor import __version__
+from butler_supervisor import __version__, diagnostics
 from butler_supervisor.api.framing import FrameError, read_frame, write_frame
 from butler_supervisor.api.protocol import (
     METHOD_MODELS,
@@ -162,6 +163,15 @@ class SupervisorServer:
             return self._reply(envelope.id, error=error.payload)
         except StoreError as error:
             return self._reply(envelope.id, error=ProtocolError(code="store_error", message=str(error)[:500]))
+        except FrameError:
+            raise  # the stream itself broke: stop, Butler.app restarts the process
+        except Exception as error:
+            # Shape only on stderr: the method and the exception type, never its message (it may carry content).
+            diagnostics.log("request_failed", level=logging.ERROR, method=envelope.method,
+                            error_class=type(error).__name__)
+            return self._reply(envelope.id, error=ProtocolError(
+                code="internal", message="the Supervisor hit an unexpected error; it is safe to try again",
+                retryable=True))
         return self._reply(envelope.id, result=result)
 
     def _reply(self, in_reply_to: str, result: dict[str, Any] | None = None,
@@ -346,13 +356,15 @@ class SupervisorServer:
     def _memory_apply(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._require()
         request = self._params("supervisor.memory.apply", params)
-        outcome = apply_approved(session.store, request.proposal_id, session.approval_key, clock=self.clock,
-                                 ttl_hours=self.policy.approval_ttl_hours(MEMORY_CLASS))
-        if outcome.applied:
-            governance = self._governance()
-            proposal = governance.proposals.latest(request.proposal_id)
-            if proposal is not None and proposal.status == "approved":
-                governance.proposals.save(governance.proposals_transition(proposal, "accepted", actor="supervisor"))
+        with session.store.unit_of_work():  # applying the change and accepting the proposal commit together
+            outcome = apply_approved(session.store, request.proposal_id, session.approval_key, clock=self.clock,
+                                     ttl_hours=self.policy.approval_ttl_hours(MEMORY_CLASS))
+            if outcome.applied:
+                governance = self._governance()
+                proposal = governance.proposals.latest(request.proposal_id)
+                if proposal is not None and proposal.status == "approved":
+                    governance.proposals.save(
+                        governance.proposals_transition(proposal, "accepted", actor="supervisor"))
         return MemoryApplyResult(proposal_id=outcome.proposal_id, applied=outcome.applied,
                                  reason=outcome.reason[:200] or "none").model_dump(mode="json")
 
@@ -391,7 +403,7 @@ class SupervisorServer:
         events, findings = TABLES["supervisor_events"], TABLES["findings"]
         latest = select(findings.c.finding_id, func.max(findings.c.revision).label("rev")).group_by(
             findings.c.finding_id).subquery()
-        with session.store.engine.connect() as connection:
+        with session.store.connect() as connection:
             count = connection.execute(select(func.count()).select_from(events)).scalar_one()
             dead = connection.execute(select(func.count()).select_from(TABLES["dead_letters"])).scalar_one()
             lag = connection.execute(select(func.max(events.c.ingested_at_us - events.c.recorded_at_us))).scalar()

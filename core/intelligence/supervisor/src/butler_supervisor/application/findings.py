@@ -49,7 +49,7 @@ class FindingBook:
 
     def existing(self, signature: str) -> Finding | None:
         table = TABLES["findings"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             found = connection.execute(select(table.c.finding_id).where(table.c.signature == signature)
                                        .order_by(table.c.created_at_us.desc()).limit(1)).scalar()
         return None if found is None else self._records.latest(Finding, found)

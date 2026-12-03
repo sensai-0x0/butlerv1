@@ -82,7 +82,8 @@ struct SettingsSection: View {
             CloudModelSettingsCard(viewModel: viewModel)
             if let supervisor = viewModel.supervisor {
                 SupervisorSettingsCard(supervisor: supervisor, cloudEnabled: viewModel.cloudInferenceEnabled)
-                if let governor = supervisor.governor, supervisor.enabled {
+                // Shown while a change is running even with the Supervisor off, so it can always be undone.
+                if let governor = supervisor.governor, supervisor.enabled || governor.active != nil {
                     SupervisorReviewCard(governor: governor, governed: supervisor.autonomy == .governed)
                 }
             }

@@ -23,6 +23,7 @@ from butler_runtime.runtime.behaviour import (
     default_bundle,
     from_document,
     load,
+    shipped_models,
 )
 from butler_runtime.runtime.complexity import Tier
 from butler_runtime.runtime.intelligence import IntelligenceService
@@ -121,3 +122,28 @@ def test_cli_bundle(tmp_path: Path) -> None:
     profiles.write_text(json.dumps({"chat.default": {"max_output_tokens": 10, "tier": "fast"}}))
     with pytest.raises(ValueError, match="cannot be combined"):
         build_router(parse_args(["--provider", "fake", "--bundle", str(path), "--profiles", str(profiles)]))
+
+
+def test_bundles_use_only_shipped_models_and_leave_supervisor_profiles_alone() -> None:
+    """Known gaps after Supervisor S9: tier choices are limited to the shipped table, and `supervise.*` profiles
+    are fixed (the Supervisor must not tune its own budget or tier through a bundle)."""
+    assert ("anthropic", "claude-sonnet-5-5") in shipped_models()  # a profile's preferred model counts
+    reordered = default_bundle()
+    reordered["tiers"]["fast"] = list(reversed(reordered["tiers"]["fast"]))
+    assert from_document(reordered).tiers[Tier.FAST][0].provider == "gemini"
+    unshipped = default_bundle()
+    unshipped["tiers"]["deep"] = [{"provider": "anthropic", "model": "claude-unreleased-9"}]
+    with pytest.raises(BundleError, match="ships with"):
+        from_document(unshipped)
+    for change in ({"max_output_tokens": 64_000, "tier": "deep"}, None):
+        document = default_bundle()
+        if change is None:
+            del document["profiles"]["supervise.reflect"]
+        else:
+            document["profiles"]["supervise.reflect"] = change
+        with pytest.raises(BundleError, match=r"supervise\.reflect"):
+            from_document(document)
+    added = default_bundle()
+    added["profiles"]["supervise.extra"] = {"max_output_tokens": 10}
+    with pytest.raises(BundleError, match="supervise"):
+        from_document(added)

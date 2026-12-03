@@ -145,10 +145,17 @@ struct SupervisorGovernorTests {
         let refused = await governor.handle(method: "host.rollback.request", params: ["deployment_id": .string("dep-other")])
         #expect(refused == .success(["status": .string("refused")]))
 
+        // The Supervisor is switched off: the change can still be undone, and the Supervisor hears of it later.
+        governor.client = { nil }
         try await governor.rollBack(trigger: "manual")
         #expect(runtime.bundles.last == .some(nil))  // the built-in default it really ran, never Supervisor-named bytes
         #expect(runtime.activeBundleVersion == baseline)
-        #expect(try await client.proposal(id: detail.id).status == "rolled_back" && governor.active == nil)
+        #expect(governor.active == nil && governor.hasUnreportedRollback)
+        #expect(try await client.proposal(id: detail.id).status == "monitoring")
+        governor.client = { client }
+        await governor.refresh()
+        #expect(!governor.hasUnreportedRollback)
+        #expect(try await client.proposal(id: detail.id).status == "rolled_back")
         await #expect(throws: SupervisorGovernor.Failure.nothingToRollBack) { try await governor.rollBack(trigger: "manual") }
 
         await client.shutdown()
@@ -180,6 +187,7 @@ struct SupervisorGovernorTests {
         }
         let approval = await governor.handle(method: "host.approval.request", params: [:])
         #expect(approval == .success(["status": .string("shown")]) && governor.reviewRequests == 1)
+        #expect(governor.reviewAsked)  // the visible cue stays up until the person looks
     }
 }
 

@@ -51,6 +51,8 @@ public final class SupervisorGovernor: ObservableObject {
         case draftedForAnotherSetup
         /// The candidate is not exactly the baseline with the changes shown (THREAT-MODEL T7).
         case candidateDoesNotMatch
+        /// The change reaches outside what its approval class may change (AUTHORITY.md, policy.json).
+        case outsideItsScope
     }
 
     /// The promotion in force, kept so a restart and a rollback know which bundle files to use.
@@ -72,12 +74,17 @@ public final class SupervisorGovernor: ObservableObject {
     }
 
     static let activeKey = "butler.supervisor.activeDeployment"
+    /// A rollback made while the Supervisor was off, reported to it when it is back.
+    static let unreportedRollbackKey = "butler.supervisor.unreportedRollback"
     static let bundleKey = "butler.supervisor.runningBundle"
     static let approvalKeyAccount = "butler.supervisor.approval"
 
     @Published public private(set) var pending: [SupervisorProposalSummary] = []
     @Published public private(set) var active: ActiveDeployment?
     @Published public private(set) var reviewRequests = 0
+    /// The Supervisor asked the person to look at a change; cleared when they open one. The visible cue for
+    /// `host.approval.request`.
+    @Published public private(set) var reviewAsked = false
 
     private let store: EncryptedStore
     private let keychain: KeychainService
@@ -120,11 +127,38 @@ public final class SupervisorGovernor: ObservableObject {
     }
 
     public func refresh() async {
-        pending = (try? await connected().proposals(status: "awaiting_approval")) ?? []
+        try? await reportUnreportedRollback()
+        guard let waiting = try? await connected().proposals(status: "awaiting_approval") else {
+            pending = []
+            return  // a cue the Supervisor raised stays up until the list can be read
+        }
+        pending = waiting
+        if waiting.isEmpty { reviewAsked = false }
     }
 
     public func detail(_ id: String) async throws -> SupervisorProposalDetail {
-        try await connected().proposal(id: id)
+        reviewAsked = false
+        return try await connected().proposal(id: id)
+    }
+
+    /// A rollback made while the Supervisor was off, if one is still waiting to be reported.
+    public var hasUnreportedRollback: Bool { defaults.data(forKey: Self.unreportedRollbackKey) != nil }
+
+    /// Tell the Supervisor about a rollback it missed. Until it knows, it would judge new changes against the bundle
+    /// Butler no longer runs, so deciding waits for this.
+    func reportUnreportedRollback() async throws {
+        guard let data = defaults.data(forKey: Self.unreportedRollbackKey) else { return }
+        guard let record = try? JSONDecoder().decode(SupervisorDeploymentRecord.self, from: data) else {
+            defaults.removeObject(forKey: Self.unreportedRollbackKey)  // unreadable: nothing could ever send it
+            return
+        }
+        do {
+            _ = try await connected().record(record)
+        } catch SupervisorClientError.refused(let code, _) where code == "not_allowed" || code == "not_found" {
+            // It cannot take this record (it already knows, or never saw the promotion): Butler's bundle is what
+            // runs either way, and a new change is checked against it before signing, so stop retrying.
+        }
+        defaults.removeObject(forKey: Self.unreportedRollbackKey)
     }
 
     // MARK: Deciding
@@ -133,6 +167,7 @@ public final class SupervisorGovernor: ObservableObject {
     @discardableResult
     public func decide(_ proposal: SupervisorProposalDetail, decision: String, rationale: String = "") async throws -> String {
         let client = try connected()
+        try await reportUnreportedRollback()
         guard proposal.status == "awaiting_approval" else { throw Failure.notAwaitingApproval }
         guard proposal.approvalClass != "repo" else { throw Failure.repoProposal }
         if decision == "approved", proposal.isBundle, proposal.passedExperiment == nil { throw Failure.noPassingExperiment }
@@ -141,7 +176,7 @@ public final class SupervisorGovernor: ObservableObject {
         let authentication = try await authenticator.authenticate(reason: ButlerCopy.supervisorApprovalReason(title: proposal.title))
         let approval = try SupervisorApprovalSigner.sign(
             proposal: proposal, decision: decision, rationale: rationale, decidedAt: now(), ttlHours: 24,
-            authentication: authentication, privateKey: try await approvalKey())
+            authentication: authentication, workspaceID: store.supervisorWorkspaceID, privateKey: try await approvalKey())
         var status = try await client.record(approval) ?? decision
         if decision == "approved" {
             if let verified {
@@ -169,6 +204,10 @@ public final class SupervisorGovernor: ObservableObject {
                                                 diffHash: proposal.diffHash, changes: proposal.changes)
         } catch {
             throw Failure.candidateDoesNotMatch
+        }
+        guard SupervisorCandidateCheck.scopeProblem(approvalClass: proposal.approvalClass, baseline: baselineBytes,
+                                                    candidate: candidateBytes) == nil else {
+            throw Failure.outsideItsScope
         }
         return VerifiedCandidate(baselineVersion: running, baseline: baselineBytes, candidateVersion: candidate,
                                  candidate: candidateBytes)
@@ -224,9 +263,10 @@ public final class SupervisorGovernor: ObservableObject {
     }
 
     /// Restore the bundle the promotion replaced. `trigger` is "guardrail" (pre-authorised) or "manual".
+    /// Works with the Supervisor off too: Butler restores the bundle at once and reports the rollback when the
+    /// Supervisor is back (`reportUnreportedRollback`), so a person can always undo a running change.
     public func rollBack(trigger: String) async throws {
         guard let active else { throw Failure.nothingToRollBack }
-        let client = try connected()
         try await run(active.rollbackToDefault == true ? nil : active.rollbackTarget)
         let record = SupervisorDeploymentRecord(
             deploymentId: "dep-" + UUID().uuidString.lowercased(), workspaceId: store.supervisorWorkspaceID,
@@ -234,8 +274,9 @@ public final class SupervisorGovernor: ObservableObject {
             action: "rollback", trigger: trigger, previousVersion: active.deployedVersion,
             deployedVersion: active.rollbackTarget, deployedAt: SupervisorApprovalSigner.timestamp(now()),
             healthStatus: "rolled_back", rollbackTarget: active.rollbackTarget, rollbackStatus: "completed")
-        _ = try await client.record(record)
-        remember(nil)
+        defaults.set(try JSONEncoder().encode(record), forKey: Self.unreportedRollbackKey)
+        remember(nil)  // Butler no longer runs it, whether or not the Supervisor has heard yet
+        try? await reportUnreportedRollback()
     }
 
     private func remember(_ deployment: ActiveDeployment?) {
@@ -259,6 +300,7 @@ public final class SupervisorGovernor: ObservableObject {
             }
         case "host.approval.request":
             reviewRequests += 1
+            reviewAsked = true
             await refresh()
             return .success(["status": .string("shown")])
         default:

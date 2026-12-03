@@ -4,7 +4,8 @@ import Foundation
 /// Answers the Supervisor's calls into Butler.app (S5). Only `host.model.generate` is served, and only for
 /// `supervise.*` profiles: the evidence bundle goes to the runtime as untrusted data, with product memory context
 /// off (the runtime enforces that too), no tools and no sensitive items. The Supervisor never sees a key; consent,
-/// routing and output validation are the runtime's, exactly as for every other call.
+/// routing and output validation are the runtime's, exactly as for every other call. Butler caps the calls per day
+/// itself (`SupervisorCallBudget`), whatever the Supervisor counts.
 public struct SupervisorHostHandler: Sendable {
     public typealias ConnectionProvider = @Sendable () async throws -> RuntimeConnection
     public static let maxEvidenceBytes = 65_536
@@ -12,10 +13,13 @@ public struct SupervisorHostHandler: Sendable {
 
     private let connection: ConnectionProvider
     private let timeout: Duration
+    private let budget: SupervisorCallBudget
 
-    public init(connection: @escaping ConnectionProvider, timeout: Duration = .seconds(150)) {
+    public init(connection: @escaping ConnectionProvider, timeout: Duration = .seconds(150),
+                budget: SupervisorCallBudget = SupervisorCallBudget()) {
         self.connection = connection
         self.timeout = timeout
+        self.budget = budget
     }
 
     public func handle(method: String, params: [String: JSONValue]) async -> Result<[String: JSONValue], SupervisorProtocolError> {
@@ -29,6 +33,9 @@ public struct SupervisorHostHandler: Sendable {
               bundle.count <= Self.maxEvidenceBytes
         else {
             return .failure(Self.error(.invalidRequest, "host.model.generate params are not valid"))
+        }
+        guard await budget.spend() else {
+            return .failure(Self.error(.budgetExhausted, "today's Supervisor model calls are used up", retryable: true))
         }
         let request = RuntimeModelRequest(
             modelProfile: profile, messages: [.user(String(decoding: bundle, as: UTF8.self))], responseSchema: schema,

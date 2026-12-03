@@ -1,6 +1,7 @@
 """Post-promotion monitoring (S7): did the promoted bundle stay within the guardrails fixed when it was approved?
 
-The guardrails come from the pinned policy for the proposal's approval class; the Supervisor cannot change them.
+The guardrails are the pinned policy's for the proposal's approval class as they stood when the person approved
+(kept with the approval, ADR-0022); a later policy change does not move them, and the Supervisor cannot change them.
 The window after the deployment is compared with the same number of turns before it. A breach is audited once and,
 where the mode allows `request_rollback`, Butler.app is asked to roll back (it was pre-authorised at approval);
 Swift performs the rollback and records it. A full window without a breach accepts the promotion.
@@ -98,7 +99,7 @@ class Monitor:
         else:
             query = query.where(table.c.occurred_at_us < before_us).order_by(table.c.occurred_at_us.desc())
         out, calls = [], 0
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             for row in connection.execute(query):
                 if row.event_type == "model.call":
                     if calls == turns:
@@ -113,7 +114,7 @@ class Monitor:
         proposal = self._governance.proposals.latest(promotion.proposal_id or "") if promotion else None
         if promotion is None or proposal is None or proposal.status != "monitoring":
             return Verdict("none")
-        rules = self._policy.guardrails(proposal.approval_class)
+        rules = self._governance.guardrails_for(promotion.approval_id, proposal.approval_class)
         window = max((r.window_turns for r in rules), default=50)
         deployed_us = to_us(promotion.deployed_at)
         after = self._events(deployed_us, None, window)
@@ -140,7 +141,7 @@ class Monitor:
     def _breach(self, deployment_id: str, rule: GuardrailSpec, observed: float, window: int) -> Verdict:
         """The breach is audited once. The rollback is asked for on every check until Butler.app accepts it, so a
         request lost to a busy or restarting host is retried while the promotion is still being monitored."""
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             if not self._audited(connection, BREACH_ACTION, deployment_id):
                 reason = f"{rule.metric} {rule.comparator} {rule.threshold}"
                 self._audit(connection, BREACH_ACTION, deployment_id, reason)
@@ -155,7 +156,7 @@ class Monitor:
             except HostCallError:
                 requested = False
             if requested:
-                with self._store.engine.begin() as connection:
+                with self._store.begin() as connection:
                     if not self._audited(connection, ROLLBACK_REQUESTED_ACTION, deployment_id):
                         self._audit(connection, ROLLBACK_REQUESTED_ACTION, deployment_id, "accepted by Butler.app")
         return Verdict("breach", deployment_id, rule.metric, observed, rule.threshold, window, requested)
