@@ -12,12 +12,15 @@ import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, get_args
+from typing import TYPE_CHECKING, Any, get_args
 
 from butler_runtime.api.errors import ErrorCode, RuntimeFault
 from butler_runtime.api.messages import ModelCapabilities, ModelRequest
 from butler_runtime.providers.base import CallContext, CapabilityRegistry, CredentialSupplier, Effort, ModelProvider
 from butler_runtime.runtime.complexity import Decision, Tier, classify
+
+if TYPE_CHECKING:
+    from butler_runtime.runtime.behaviour import Behaviour
 
 _EFFORTS = frozenset(get_args(Effort))
 
@@ -146,6 +149,12 @@ class ModelRouter:
     registry: CapabilityRegistry
     tiers: Tiers = field(default_factory=lambda: DEFAULT_TIERS)
     enabled: frozenset[str] | None = None  # None: every registered provider
+    behaviour: Behaviour | None = None  # the behaviour bundle in force; None: the built-in defaults
+
+    def active_behaviour(self) -> Behaviour:
+        from butler_runtime.runtime.behaviour import default_behaviour
+
+        return self.behaviour or default_behaviour()
 
     def __post_init__(self) -> None:
         self.profiles = dict(self.profiles)

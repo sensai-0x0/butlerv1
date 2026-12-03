@@ -19,6 +19,7 @@ from butler_runtime.observability.tracing import LangSmithSettings, TraceSink
 from butler_runtime.providers.base import CapabilityRegistry, ModelProvider
 from butler_runtime.providers.fake import FakeProvider
 from butler_runtime.providers.traced import TracedProvider
+from butler_runtime.runtime.behaviour import load as load_behaviour
 from butler_runtime.runtime.complexity import Tier
 from butler_runtime.runtime.model_router import (
     DEFAULT_PROFILES,
@@ -44,6 +45,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--fast-provider", choices=("anthropic", "gemini"), default="anthropic",
                         help="which provider serves the fast tier first (Haiku or Gemini Flash)")
     parser.add_argument("--profiles", type=Path, help="JSON file of named model profiles")
+    parser.add_argument("--bundle", type=Path,
+                        help="canonical behaviour bundle approved in Butler.app (ADR-0022); excludes --profiles")
     parser.add_argument("--fake-delay-ms", type=int, default=0, help="fake provider: delay between chunks")
     tracing = parser.add_argument_group("LangSmith tracing (developer builds only, off by default; ADR-0018)")
     tracing.add_argument("--langsmith-project", help="enable tracing into this LangSmith project")
@@ -105,13 +108,21 @@ def build_router(args: argparse.Namespace, sink: TraceSink | None = None) -> Mod
             raise ValueError(f"unknown or empty --providers: {unknown or names}")
         providers = _cloud_providers(names)
         tiers = prefer_fast_provider(DEFAULT_TIERS, args.fast_provider)
+    behaviour = None
+    if args.bundle is not None:
+        if args.profiles is not None:
+            raise ValueError("--bundle and --profiles cannot be combined")
+        behaviour = load_behaviour(args.bundle)
+        profiles = {**profiles, **behaviour.profiles}  # profiles added after the bundle was approved keep defaults
+        if args.provider != "fake":  # the fake provider keeps its own tiers, so experiments stay offline
+            tiers = prefer_fast_provider(behaviour.tiers, args.fast_provider)
     if args.profiles is not None:
         loaded_profiles, loaded_tiers = load_profiles(args.profiles)
         profiles = loaded_profiles
         tiers = loaded_tiers or tiers
     if sink is not None:
         providers = {name: TracedProvider(provider, sink) for name, provider in providers.items()}
-    return ModelRouter(profiles, CapabilityRegistry(providers), tiers=tiers)
+    return ModelRouter(profiles, CapabilityRegistry(providers), tiers=tiers, behaviour=behaviour)
 
 
 def prewarm(module: str) -> None:

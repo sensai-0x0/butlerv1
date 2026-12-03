@@ -79,7 +79,7 @@ def test_methods_need_hello_and_later_phases_say_so(server: SupervisorServer) ->
     _, replies = run(server, request("s", "supervisor.status"), hello(),
                      request("r", "supervisor.reflect", {"scope": "session", "scope_id": "x"}),
                      request("rb", "supervisor.reflect", {"scope": "workflow"}),
-                     request("l", "supervisor.proposals.list", {}),
+                     request("l", "supervisor.approval.record", {}),
                      request("i", "supervisor.ingest", {"events": []}),
                      request("p", "supervisor.status", {"unexpected": 1}))
     errors = {r["in_reply_to"]: r.get("error", {}).get("code") for r in replies}

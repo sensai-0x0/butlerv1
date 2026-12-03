@@ -19,9 +19,11 @@ from butler_supervisor.application.detectors import CheckResult, run_checks
 from butler_supervisor.application.evidence import EventView, EvidenceBundle, session_events
 from butler_supervisor.application.findings import FindingBook
 from butler_supervisor.application.grounding import OUTPUT_SCHEMA, Grounded, ground
+from butler_supervisor.application.improve import Improver
 from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.domain.memory import MemoryType, SourceRecord, SupervisorMemoryRecord
 from butler_supervisor.domain.primitives import ActorType, Claim, EpistemicStatus
+from butler_supervisor.domain.proposals import ImprovementProposal
 from butler_supervisor.domain.reflections import Finding, Reflection
 from butler_supervisor.storage.audit import AuditLog
 from butler_supervisor.storage.clock import Clock, from_us, system_clock, to_us
@@ -51,6 +53,7 @@ class ReflectionOutcome:
     findings: tuple[Finding, ...] = ()
     grounding: Grounded | None = None
     checks: tuple[CheckResult, ...] = ()
+    proposals: tuple[ImprovementProposal, ...] = ()
 
 
 class Reflector:
@@ -126,7 +129,9 @@ class Reflector:
         book = FindingBook(self._store, self._records)
         findings = tuple(f for c in checks if (f := book.record(c, reflection_id, bundle.events, versions, now)))
         self._records.save(_episodic_memory(reflection, findings), correlation_id=session_id)
-        return ReflectionOutcome(ReflectResult(reflection_id=reflection_id), reflection, findings, grounded, checks)
+        proposals = Improver(self._store, self._policy, self._mode, self._clock).after_reflection(findings)
+        return ReflectionOutcome(ReflectResult(reflection_id=reflection_id), reflection, findings, grounded, checks,
+                                 proposals)
 
     def _prior_knowledge(self, checks: tuple[CheckResult, ...]) -> tuple[dict[str, Any], ...]:
         """What the Supervisor already believes about these patterns (its own memory, never product memory)."""

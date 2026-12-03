@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14,<2",
+    "butler-runtime",  # replay experiments and the baseline bundle (S6); never the other way round
     "cryptography>=43",
     "pydantic>=2.9,<3",
     "sqlalchemy>=2.0.36,<3",
@@ -16,6 +17,7 @@ butler-supervisor = "butler_supervisor.cli:main"
 butler-supervisor-serve = "butler_supervisor.cli:serve"
 butler-supervisor-schemas = "butler_supervisor.schema_export:main"
 butler-supervisor-eval = "butler_supervisor.evaluation.reflection_eval:main"
+butler-supervisor-datasets = "butler_supervisor.evaluation.datasets:main"
 
 [dependency-groups]
 dev = [
@@ -24,6 +26,9 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.8",
 ]
+
+[tool.uv.sources]
+butler-runtime = { path = "..", editable = true }
 
 [build-system]
 requires = ["hatchling>=1.25"]

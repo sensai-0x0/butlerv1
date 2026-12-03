@@ -44,16 +44,17 @@ def _first(tiers: tuple[SearchableMemoryTier, ...], tier: SearchableMemoryTier) 
 
 
 def plan(request: ModelRequest, family_tiers: dict[str, tuple[SearchableMemoryTier, ...]] | None = None,
-         per_tier: int = DEFAULT_PER_TIER) -> RetrievalPlan:
+         per_tier: int = DEFAULT_PER_TIER, *, procedural_cues: bool = True,
+         episodic_cues: bool = True) -> RetrievalPlan:
     table = family_tiers or DEFAULT_FAMILY_TIERS
     family = request.model_profile.split(".", 1)[0]
     tiers = table.get(family, FALLBACK_TIERS)
     reasons = [f"family:{family}" if family in table else "family:fallback"]
     question = _question(request)
-    if _EPISODIC.search(question):
+    if episodic_cues and _EPISODIC.search(question):
         tiers = _first(tiers, "episodic")
         reasons.append("cue:episodic")
-    if _PROCEDURAL.search(question):  # applied last, so "how did we usually…" puts procedures first
+    if procedural_cues and _PROCEDURAL.search(question):  # applied last, so "how did we usually…" puts procedures first
         tiers = _first(tiers, "procedural")
         reasons.append("cue:procedural")
     return RetrievalPlan(tiers=tiers[:3], per_tier=per_tier, reasons=tuple(reasons))
