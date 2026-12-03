@@ -1,0 +1,54 @@
+---
+title: Supervisor memory — governed records and three loops on each prune
+status: planned (awaiting coordination with the Supervisor session)
+decided: 2026-12-03
+---
+
+# Supervisor memory: governed records and three loops
+
+## Decisions (user, 2026-12-03)
+1. Supervisor observations and memory changes stay in **`supervisor.sqlite`**, governed the way engineering memory is: typed records, typed links, a hypothesis lifecycle, append-and-supersede, an audit trail, and changes to approved memory only after a person approves (Touch ID, through Swift). ADR-0020/0023 separation is kept.
+2. The Supervisor gets **its own three loops** (fast, session, phase). It never touches engineering memory or product memory.
+3. Each loop knows its **periodicity**. Every prune runs the loops that are **due** and reports the ones skipped and when they are next due.
+
+## What already exists (S4)
+- `supervisor_memory`, revisioned (append and supersede), with six types and `epistemic_status`; `findings`, `reflections`, `evidence_records`; evidence links for findings and proposals only.
+- Append-only triggers; deletion only through governed retention (`storage/retention.py::purge_events`, 180 days) under the maintenance flag; a hash-chained `audit_events`.
+- `improvement_proposals` → signed `approval_decisions` (Touch ID or password, bound to the diff hash). The approval class **`memory.lifecycle`** already exists for "superseding or expiring an approved lesson; reclassifying its tier".
+
+## Gaps against engineering memory
+| Engineering memory has | Supervisor memory lacks |
+|---|---|
+| Typed links between any records (evidence for/against, supersedes, promoted to, derived from) | Links only from findings and proposals to evidence |
+| Hypothesis lifecycle (open → investigating → supported/refuted → promoted/rejected; expiry) | Epistemic status only; no lifecycle state |
+| Loops with cadence (ADR-0013) | No loops; prune deletes events only |
+| Integrity checks and memory eval | Audit-chain verification only |
+| Every change to approved memory goes through a reviewer | `memory.lifecycle` exists in policy but nothing applies it |
+
+## Phases
+| # | Phase | Contents |
+|---|---|---|
+| 1 | Loop model | `domain/loops.py`: `MemoryLoop` (fast, session, phase); `LoopSpec` (period, trigger, what it reads and writes); `LoopRun`; pure `due_loops(now, last_runs, ended_sessions, milestone)`. Defaults: fast on every prune; session when at least one session ended since its last run; phase after 7 days or at a milestone marker. Constants, not `policy.json` (human-owned). |
+| 2 | Storage v2 | New migration and `schema_v2` (v1 stays frozen): `loop_runs` (append-only, permanent, audited); `memory_links` (typed, allowed pairs enforced); `lifecycle` on `supervisor_memory` revisions. |
+| 3 | Prune cycle | `maintain(store, now)`: governed retention, then the due loops, in audited steps; returns ran, skipped and next due. `butler-supervisor maintain` for Butler.app's schedule. |
+| 4 | Loop work (deterministic, no model) | **Fast**: new findings become hypothesis memory (deduplicated by signature, with expiry and evidence links). **Session**: per ended session, evidence moves hypotheses to supported or refuted (a new revision; never an edit). **Phase**: expire overdue hypotheses, find duplicates and contradictions, and draft `memory.lifecycle` proposals to promote, supersede or expire. Model-written reflection stays S5. |
+| 5 | Governed changes | Approved memory changes only by applying an approved `memory.lifecycle` proposal: verify the signed decision and diff hash, write the new revision and its `supersedes` link, and audit. The Supervisor never self-approves. |
+| 6 | Checks and eval | `butler-supervisor check`: overdue hypotheses, dangling links, promoted memory without an approval, audit chain. Deterministic eval cases for each loop. |
+| 7 | ADR and docs | ADR (Proposed) extending ADR-0023; the Supervisor's `AGENTS.md`, `docs/supervisor/SUPERVISOR.md`, `.agents/rules/supervisor.md`, `butlers-memory.md` §6. |
+
+## Coordination (open)
+The Supervisor session owns `core/intelligence/supervisor/`, and its S5 (finding lifecycle) and S7 (governance) overlap phases 2, 4 and 5. To agree before editing:
+- which migration revision each of us takes (v1 is frozen; `0002` is next);
+- whether the hypothesis lifecycle here and S5's finding lifecycle share state names;
+- who builds which phase.
+
+## Progress
+| Phase | Status | Commit |
+|---|---|---|
+| 1 | pending | |
+| 2 | pending | |
+| 3 | pending | |
+| 4 | pending | |
+| 5 | pending | |
+| 6 | pending | |
+| 7 | pending | |
