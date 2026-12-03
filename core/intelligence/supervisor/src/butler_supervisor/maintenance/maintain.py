@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import func, select
 
@@ -26,6 +27,15 @@ RETENTION_DAYS = 180  # charter: events 180 days
 
 
 @dataclass(frozen=True)
+class MemAgentHost:
+    """What the mem_agent needs to call a model: Butler.app's host call, the policy and the current mode."""
+
+    host_call: Callable[[str, dict[str, Any]], dict[str, Any]]
+    policy: Any  # application.policy.SupervisorPolicy
+    mode: str
+
+
+@dataclass(frozen=True)
 class LoopContext:
     store: Store
     clock: Clock
@@ -34,6 +44,7 @@ class LoopContext:
     records: RecordStore
     links: MemoryLinks
     since_us: int | None  # this loop's last completed run, if any
+    host: MemAgentHost | None = None  # None (CLI, dev): no model calls; the deterministic work still runs
 
 
 LoopFn = Callable[[LoopContext], Mapping[str, int]]
@@ -76,12 +87,14 @@ def _default_loops() -> dict[MemoryLoop, LoopFn]:
     return dict(LOOP_FUNCTIONS)
 
 
-def _run(store: Store, clock: Clock, due: LoopDue, fn: LoopFn, since_us: int | None) -> LoopRunRecord:
+def _run(store: Store, clock: Clock, due: LoopDue, fn: LoopFn, since_us: int | None,
+         host: MemAgentHost | None = None) -> LoopRunRecord:
     started = clock()
     record = LoopRunRecord(loop=due.loop, status="completed", reason=due.reason, started_at_us=started,
                            finished_at_us=started)
     context = LoopContext(store=store, clock=clock, now_us=started, run_id=record.run_id,
-                          records=RecordStore(store, clock), links=MemoryLinks(store, clock), since_us=since_us)
+                          records=RecordStore(store, clock), links=MemoryLinks(store, clock), since_us=since_us,
+                          host=host)
     try:
         counts = dict(fn(context))
     except Exception as error:  # recorded, never re-raised: one loop's fault must not stop the prune
@@ -98,7 +111,9 @@ def maintain(
     retention_days: int = RETENTION_DAYS,
     milestone: bool = False,
     loops: Mapping[MemoryLoop, LoopFn] | None = None,
+    host: MemAgentHost | None = None,
 ) -> MaintenanceReport:
+    """One prune. With `host`, the phase epoch also runs the mem_agent (model calls through Butler.app)."""
     functions = _default_loops() if loops is None else loops
     now_us = clock()
     purged = purge_events(store, retention_days, clock)
@@ -110,7 +125,7 @@ def maintain(
     for due in plan:
         fn = functions.get(due.loop)
         if due.due and fn is not None:
-            record = _run(store, clock, due, fn, last.get(due.loop))
+            record = _run(store, clock, due, fn, last.get(due.loop), host)
         else:
             reason = due.reason if fn is not None else "no loop function installed"
             record = LoopRunRecord(loop=due.loop, status="skipped", reason=reason, started_at_us=now_us,

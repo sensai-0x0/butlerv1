@@ -151,5 +151,11 @@ def run_phase(ctx: LoopContext) -> dict[str, int]:
     expired = sum(1 for (a, _), (b, _) in zip(before, rows, strict=True) if a is not b)
     duplicates, contradictions = _relate(ctx, rows)
     live = [r for r in rows if r[0].effective_lifecycle not in GONE]  # refuted rows may still be retired
-    return {"expired": expired, "duplicates": len(duplicates), "contradictions": contradictions,
-            "proposed": _proposals(ctx, live, duplicates)}
+    counts = {"expired": expired, "duplicates": len(duplicates), "contradictions": contradictions,
+              "proposed": _proposals(ctx, live, duplicates)}
+    if ctx.host is None:
+        return counts
+    from butler_supervisor.maintenance.mem_agent import run_mem_agent  # model work only with a host
+
+    review = run_mem_agent(ctx)
+    return counts | {k: v + counts.get(k, 0) if k == "proposed" else v for k, v in review.items()}
