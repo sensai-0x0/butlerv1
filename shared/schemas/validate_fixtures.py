@@ -21,7 +21,10 @@ schemas.update({f"{p.parent.name}/{p.name}": json.loads(p.read_text())
 # since its $id and the payload $refs are location-independent.
 schemas["BridgeEnvelope.schema.json"] = json.loads((bridge_dir / "envelope.schema.json").read_text())
 # Bridge payloads are referenced from the envelope's allOf by $id (".../schemas/bridge/<Type>.schema.json").
-payloads = [json.loads(p.read_text()) for p in (bridge_dir / "payloads").glob("*.schema.json")]
+payload_files = sorted((bridge_dir / "payloads").glob("*.schema.json"))
+payloads = [json.loads(p.read_text()) for p in payload_files]
+# Payload schemas are also addressable as "bridge/<Type>.schema.json" for payload-level fixture sets.
+schemas.update({f"bridge/{p.name}": json.loads(p.read_text()) for p in payload_files})
 registry = Registry().with_resources(
     [(s["$id"], Resource.from_contents(s)) for s in schemas.values()] +
     [(name, Resource.from_contents(s)) for name, s in schemas.items()] +
@@ -29,22 +32,22 @@ registry = Registry().with_resources(
 )
 
 
-def check(schema_name: str, fixtures: pathlib.Path) -> int:
+def check(schema_name: str, fixtures: pathlib.Path, kinds: tuple[str, ...] = ("valid", "invalid")) -> int:
     v = Draft202012Validator(schemas[schema_name], registry=registry)
     bad = 0
-    for kind in ("valid", "invalid"):
+    for kind in kinds:
         for f in sorted((fixtures / kind).glob("*.json")):
             ok = not list(v.iter_errors(json.loads(f.read_text())))
-            if ok != (kind == "valid"):
+            if ok != (kind == "valid"):  # invalid and invalid-payload must both fail
                 bad += 1
                 print(f"MISMATCH {fixtures.relative_to(repo)}/{kind}/{f.name}")
     return bad
 
 
 bad = (
-    check("BridgeEnvelope.schema.json", bridge_dir / "fixtures")
-    + check("WorkflowDraft.schema.json", schemas_dir / "fixtures/workflow-draft")
-    + check("WorkflowDraftAck.schema.json", schemas_dir / "fixtures/workflow-draft-ack")
+    check("BridgeEnvelope.schema.json", bridge_dir / "fixtures", ("valid", "invalid", "invalid-payload"))
+    + check("bridge/WorkflowDraft.schema.json", bridge_dir / "fixtures/workflow-draft")
+    + check("bridge/WorkflowDraftAck.schema.json", bridge_dir / "fixtures/workflow-draft-ack")
     + check("GoalBlueprint.schema.json", schemas_dir / "fixtures/goal-blueprint")
     + check("GoalInstance.schema.json", schemas_dir / "fixtures/goal-instance")
     + check("runtime/RuntimeEnvelope.schema.json", schemas_dir / "fixtures/runtime")

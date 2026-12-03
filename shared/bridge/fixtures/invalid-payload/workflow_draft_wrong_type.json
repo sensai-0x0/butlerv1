@@ -1,0 +1,44 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_workflow_draft",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "workflow_draft",
+  "payload": {
+    "draftId": "fx_draft_1",
+    "name": "PR review handoff",
+    "createdAtMs": "1764633600000",
+    "steps": [
+      {
+        "stepId": "s1",
+        "at": 1764633500000,
+        "kind": "visit",
+        "site": "GitHub",
+        "path": "/:owner/:repo/pull/:id"
+      },
+      {
+        "stepId": "s2",
+        "at": 1764633520000,
+        "kind": "click",
+        "site": "GitHub",
+        "path": "/:owner/:repo/pull/:id/files",
+        "target": "button"
+      },
+      {
+        "stepId": "s3",
+        "at": 1764633560000,
+        "kind": "switch-tab",
+        "site": "Linear",
+        "path": "/:id/issue/:id"
+      },
+      {
+        "stepId": "s4",
+        "at": 1764633590000,
+        "kind": "switch-window",
+        "site": "Another site",
+        "path": null
+      }
+    ]
+  }
+}
