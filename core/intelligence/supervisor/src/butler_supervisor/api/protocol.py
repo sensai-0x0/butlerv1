@@ -23,7 +23,7 @@ BASE64_32_BYTES = r"^[A-Za-z0-9+/]{43}=$"
 SupervisorMethod = Literal[
     "supervisor.hello", "supervisor.ingest", "supervisor.status", "supervisor.reflect", "supervisor.proposals.list",
     "supervisor.proposal.show", "supervisor.experiment.run", "supervisor.approval.record",
-    "supervisor.deployment.record", "supervisor.shutdown",
+    "supervisor.deployment.record", "supervisor.memory.apply", "supervisor.bundle.get", "supervisor.shutdown",
     "host.model.generate", "host.approval.request", "host.rollback.request",
 ]
 Mode = Literal["observe", "reflect", "experiment", "governed_improvement"]
@@ -156,6 +156,36 @@ class DeploymentRecordParams(StrictModel):
     deployment: DeploymentRecord
 
 
+class GovernanceResult(StrictModel):
+    """Where the proposal stands after a recorded approval or deployment (S7)."""
+
+    proposal_id: Id | None = None
+    status: ProposalStatus | None = None
+
+
+class MemoryApplyParams(StrictModel):
+    proposal_id: Id
+
+
+class MemoryApplyResult(StrictModel):
+    """Refusals (and \"already applied\") are results with a reason, not errors, so the sheet can show them."""
+
+    proposal_id: Id
+    applied: bool
+    reason: str = Field(min_length=1, max_length=200)
+
+
+class BundleGetParams(StrictModel):
+    bundle_version: Sha256
+
+
+class BundleGetResult(StrictModel):
+    """The exact canonical bytes; Butler.app re-hashes them and the runtime re-checks them before use."""
+
+    bundle_version: Sha256
+    canonical_b64: str = Field(min_length=4, max_length=1_000_000)
+
+
 class Ok(StrictModel):
     ok: Literal[True] = True
 
@@ -219,8 +249,10 @@ METHOD_MODELS: dict[str, tuple[type[StrictModel] | None, type[StrictModel]]] = {
     "supervisor.proposals.list": (ProposalsListParams, ProposalsListResult),
     "supervisor.proposal.show": (ProposalShowParams, ProposalShowResult),
     "supervisor.experiment.run": (ExperimentRunParams, ExperimentRunResult),
-    "supervisor.approval.record": (ApprovalRecordParams, Ok),
-    "supervisor.deployment.record": (DeploymentRecordParams, Ok),
+    "supervisor.approval.record": (ApprovalRecordParams, GovernanceResult),
+    "supervisor.deployment.record": (DeploymentRecordParams, GovernanceResult),
+    "supervisor.memory.apply": (MemoryApplyParams, MemoryApplyResult),
+    "supervisor.bundle.get": (BundleGetParams, BundleGetResult),
     "supervisor.shutdown": (None, Ok),
     "host.model.generate": (HostModelGenerateParams, HostModelGenerateResult),
     "host.approval.request": (HostApprovalRequestParams, HostApprovalRequestResult),

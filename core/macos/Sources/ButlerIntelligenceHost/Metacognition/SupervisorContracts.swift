@@ -382,6 +382,29 @@ public struct SupervisorDeploymentRecord: Codable, Sendable, Equatable {
     public var healthStatus: String
     public var rollbackTarget: String
     public var rollbackStatus: String?
+
+    /// A promotion (trigger approval) or a rollback (guardrail or manual); Butler.app is always the deployer.
+    public init(deploymentId: String, workspaceId: String, proposalId: String?, proposalVersion: Int?,
+                approvalId: String?, approvedDiffHash: String?, action: String, trigger: String,
+                previousVersion: String, deployedVersion: String, deployedAt: String, healthStatus: String,
+                rollbackTarget: String, rollbackStatus: String? = nil) {
+        self.deploymentId = deploymentId
+        self.workspaceId = workspaceId
+        self.proposalId = proposalId
+        self.proposalVersion = proposalVersion
+        self.approvalId = approvalId
+        self.approvedDiffHash = approvedDiffHash
+        self.action = action
+        self.trigger = trigger
+        self.environment = "local"
+        self.previousVersion = previousVersion
+        self.deployedVersion = deployedVersion
+        self.deployedBy = "butler_app"
+        self.deployedAt = deployedAt
+        self.healthStatus = healthStatus
+        self.rollbackTarget = rollbackTarget
+        self.rollbackStatus = rollbackStatus
+    }
 }
 
 // MARK: - Stdio envelope
@@ -395,6 +418,12 @@ public struct SupervisorProtocolError: Codable, Sendable, Equatable {
     public var code: Code
     public var message: String
     public var retryable: Bool
+
+    public init(code: Code, message: String, retryable: Bool = false) {
+        self.code = code
+        self.message = message
+        self.retryable = retryable
+    }
 }
 
 public struct SupervisorEnvelope: Codable, Sendable, Equatable {
@@ -403,7 +432,8 @@ public struct SupervisorEnvelope: Codable, Sendable, Equatable {
     public static let methods: Set<String> = [
         "supervisor.hello", "supervisor.ingest", "supervisor.status", "supervisor.reflect",
         "supervisor.proposals.list", "supervisor.proposal.show", "supervisor.experiment.run",
-        "supervisor.approval.record", "supervisor.deployment.record", "supervisor.shutdown",
+        "supervisor.approval.record", "supervisor.deployment.record", "supervisor.memory.apply",
+        "supervisor.bundle.get", "supervisor.shutdown",
         "host.model.generate", "host.approval.request", "host.rollback.request",
     ]
 

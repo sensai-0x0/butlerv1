@@ -31,6 +31,12 @@ struct SupervisorSettingsCard: View {
                 }
                 .toggleStyle(.switch)
                 .accessibilityHint(ButlerCopy.supervisorExplainer)
+                Picker(ButlerCopy.supervisorModeLabel, selection: $supervisor.autonomy) {
+                    Text(ButlerCopy.supervisorModeReflect).tag(SupervisorController.Autonomy.reflect)
+                    Text(ButlerCopy.supervisorModeExperiment).tag(SupervisorController.Autonomy.experiment)
+                    Text(ButlerCopy.supervisorModeGoverned).tag(SupervisorController.Autonomy.governed)
+                }
+                .disabled(!supervisor.enabled)
                 Text(statusText)
                     .font(ButlerStyle.caption)
                     .foregroundStyle(ButlerStyle.textSecondary)

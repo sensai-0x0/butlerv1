@@ -2,7 +2,7 @@
 
 The Supervisor is Butler's metacognition for its in-app AI: it watches **how** Butler's answers are produced, works out what could be better, and proposes changes that **a person approves**. It never sees what the person asked, what Butler answered, or anything in their memory, and it can never change Butler by itself.
 
-This page describes the function as built (S0–S6) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
+This page describes the function as built (S0–S7) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
 
 ## 1. Three layers and one authority
 
@@ -199,17 +199,75 @@ The datasets the Supervisor is judged by are **protected**. `evaluation/manifest
 
 Memory lifecycle proposals (retiring, restructuring or promoting the Supervisor's own memory) come from the memory loops. See [MEMORY-LOOPS.md](MEMORY-LOOPS.md) (ADR-0027).
 
-## 7. What comes next
+## 7. Governance: approval, promotion, monitoring and rollback (S7, shipped)
+
+The Supervisor proposes and verifies. Only Butler.app decides and acts, and only with the person present.
+
+### What the person sees
+
+Settings → Supervisor lists the changes waiting for approval. Each one opens a review sheet showing:
+- what Butler noticed;
+- the exact change;
+- the findings behind it, with their epistemic status and confidence;
+- what the replay test showed, metric by metric;
+- the risks and the rollback plan.
+
+The person can **Approve**, **Reject** or **Ask for changes**, or close the sheet. A bundle change without a passing test cannot be approved, and repo proposals are never approved in the app.
+
+The same card picks **what the Supervisor may do**:
+- **review and suggest** (the default);
+- **also test its suggestions** (`experiment`);
+- **also undo approved changes that make answers worse** (`governed_improvement`).
+
+### Approving
+
+1. **Authentication.** Butler asks for Touch ID or the Mac password (LocalAuthentication).
+2. **Signing.** It builds an `ApprovalDecision`: the proposal, its version and diff hash, the decision, whole-second timestamps and a 24-hour expiry. It signs the canonical JSON with the Ed25519 key in its Keychain. The Supervisor holds only the public half, sent at `supervisor.hello`. `signing_key_id` is the SHA-256 of that public key.
+3. **Verification.** The Supervisor (`supervisor.approval.record`) checks that:
+   - the decision is about this exact proposal version and diff;
+   - the key is the one announced at hello;
+   - the signature verifies;
+   - the decision is valid now and for no longer than the policy allows;
+   - the proposal is waiting for a decision.
+
+   It then moves the proposal: approved, rejected, or back to proposed when changes are asked for.
+
+A test signs in Swift and verifies with the real Python contract. It proves the canonical bytes are identical, including non-ASCII text, which is normalised to NFC before signing.
+
+### Promoting a bundle
+
+Butler fetches the candidate's and the current bundle's canonical bytes (`supervisor.bundle.get`) and re-hashes them. The hash is the identity, and the Supervisor is not trusted. It then:
+1. writes both bundles to `~/Library/Application Support/Butler/Bundles/<version>.json` (owner-only);
+2. restarts the runtime with `--bundle`;
+3. records a `DeploymentRecord` (`supervisor.deployment.record`).
+
+The Supervisor refuses a promotion without:
+- the recorded approval;
+- an experiment that passed for the same proposal version and diff;
+- the approved candidate as the deployed version;
+- the bundle actually active as the starting point.
+
+If the restart or the record fails, Butler goes back to the previous bundle. It never runs a bundle the Supervisor has not recorded. The proposal moves approved → staged → promoted → monitoring, and the bundle survives a relaunch.
+
+Memory lifecycle proposals need no test. Once approved, `supervisor.memory.apply` applies them through the memory loops ([MEMORY-LOOPS.md](MEMORY-LOOPS.md)) and they are accepted.
+
+### Monitoring and rollback
+
+After each ingest the Supervisor compares the turns since the promotion with the same number before it, against the guardrails the policy fixes for the approval class. Examples: error rate, p95 time to first token, cost per turn, retry rate. The Supervisor cannot change those guardrails.
+- **No breach** over a full window (50 turns): the promotion is **accepted**.
+- **Breach:** it is audited once. In `governed_improvement` mode the Supervisor asks Butler to roll back (`host.rollback.request`). Rollback was authorised with the approval, so it doesn't ask the person again. Butler restores the previous bundle, restarts the runtime and records the rollback; the proposal is **rolled back**.
+- **Lower modes:** the breach is recorded, and the person can undo the change from the Supervisor card at any time.
+
+## 8. What comes next
 
 | Phase | Function |
 |---|---|
-| S7 Governance | A review sheet, Touch ID or Mac password, an Ed25519 signature bound to the proposal version and diff hash; promotion restarts the runtime on the new bundle; guardrail breaches roll back automatically |
 | S8 Repo review | `butler-supervisor` CLI and a read-only architecture audit on pushes to `main` that writes proposals, never code |
 | S9 Acceptance | One end-to-end run from observation to rollback and restore, with no unapproved write anywhere |
 
 New prompt text, agents and skills are never promoted in the app; they become repository proposals that a person reviews.
 
-## 8. Running it
+## 9. Running it
 
 ```sh
 cd core/intelligence/supervisor

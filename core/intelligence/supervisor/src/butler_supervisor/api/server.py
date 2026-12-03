@@ -27,10 +27,13 @@ from butler_supervisor.api.framing import FrameError, read_frame, write_frame
 from butler_supervisor.api.protocol import (
     METHOD_MODELS,
     PROTOCOL_VERSION,
+    BundleGetResult,
     ExperimentRunResult,
+    GovernanceResult,
     HelloParams,
     HelloResult,
     IngestResult,
+    MemoryApplyResult,
     ProposalShowResult,
     ProposalsListResult,
     ProposalSummary,
@@ -40,11 +43,15 @@ from butler_supervisor.api.protocol import (
     SupervisorEnvelope,
 )
 from butler_supervisor.application.experiments import ExperimentError, ExperimentRunner
+from butler_supervisor.application.governance import Governance, GovernanceError
 from butler_supervisor.application.improve import Improver
+from butler_supervisor.application.monitor import Monitor
 from butler_supervisor.application.policy import SupervisorPolicy
+from butler_supervisor.application.proposals import TransitionError
 from butler_supervisor.application.reflect import HostCallError, Reflector
 from butler_supervisor.application.triggers import due_sessions
 from butler_supervisor.domain.reflections import Finding
+from butler_supervisor.maintenance.apply import apply_approved
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.clock import Clock, system_clock
 from butler_supervisor.storage.database import Store, StoreError, open_store
@@ -53,7 +60,7 @@ from butler_supervisor.storage.records import RecordStore
 from butler_supervisor.storage.schema import TABLES
 
 MAX_EVENTS_PER_BATCH = 100
-LATER_PHASES = {"supervisor.approval.record", "supervisor.deployment.record"}
+LATER_PHASES: set[str] = set()
 OPEN_FINDING_STATUSES = ("identified", "investigating", "substantiated")
 
 
@@ -67,6 +74,7 @@ class MethodError(Exception):
 class Session:
     store: Store
     mode: str
+    approval_key: bytes = b""  # Butler.app's Ed25519 public key: verify approvals, never create them
 
 
 class SupervisorServer:
@@ -86,6 +94,9 @@ class SupervisorServer:
             "supervisor.status": self._status, "supervisor.reflect": self._reflect,
             "supervisor.proposals.list": self._proposals_list, "supervisor.proposal.show": self._proposal_show,
             "supervisor.experiment.run": self._experiment_run,
+            "supervisor.approval.record": self._approval_record,
+            "supervisor.deployment.record": self._deployment_record,
+            "supervisor.memory.apply": self._memory_apply, "supervisor.bundle.get": self._bundle_get,
             "supervisor.shutdown": self._shutdown,
         }
 
@@ -209,7 +220,7 @@ class SupervisorServer:
                 raise MethodError("not_allowed", "the policy does not match the hash Butler pinned")
         self.close()
         store = open_store(self.store_dir, base64.b64decode(hello.store_key_b64), hello.workspace_id)
-        self.session = Session(store, hello.mode)
+        self.session = Session(store, hello.mode, base64.b64decode(hello.approval_public_key_b64))
         result = HelloResult(protocol_version=PROTOCOL_VERSION, supervisor_version=__version__,
                              store_revision=migrator.current(store.engine) or "none")
         return result.model_dump(mode="json")
@@ -221,6 +232,8 @@ class SupervisorServer:
             raise MethodError("invalid_request", f"events must be a list of 1..{MAX_EVENTS_PER_BATCH}")
         outcome = EventStore(session.store, self.clock).ingest(events)
         due = due_sessions(session.store, events, self.policy, session.mode, self.clock) if outcome.accepted else ()
+        if outcome.accepted:
+            Monitor(session.store, self.policy, session.mode, self.host_call, self.clock).check()
         return IngestResult(accepted=outcome.accepted, duplicates=outcome.duplicates,
                             dead_lettered=outcome.dead_lettered, reflect_due=due).model_dump(mode="json")
 
@@ -282,6 +295,53 @@ class SupervisorServer:
         except ExperimentError as error:
             raise MethodError("conflict", str(error)) from error
         return ExperimentRunResult(experiment=run).model_dump(mode="json")
+
+    def _governance(self) -> Governance:
+        session = self._require()
+        return Governance(session.store, self.policy, session.approval_key, self.clock)
+
+    def _approval_record(self, params: dict[str, Any]) -> dict[str, Any]:
+        request = self._params("supervisor.approval.record", params)
+        try:
+            proposal = self._governance().record_approval(request.approval)
+        except LookupError as error:
+            raise MethodError("not_found", "no such proposal") from error
+        except (GovernanceError, TransitionError) as error:
+            raise MethodError("not_allowed", str(error)) from error
+        return GovernanceResult(proposal_id=proposal.proposal_id, status=proposal.status).model_dump(mode="json")
+
+    def _deployment_record(self, params: dict[str, Any]) -> dict[str, Any]:
+        request = self._params("supervisor.deployment.record", params)
+        try:
+            proposal = self._governance().record_deployment(request.deployment)
+        except LookupError as error:
+            raise MethodError("not_found", "a bundle the deployment names is unknown") from error
+        except (GovernanceError, TransitionError) as error:
+            raise MethodError("not_allowed", str(error)) from error
+        result = GovernanceResult(proposal_id=proposal.proposal_id if proposal else None,
+                                  status=proposal.status if proposal else None)
+        return result.model_dump(mode="json")
+
+    def _memory_apply(self, params: dict[str, Any]) -> dict[str, Any]:
+        session = self._require()
+        request = self._params("supervisor.memory.apply", params)
+        outcome = apply_approved(session.store, request.proposal_id, session.approval_key, clock=self.clock)
+        if outcome.applied:
+            governance = self._governance()
+            proposal = governance.proposals.latest(request.proposal_id)
+            if proposal is not None and proposal.status == "approved":
+                governance.proposals.save(governance.proposals_transition(proposal, "accepted", actor="supervisor"))
+        return MemoryApplyResult(proposal_id=outcome.proposal_id, applied=outcome.applied,
+                                 reason=outcome.reason[:200] or "none").model_dump(mode="json")
+
+    def _bundle_get(self, params: dict[str, Any]) -> dict[str, Any]:
+        request = self._params("supervisor.bundle.get", params)
+        try:
+            raw = self._governance().bundle_bytes(request.bundle_version)
+        except LookupError as error:
+            raise MethodError("not_found", "no such bundle") from error
+        return BundleGetResult(bundle_version=request.bundle_version,
+                               canonical_b64=base64.b64encode(raw).decode()).model_dump(mode="json")
 
     def _status(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._require()

@@ -320,6 +320,44 @@
       "title": "ApprovalRecordParams",
       "type": "object"
     },
+    "BundleGetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Bundle Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bundle_version"
+      ],
+      "title": "BundleGetParams",
+      "type": "object"
+    },
+    "BundleGetResult": {
+      "additionalProperties": false,
+      "description": "The exact canonical bytes; Butler.app re-hashes them and the runtime re-checks them before use.",
+      "properties": {
+        "bundle_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Bundle Version",
+          "type": "string"
+        },
+        "canonical_b64": {
+          "maxLength": 1000000,
+          "minLength": 4,
+          "title": "Canonical B64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bundle_version",
+        "canonical_b64"
+      ],
+      "title": "BundleGetResult",
+      "type": "object"
+    },
     "ChangeOp": {
       "additionalProperties": false,
       "description": "One RFC 6902-style operation against the baseline bundle (or a lesson record for memory.lifecycle).",
@@ -1482,6 +1520,57 @@
       "title": "GoalDecidedPayload",
       "type": "object"
     },
+    "GovernanceResult": {
+      "additionalProperties": false,
+      "description": "Where the proposal stands after a recorded approval or deployment (S7).",
+      "properties": {
+        "proposal_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposal Id"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "identified",
+                "investigating",
+                "proposed",
+                "awaiting_evaluation",
+                "evaluating",
+                "awaiting_approval",
+                "approved",
+                "staged",
+                "promoted",
+                "monitoring",
+                "accepted",
+                "rejected",
+                "withdrawn",
+                "blocked",
+                "superseded",
+                "rolled_back"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "title": "GovernanceResult",
+      "type": "object"
+    },
     "HelloParams": {
       "additionalProperties": false,
       "properties": {
@@ -2299,6 +2388,49 @@
         "text_length"
       ],
       "title": "LessonDecidedPayload",
+      "type": "object"
+    },
+    "MemoryApplyParams": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id"
+      ],
+      "title": "MemoryApplyParams",
+      "type": "object"
+    },
+    "MemoryApplyResult": {
+      "additionalProperties": false,
+      "description": "Refusals (and \"already applied\") are results with a reason, not errors, so the sheet can show them.",
+      "properties": {
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "applied": {
+          "title": "Applied",
+          "type": "boolean"
+        },
+        "reason": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "applied",
+        "reason"
+      ],
+      "title": "MemoryApplyResult",
       "type": "object"
     },
     "MemorySearchEvent": {
@@ -3332,6 +3464,8 @@
                 "supervisor.experiment.run",
                 "supervisor.approval.record",
                 "supervisor.deployment.record",
+                "supervisor.memory.apply",
+                "supervisor.bundle.get",
                 "supervisor.shutdown",
                 "host.model.generate",
                 "host.approval.request",
@@ -4155,11 +4289,19 @@
     },
     "supervisor.approval.record": {
       "params": "ApprovalRecordParams",
-      "result": "Ok"
+      "result": "GovernanceResult"
     },
     "supervisor.deployment.record": {
       "params": "DeploymentRecordParams",
-      "result": "Ok"
+      "result": "GovernanceResult"
+    },
+    "supervisor.memory.apply": {
+      "params": "MemoryApplyParams",
+      "result": "MemoryApplyResult"
+    },
+    "supervisor.bundle.get": {
+      "params": "BundleGetParams",
+      "result": "BundleGetResult"
     },
     "supervisor.shutdown": {
       "params": null,

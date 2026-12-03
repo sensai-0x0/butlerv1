@@ -187,6 +187,14 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             intelligenceRuntime.supervisorObserver = { payload, requestID in
                 await feed.record { [try $0.observation(payload, requestID: requestID)] }
             }
+            let governor = SupervisorGovernor(store: viewModel.store, keychain: viewModel.keychain,
+                                              runtime: intelligenceRuntime)
+            governor.client = { [weak supervisor] in supervisor?.connectedClient }
+            supervisor.governor = governor
+            // An approved bundle survives a relaunch: the runtime's first start uses it (ADR-0022).
+            if let bundle = governor.runningBundle, FileManager.default.fileExists(atPath: bundle.path) {
+                intelligenceRuntime.prepareBundle(bundle)
+            }
             await viewModel.bootstrap()
             await intelligenceRuntime.refresh()
             viewModel.supervisor = supervisor
