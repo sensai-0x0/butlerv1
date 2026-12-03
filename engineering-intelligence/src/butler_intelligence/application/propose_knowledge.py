@@ -9,6 +9,7 @@ from ..governance import GovernanceError
 from ..governance.policy import validate_candidate
 from ..governance.versioning import active_item, content_hash
 from . import Workspace
+from .memory_links import link_evidence
 
 
 def _fingerprint(c: KnowledgeCandidate) -> str:
@@ -31,4 +32,7 @@ def propose(ws: Workspace, candidate: KnowledgeCandidate) -> KnowledgeCandidate:
     for pending in ws.candidates.pending_for_key(candidate.key):
         if _fingerprint(pending) == fingerprint:
             return pending
-    return ws.candidates.add(replace(candidate, created_at=ws.clock()))
+    with ws.store.transaction():
+        saved = ws.candidates.add(replace(candidate, created_at=ws.clock()))
+        link_evidence(ws, saved.id, saved.evidence)
+    return saved

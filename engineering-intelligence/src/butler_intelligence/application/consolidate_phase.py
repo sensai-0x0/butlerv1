@@ -23,6 +23,7 @@ from ..governance.insights import (
     review_backlog,
 )
 from . import Workspace
+from .memory_links import link_derived
 from .propose_knowledge import propose
 
 DEFAULT_WINDOW_DAYS = 30
@@ -114,4 +115,5 @@ def consolidate(ws: Workspace, phase: str, created_by: str, since: datetime | No
             created_at=end,
         )
         ws.store.phase_reviews.add(review)
+        link_derived(ws, review.candidate_ids, review.id)
     return review

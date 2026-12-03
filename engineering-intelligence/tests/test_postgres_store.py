@@ -61,12 +61,12 @@ def test_knowledge_content_is_immutable_and_never_deleted(pg: Workspace) -> None
     item_id = _approved(pg)
     conn = _conn(pg)
     with pytest.raises(psycopg.errors.CheckViolation, match="immutable"):
-        conn.execute("UPDATE butler_intel.knowledge SET body = 'rewritten history' WHERE id = %s", (item_id,))
+        conn.execute("UPDATE butler_intel.norms SET body = 'rewritten history' WHERE id = %s", (item_id,))
     with pytest.raises(psycopg.errors.InsufficientPrivilege, match="append-only"):
-        conn.execute("DELETE FROM butler_intel.knowledge WHERE id = %s", (item_id,))
-    conn.execute("UPDATE butler_intel.knowledge SET status = 'retired' WHERE id = %s", (item_id,))
+        conn.execute("DELETE FROM butler_intel.norms WHERE id = %s", (item_id,))
+    conn.execute("UPDATE butler_intel.norms SET status = 'retired' WHERE id = %s", (item_id,))
     with pytest.raises(psycopg.errors.CheckViolation, match="cannot change status"):
-        conn.execute("UPDATE butler_intel.knowledge SET status = 'active' WHERE id = %s", (item_id,))
+        conn.execute("UPDATE butler_intel.norms SET status = 'active' WHERE id = %s", (item_id,))
 
 
 def test_candidates_decide_once_and_approvals_are_append_only(pg: Workspace) -> None:
@@ -74,11 +74,11 @@ def test_candidates_decide_once_and_approvals_are_append_only(pg: Workspace) -> 
     approve(pg, cand.id, "alex", "verified rule")
     conn = _conn(pg)
     with pytest.raises(psycopg.errors.CheckViolation, match="already approved"):
-        conn.execute("UPDATE butler_intel.candidates SET status = 'pending' WHERE id = %s", (cand.id,))
+        conn.execute("UPDATE butler_intel.hypotheses SET status = 'pending' WHERE id = %s", (cand.id,))
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         conn.execute("UPDATE butler_intel.approvals SET reviewer = 'mallory'")
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        conn.execute("DELETE FROM butler_intel.candidates")
+        conn.execute("DELETE FROM butler_intel.hypotheses")
 
 
 def test_database_refuses_agent_reviewers_even_when_policy_is_bypassed(pg: Workspace) -> None:
@@ -94,8 +94,10 @@ def test_database_refuses_agent_reviewers_even_when_policy_is_bypassed(pg: Works
 def test_product_scopes_are_refused_by_the_engineering_store(pg: Workspace) -> None:
     with pytest.raises(psycopg.errors.CheckViolation):
         _conn(pg).execute(
-            "INSERT INTO butler_intel.experiences (id, session_id, kind, summary, source, occurred_at, memory_scope)"
-            " VALUES ('exp_x', 's', 'prompt', 'x', 'hook', now(), 'product_user')"
+            "WITH r AS (INSERT INTO butler_intel.memory_records (ref, memory_type, memory_scope, authority, lifecycle,"
+            " created_at) VALUES ('exp_x', 'episodic', 'engineering_session', 'observed', 'retained_30_days', now())"
+            " RETURNING id, ref) INSERT INTO butler_intel.episodes (record_id, id, session_id, kind, summary, source,"
+            " occurred_at, memory_scope) SELECT r.id, r.ref, 's', 'prompt', 'ok', 'hook', now(), 'product_user' FROM r"
         )
 
 
@@ -103,9 +105,11 @@ def test_one_active_version_per_key_is_a_database_constraint(pg: Workspace) -> N
     _approved(pg)
     with pytest.raises(psycopg.errors.UniqueViolation):
         _conn(pg).execute(
-            "INSERT INTO butler_intel.knowledge (id, key, version, kind, title, body, confidence, evidence, provenance,"
-            " status, created_at, memory_type) SELECT 'kn_dup', key, 99, kind, title, body, confidence, evidence,"
-            " provenance, 'active', now(), memory_type FROM butler_intel.knowledge LIMIT 1"
+            "WITH r AS (INSERT INTO butler_intel.memory_records (ref, memory_type, memory_scope, authority, lifecycle,"
+            " created_at) VALUES ('kn_dup', 'normative', 'engineering_shared', 'approved', 'until_superseded', now())"
+            " RETURNING id, ref) INSERT INTO butler_intel.norms (record_id, id, key, version, kind, title, body,"
+            " confidence, evidence, provenance, status, created_at) SELECT r.id, r.ref, n.key, 99, n.kind, n.title,"
+            " n.body, n.confidence, n.evidence, n.provenance, 'active', now() FROM r, butler_intel.norms n LIMIT 1"
         )
 
 
@@ -127,9 +131,9 @@ def test_governed_changes_are_audited_without_content(pg: Workspace) -> None:
     )
     rows = _conn(pg).execute("SELECT entity, action, detail FROM butler_intel.audit_events ORDER BY id").fetchall()
     entities = [(r["entity"], r["action"]) for r in rows]
-    assert ("approvals", "insert") in entities and ("knowledge", "update") in entities
+    assert ("approvals", "insert") in entities and ("norms", "update") in entities  # rules live in norms
     assert all("body" not in r["detail"] and "title" not in r["detail"] for r in rows)
-    superseded = [r for r in rows if r["entity"] == "knowledge" and r["detail"].get("status") == "superseded"]
+    superseded = [r for r in rows if r["entity"] == "norms" and r["detail"].get("status") == "superseded"]
     assert superseded and superseded[0]["detail"]["superseded_by"] != first
 
 
@@ -140,13 +144,16 @@ def test_agent_role_can_propose_but_never_approve(pg: Workspace) -> None:
         conn.execute("SET LOCAL ROLE butler_intel_agent")
         conn.execute("SELECT count(*) FROM butler_intel.knowledge")
         conn.execute(
-            "INSERT INTO butler_intel.experiences (id, session_id, kind, summary, source, occurred_at)"
-            " VALUES ('exp_agent', 's', 'prompt', 'ok', 'hook', now())"
+            "WITH r AS (INSERT INTO butler_intel.memory_records (ref, memory_type, memory_scope, authority, lifecycle,"
+            " created_at) VALUES ('exp_agent', 'episodic', 'engineering_session', 'observed', 'retained_30_days',"
+            " now())"
+            " RETURNING id, ref) INSERT INTO butler_intel.episodes (record_id, id, session_id, kind, summary, source,"
+            " occurred_at) SELECT r.id, r.ref, 's', 'prompt', 'ok', 'hook', now() FROM r"
         )
     for sql in (
         "INSERT INTO butler_intel.approvals (id, candidate_id, verdict, reviewer, rationale, decided_at)"
         f" VALUES ('appr_a', '{cand.id}', 'approve', 'alex', 'sneaky', now())",
-        f"UPDATE butler_intel.candidates SET status = 'approved' WHERE id = '{cand.id}'",
+        f"UPDATE butler_intel.hypotheses SET status = 'approved' WHERE id = '{cand.id}'",
     ):
         with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
             conn.execute("SET LOCAL ROLE butler_intel_agent")

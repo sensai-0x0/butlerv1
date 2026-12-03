@@ -55,8 +55,11 @@ def _checksum(sql: str) -> str:
     return hashlib.sha256(sql.encode("utf-8")).hexdigest()
 
 
-def migrate(conn: psycopg.Connection) -> list[str]:
-    """Apply pending migrations in one transaction; returns the names applied by this call."""
+def migrate(conn: psycopg.Connection, until: str | None = None) -> list[str]:
+    """Apply pending migrations in one transaction; returns the names applied by this call.
+
+    `until` stops after the named migration (tests use it to build a database at an older version).
+    """
     files = migration_files()
     known = {name for name, _ in files}
     applied: list[str] = []
@@ -73,6 +76,8 @@ def migrate(conn: psycopg.Connection) -> list[str]:
         if unknown:
             raise MigrationError(f"database has migrations this code does not know: {', '.join(unknown)}")
         for name, sql in files:
+            if until is not None and name > until:
+                break
             checksum = _checksum(sql)
             if name in done:
                 if done[name] != checksum:

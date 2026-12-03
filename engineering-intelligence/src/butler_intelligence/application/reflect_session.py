@@ -20,6 +20,7 @@ from ..domain.knowledge import KnowledgeKind
 from ..domain.reflection import Reflection
 from ..governance import GovernanceError
 from . import Workspace
+from .memory_links import link_derived
 from .propose_knowledge import propose
 
 REFLECTOR_IDENTITY = "agent:session-reflection"
@@ -158,4 +159,7 @@ def reflect(ws: Workspace, session_id: str, propose_candidates: bool = True) -> 
         candidate_ids=tuple(candidate_ids),
         created_at=ws.clock(),
     )
-    return ws.reflections.add(reflection)
+    with ws.store.transaction():
+        saved = ws.reflections.add(reflection)
+        link_derived(ws, saved.candidate_ids, saved.id)
+    return saved

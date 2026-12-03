@@ -15,6 +15,7 @@ from ..domain.candidate import CandidateStatus, KnowledgeCandidate
 from ..domain.evaluation import EvalReport
 from ..domain.experience import Experience, ExperienceKind
 from ..domain.knowledge import KnowledgeItem
+from ..domain.link import MemoryLink
 from ..domain.memory import MemoryTier
 from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
@@ -96,6 +97,14 @@ class PhaseReviewRepository(Protocol):
     def list(self, phase: str | None = None) -> list[PhaseReview]: ...
 
 
+class LinkRepository(Protocol):
+    def add(self, link: MemoryLink) -> bool:
+        """True when written; False when either record is absent or the link exists. Disallowed pairs raise."""
+        ...
+
+    def for_ref(self, ref: str) -> list[MemoryLink]: ...
+
+
 class MemoryStore(Protocol):
     """One unit of work over every persistent tier of the hierarchy."""
 
@@ -116,6 +125,9 @@ class MemoryStore(Protocol):
 
     @property
     def phase_reviews(self) -> PhaseReviewRepository: ...
+
+    @property
+    def links(self) -> LinkRepository: ...
 
     def transaction(self) -> AbstractContextManager[None]: ...
 

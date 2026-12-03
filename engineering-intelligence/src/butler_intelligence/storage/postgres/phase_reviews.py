@@ -8,8 +8,15 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
+from ...domain.memory import Authority, Lifecycle, MemoryScope, MemoryType
 from ...domain.phase_review import PhaseReview
 from ..codec import CodecError, insight_from_json, insight_to_json
+from .records import record_params, with_record
+
+PHASE_REVIEW_INSERT = with_record(
+    "butler_intel.phase_reviews",
+    ("phase", "window_start", "window_end", "metrics", "insights", "candidate_ids", "created_by", "created_at"),
+)
 
 
 def _review(row: Mapping[str, Any]) -> PhaseReview:
@@ -35,19 +42,20 @@ class PgPhaseReviews:
 
     def add(self, r: PhaseReview) -> PhaseReview:
         self._conn.execute(
-            "INSERT INTO butler_intel.phase_reviews (id, phase, window_start, window_end, metrics, insights,"
-            " candidate_ids, created_by, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                r.id,
-                r.phase,
-                r.window_start,
-                r.window_end,
-                Jsonb(dict(r.metrics)),
-                Jsonb([insight_to_json(i) for i in r.insights]),
-                list(r.candidate_ids),
-                r.created_by,
-                r.created_at,
-            ),
+            PHASE_REVIEW_INSERT,
+            {
+                **record_params(
+                    r.id, MemoryType.SEMANTIC, MemoryScope.SHARED, Authority.DERIVED, Lifecycle.PERMANENT, r.created_at
+                ),
+                "phase": r.phase,
+                "window_start": r.window_start,
+                "window_end": r.window_end,
+                "metrics": Jsonb(dict(r.metrics)),
+                "insights": Jsonb([insight_to_json(i) for i in r.insights]),
+                "candidate_ids": list(r.candidate_ids),
+                "created_by": r.created_by,
+                "created_at": r.created_at,
+            },
         )
         return r
 

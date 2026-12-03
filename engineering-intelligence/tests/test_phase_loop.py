@@ -205,4 +205,4 @@ def test_phase_reviews_are_append_only_in_postgres(pg_url: str, tmp_path, clock)
         ).fetchone()
         assert audit["detail"] == {"phase": "M3"}
         names = [r["name"] for r in conn.execute("SELECT name FROM butler_intel.schema_migrations ORDER BY name")]
-        assert names[-1] == "0003_memory_loops.sql"
+        assert "0003_memory_loops.sql" in names  # later migrations build on it

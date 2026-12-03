@@ -14,6 +14,7 @@ from pathlib import Path
 from ..domain.candidate import CandidateStatus
 from ..storage.legacy_sqlite import read_legacy
 from . import Workspace
+from .memory_links import link_knowledge_provenance
 
 
 def import_sqlite(ws: Workspace, path: Path) -> dict[str, int]:
@@ -39,6 +40,7 @@ def import_sqlite(ws: Workspace, path: Path) -> dict[str, int]:
         for k in data.knowledge:  # ordered by key, version: a supersedes link always points backwards
             if ws.knowledge.get(k.id) is None:
                 ws.knowledge.add(k)
+                link_knowledge_provenance(ws, k)
                 counts["knowledge"] += 1
         for r in data.reflections:  # idempotent by id in both adapters
             ws.reflections.add(r)

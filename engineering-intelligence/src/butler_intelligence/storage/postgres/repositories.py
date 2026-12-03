@@ -14,7 +14,7 @@ from ...domain.candidate import CandidateStatus, KnowledgeCandidate
 from ...domain.evaluation import EvalReport
 from ...domain.experience import Experience, ExperienceKind
 from ...domain.knowledge import KnowledgeItem, KnowledgeKind, KnowledgeStatus
-from ...domain.memory import memory_type_of
+from ...domain.memory import Authority, Lifecycle, MemoryScope, MemoryType, memory_type_of
 from ...domain.reflection import Reflection
 from ...retrieval.lexical import TOKEN_RE
 from ..codec import (
@@ -26,9 +26,48 @@ from ..codec import (
     provenance_to_json,
 )
 from ..ports import SEARCH_CANDIDATE_LIMIT, iter_chunks
+from .records import candidate_authority, knowledge_authority, knowledge_table, record_params, with_record
 
 Row = Mapping[str, Any]
 EXPERIENCE_BATCH = 500
+EPISODE_INSERT = with_record(
+    "butler_intel.episodes",
+    ("session_id", "kind", "summary", "source", "attributes", "occurred_at"),
+    idempotent=True,  # re-flushing a journal never duplicates rows
+)
+HYPOTHESIS_INSERT = with_record(
+    "butler_intel.hypotheses",
+    (
+        "key",
+        "kind",
+        "title",
+        "body",
+        "scope",
+        "confidence",
+        "evidence",
+        "proposed_by",
+        "source_session",
+        "supersedes_key",
+        "status",
+        "created_at",
+    ),
+)
+KNOWLEDGE_COLUMNS = (
+    "key",
+    "version",
+    "kind",
+    "title",
+    "body",
+    "scope",
+    "confidence",
+    "evidence",
+    "provenance",
+    "status",
+    "supersedes",
+    "superseded_by",
+    "created_at",
+)
+REFLECTION_INSERT = with_record("butler_intel.reflections", ("session_id", "payload", "created_at"), idempotent=True)
 
 
 def _experience(row: Row) -> Experience:
@@ -58,43 +97,52 @@ class PgExperiences:
             with self._conn.transaction(), self._conn.cursor() as cur:
                 for e in chunk:
                     cur.execute(
-                        "INSERT INTO butler_intel.experiences"
-                        " (id, session_id, kind, summary, source, attributes, occurred_at)"
-                        " VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
-                        (
-                            e.id,
-                            e.session_id,
-                            e.kind.value,
-                            e.summary,
-                            e.source,
-                            Jsonb(attributes_to_json(e.attributes)),
-                            e.occurred_at,
-                        ),
+                        EPISODE_INSERT,
+                        {
+                            **record_params(
+                                e.id,
+                                MemoryType.EPISODIC,
+                                MemoryScope.SESSION,
+                                Authority.OBSERVED,
+                                Lifecycle.RETAINED_30_DAYS,
+                                e.occurred_at,
+                            ),
+                            "session_id": e.session_id,
+                            "kind": e.kind.value,
+                            "summary": e.summary,
+                            "source": e.source,
+                            "attributes": Jsonb(attributes_to_json(e.attributes)),
+                            "occurred_at": e.occurred_at,
+                        },
                     )
                     inserted += cur.rowcount
         return inserted
 
     def for_session(self, session_id: str) -> list[Experience]:
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.experiences WHERE session_id = %s ORDER BY occurred_at, seq", (session_id,)
+            "SELECT * FROM butler_intel.episodes WHERE session_id = %s ORDER BY occurred_at, seq", (session_id,)
         ).fetchall()
         return [_experience(r) for r in rows]
 
     def recent(self, limit: int = 100, kind: ExperienceKind | None = None) -> list[Experience]:
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.experiences WHERE (%(kind)s::text IS NULL OR kind = %(kind)s)"
+            "SELECT * FROM butler_intel.episodes WHERE (%(kind)s::text IS NULL OR kind = %(kind)s)"
             " ORDER BY occurred_at DESC, seq DESC LIMIT %(limit)s",
             {"kind": kind.value if kind else None, "limit": limit},
         ).fetchall()
         return [_experience(r) for r in rows]
 
     def prune_before(self, cutoff: datetime) -> int:
-        cur = self._conn.execute("DELETE FROM butler_intel.experiences WHERE occurred_at < %s", (cutoff,))
+        cur = self._conn.execute(
+            "DELETE FROM butler_intel.memory_records r USING butler_intel.episodes e"
+            " WHERE e.record_id = r.id AND e.occurred_at < %s",
+            (cutoff,),
+        )
         return cur.rowcount
 
     def between(self, start: datetime, end: datetime) -> list[Experience]:
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.experiences WHERE occurred_at BETWEEN %s AND %s ORDER BY occurred_at, seq",
+            "SELECT * FROM butler_intel.episodes WHERE occurred_at BETWEEN %s AND %s ORDER BY occurred_at, seq",
             (start, end),
         ).fetchall()
         return [_experience(r) for r in rows]
@@ -123,35 +171,41 @@ class PgCandidates:
         self._conn = conn
 
     def add(self, c: KnowledgeCandidate) -> KnowledgeCandidate:
+        lifecycle = Lifecycle.UNTIL_DECIDED if c.is_pending else Lifecycle.PERMANENT
         self._conn.execute(
-            "INSERT INTO butler_intel.candidates (id, key, kind, title, body, scope, confidence, evidence,"
-            " proposed_by, source_session, supersedes_key, status, created_at)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                c.id,
-                c.key,
-                c.kind.value,
-                c.title,
-                c.body,
-                list(c.scope),
-                c.confidence,
-                Jsonb(evidence_to_json(c.evidence)),
-                c.proposed_by,
-                c.source_session,
-                c.supersedes_key,
-                c.status.value,
-                c.created_at,
-            ),
+            HYPOTHESIS_INSERT,
+            {
+                **record_params(
+                    c.id,
+                    MemoryType.HYPOTHESIS,
+                    MemoryScope.SHARED,
+                    candidate_authority(c.status),
+                    lifecycle,
+                    c.created_at,
+                ),
+                "key": c.key,
+                "kind": c.kind.value,
+                "title": c.title,
+                "body": c.body,
+                "scope": list(c.scope),
+                "confidence": c.confidence,
+                "evidence": Jsonb(evidence_to_json(c.evidence)),
+                "proposed_by": c.proposed_by,
+                "source_session": c.source_session,
+                "supersedes_key": c.supersedes_key,
+                "status": c.status.value,
+                "created_at": c.created_at,
+            },
         )
         return c
 
     def get(self, candidate_id: str) -> KnowledgeCandidate | None:
-        row = self._conn.execute("SELECT * FROM butler_intel.candidates WHERE id = %s", (candidate_id,)).fetchone()
+        row = self._conn.execute("SELECT * FROM butler_intel.hypotheses WHERE id = %s", (candidate_id,)).fetchone()
         return _candidate(row) if row else None
 
     def list(self, status: CandidateStatus | None = CandidateStatus.PENDING) -> list[KnowledgeCandidate]:
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.candidates WHERE (%(s)s::text IS NULL OR status = %(s)s)"
+            "SELECT * FROM butler_intel.hypotheses WHERE (%(s)s::text IS NULL OR status = %(s)s)"
             " ORDER BY created_at, id",
             {"s": status.value if status else None},
         ).fetchall()
@@ -159,13 +213,13 @@ class PgCandidates:
 
     def pending_for_key(self, key: str) -> list[KnowledgeCandidate]:
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.candidates WHERE key = %s AND status = 'pending'", (key,)
+            "SELECT * FROM butler_intel.hypotheses WHERE key = %s AND status = 'pending'", (key,)
         ).fetchall()
         return [_candidate(r) for r in rows]
 
     def set_status(self, candidate: KnowledgeCandidate) -> None:
         self._conn.execute(
-            "UPDATE butler_intel.candidates SET status = %s WHERE id = %s", (candidate.status.value, candidate.id)
+            "UPDATE butler_intel.hypotheses SET status = %s WHERE id = %s", (candidate.status.value, candidate.id)
         )
 
     def record_decision(self, d: ApprovalDecision) -> None:
@@ -206,43 +260,52 @@ class PgKnowledge:
         self._conn = conn
 
     def add(self, k: KnowledgeItem) -> KnowledgeItem:
+        memory_type = memory_type_of(k.kind)
         self._conn.execute(
-            "INSERT INTO butler_intel.knowledge (id, key, version, kind, title, body, scope, confidence, evidence,"
-            " provenance, status, supersedes, superseded_by, created_at, memory_type)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                k.id,
-                k.key,
-                k.version,
-                k.kind.value,
-                k.title,
-                k.body,
-                list(k.scope),
-                k.confidence,
-                Jsonb(evidence_to_json(k.evidence)),
-                Jsonb(provenance_to_json(k.provenance)),
-                k.status.value,
-                k.supersedes,
-                k.superseded_by,
-                k.created_at,
-                memory_type_of(k.kind).value,
-            ),
+            "INSERT INTO butler_intel.knowledge_keys (key, memory_type) VALUES (%s, %s) ON CONFLICT (key) DO NOTHING",
+            (k.key, memory_type.value),
+        )
+        self._conn.execute(
+            with_record(knowledge_table(k.kind), KNOWLEDGE_COLUMNS),
+            {
+                **record_params(
+                    k.id,
+                    memory_type,
+                    MemoryScope.SHARED,
+                    knowledge_authority(k.status),
+                    Lifecycle.UNTIL_SUPERSEDED,
+                    k.created_at,
+                ),
+                "key": k.key,
+                "version": k.version,
+                "kind": k.kind.value,
+                "title": k.title,
+                "body": k.body,
+                "scope": list(k.scope),
+                "confidence": k.confidence,
+                "evidence": Jsonb(evidence_to_json(k.evidence)),
+                "provenance": Jsonb(provenance_to_json(k.provenance)),
+                "status": k.status.value,
+                "supersedes": k.supersedes,
+                "superseded_by": k.superseded_by,
+                "created_at": k.created_at,
+            },
         )
         return k
 
     def update_status(self, k: KnowledgeItem) -> None:
         self._conn.execute(
-            "UPDATE butler_intel.knowledge SET status = %s, superseded_by = %s WHERE id = %s",
+            f"UPDATE {knowledge_table(k.kind)} SET status = %s, superseded_by = %s WHERE id = %s",
             (k.status.value, k.superseded_by, k.id),
         )
 
     def get(self, item_id: str) -> KnowledgeItem | None:
-        row = self._conn.execute("SELECT * FROM butler_intel.knowledge WHERE id = %s", (item_id,)).fetchone()
+        row = self._conn.execute("SELECT * FROM butler_intel.knowledge_versions WHERE id = %s", (item_id,)).fetchone()
         return _knowledge(row) if row else None
 
     def history(self, key: str) -> list[KnowledgeItem]:
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.knowledge WHERE key = %s ORDER BY version", (key,)
+            "SELECT * FROM butler_intel.knowledge_versions WHERE key = %s ORDER BY version", (key,)
         ).fetchall()
         return [_knowledge(r) for r in rows]
 
@@ -250,7 +313,7 @@ class PgKnowledge:
         if ids is not None and not ids:
             return []
         rows = self._conn.execute(
-            "SELECT * FROM butler_intel.knowledge WHERE status = 'active'"
+            "SELECT * FROM butler_intel.knowledge_versions WHERE status = 'active'"
             " AND (%(ids)s::text[] IS NULL OR id = ANY(%(ids)s)) ORDER BY key",
             {"ids": ids},
         ).fetchall()
@@ -261,7 +324,8 @@ class PgKnowledge:
         if not query:
             return []
         rows = self._conn.execute(
-            "SELECT id FROM butler_intel.knowledge, to_tsquery('english', %(q)s) eq, to_tsquery('simple', %(q)s) sq"
+            "SELECT id FROM butler_intel.knowledge_versions, to_tsquery('english', %(q)s) eq,"
+            " to_tsquery('simple', %(q)s) sq"
             " WHERE status = 'active' AND (search @@ eq OR search @@ sq)"
             " ORDER BY ts_rank(search, eq || sq) DESC, key LIMIT %(limit)s",
             {"q": query, "limit": limit},
@@ -283,9 +347,15 @@ class PgReflections:
             "candidate_ids": list(r.candidate_ids),
         }
         self._conn.execute(
-            "INSERT INTO butler_intel.reflections (id, session_id, payload, created_at) VALUES (%s, %s, %s, %s)"
-            " ON CONFLICT (id) DO NOTHING",
-            (r.id, r.session_id, Jsonb(payload), r.created_at),
+            REFLECTION_INSERT,
+            {
+                **record_params(
+                    r.id, MemoryType.EPISODIC, MemoryScope.SESSION, Authority.DERIVED, Lifecycle.PERMANENT, r.created_at
+                ),
+                "session_id": r.session_id,
+                "payload": Jsonb(payload),
+                "created_at": r.created_at,
+            },
         )
         return r
 

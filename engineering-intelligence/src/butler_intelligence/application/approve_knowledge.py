@@ -8,6 +8,7 @@ from ..governance import GovernanceError
 from ..governance.approval import decide, materialize
 from ..governance.versioning import active_item, next_version
 from . import Workspace
+from .memory_links import link_knowledge_provenance
 
 
 def _load_pending(ws: Workspace, candidate_id: str):
@@ -29,6 +30,7 @@ def approve(ws: Workspace, candidate_id: str, reviewer: str, rationale: str) -> 
         if current:
             ws.knowledge.update_status(current.superseded(item.id))
         ws.knowledge.add(item)
+        link_knowledge_provenance(ws, item)
         ws.candidates.set_status(updated)
         ws.candidates.record_decision(decision)
     return item

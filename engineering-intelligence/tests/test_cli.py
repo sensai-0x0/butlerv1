@@ -155,7 +155,7 @@ def test_database_refusals_are_reported_without_row_detail(capsys: pytest.Captur
 
     _, proposed = run_json(capsys, *PROPOSE)
     with psycopg.connect(cfg().database_url, autocommit=True) as conn:
-        conn.execute("UPDATE butler_intel.candidates SET status = 'rejected' WHERE id = %s", (proposed["candidate"],))
+        conn.execute("UPDATE butler_intel.hypotheses SET status = 'rejected' WHERE id = %s", (proposed["candidate"],))
     # The application sees a non-pending candidate and refuses before the database has to.
     code = cli.main(["approve", proposed["candidate"], "--rationale", "too late"])
     assert code == cli.EXIT_ERROR and "already rejected" in capsys.readouterr().err

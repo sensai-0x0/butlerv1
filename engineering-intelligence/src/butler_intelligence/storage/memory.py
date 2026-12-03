@@ -18,7 +18,8 @@ from ..domain.candidate import CandidateStatus, KnowledgeCandidate
 from ..domain.evaluation import EvalReport
 from ..domain.experience import Experience, ExperienceKind
 from ..domain.knowledge import KnowledgeItem
-from ..domain.memory import MemoryTier
+from ..domain.link import MemoryLink, link_allowed
+from ..domain.memory import MemoryTier, MemoryType, memory_type_of
 from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
 from ..retrieval.lexical import tokenize
@@ -38,6 +39,8 @@ class _Tables:
     reflections: dict[str, Reflection] = field(default_factory=dict)
     evaluations: dict[str, EvalReport] = field(default_factory=dict)
     phase_reviews: dict[str, PhaseReview] = field(default_factory=dict)
+    refs: dict[str, MemoryType] = field(default_factory=dict)  # every record's type, like memory_records
+    links: dict[tuple[str, str, str], MemoryLink] = field(default_factory=dict)
 
     def copy(self) -> _Tables:
         return _Tables(**{name: dict(table) for name, table in vars(self).items()})
@@ -48,7 +51,9 @@ class _Experiences:
         self._t = t
 
     def add(self, experience: Experience) -> Experience:
-        self._t.experiences.setdefault(experience.id, experience)  # idempotent, like ON CONFLICT DO NOTHING
+        if experience.id not in self._t.experiences:  # idempotent, like ON CONFLICT DO NOTHING
+            self._t.experiences[experience.id] = experience
+            self._t.refs[experience.id] = MemoryType.EPISODIC
         return experience
 
     def add_many(self, experiences: Sequence[Experience]) -> int:
@@ -69,6 +74,10 @@ class _Experiences:
         doomed = [k for k, e in self._t.experiences.items() if e.occurred_at < cutoff]
         for key in doomed:
             del self._t.experiences[key]
+            del self._t.refs[key]
+        gone = set(doomed)
+        for link_key in [k for k in self._t.links if k[0] in gone or k[1] in gone]:
+            del self._t.links[link_key]
         return len(doomed)
 
     def between(self, start: datetime, end: datetime) -> list[Experience]:
@@ -84,6 +93,7 @@ class _Candidates:
         if candidate.id in self._t.candidates:
             raise IntegrityError(f"duplicate candidate id {candidate.id}")
         self._t.candidates[candidate.id] = candidate
+        self._t.refs[candidate.id] = MemoryType.HYPOTHESIS
         return candidate
 
     def get(self, candidate_id: str) -> KnowledgeCandidate | None:
@@ -119,7 +129,11 @@ class _Knowledge:
             raise IntegrityError(f"duplicate version {item.key} v{item.version}")
         if item.is_active and any(k.key == item.key and k.is_active for k in self._t.knowledge.values()):
             raise IntegrityError(f"key {item.key} already has an active version")
+        memory_type = memory_type_of(item.kind)
+        if any(memory_type_of(k.kind) is not memory_type for k in self._t.knowledge.values() if k.key == item.key):
+            raise IntegrityError(f"key {item.key} already belongs to another memory type")
         self._t.knowledge[item.id] = item
+        self._t.refs[item.id] = memory_type
         return item
 
     def update_status(self, item: KnowledgeItem) -> None:
@@ -150,7 +164,9 @@ class _Reflections:
         self._t = t
 
     def add(self, reflection: Reflection) -> Reflection:
-        self._t.reflections.setdefault(reflection.id, reflection)
+        if reflection.id not in self._t.reflections:
+            self._t.reflections[reflection.id] = reflection
+            self._t.refs[reflection.id] = MemoryType.EPISODIC
         return reflection
 
     def latest(self, session_id: str | None = None) -> Reflection | None:
@@ -183,6 +199,7 @@ class _PhaseReviews:
         if review.id in self._t.phase_reviews:
             raise IntegrityError("phase reviews are append-only")
         self._t.phase_reviews[review.id] = review
+        self._t.refs[review.id] = MemoryType.SEMANTIC
         return review
 
     def list(self, phase: str | None = None) -> list[PhaseReview]:
@@ -191,6 +208,26 @@ class _PhaseReviews:
     def latest(self, phase: str | None = None) -> PhaseReview | None:
         rows = self.list(phase)
         return rows[-1] if rows else None
+
+
+class _Links:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def add(self, link: MemoryLink) -> bool:
+        source, target = self._t.refs.get(link.source_ref), self._t.refs.get(link.target_ref)
+        if source is None or target is None:
+            return False
+        if not link_allowed(link.relation, source, target):
+            raise IntegrityError(f"a {link.relation.value} link cannot join {source.value} to {target.value}")
+        key = (link.source_ref, link.target_ref, link.relation.value)
+        if key in self._t.links:
+            return False
+        self._t.links[key] = link
+        return True
+
+    def for_ref(self, ref: str) -> list[MemoryLink]:
+        return [link for link in self._t.links.values() if ref in (link.source_ref, link.target_ref)]
 
 
 class InMemoryStore:
@@ -220,6 +257,10 @@ class InMemoryStore:
     @property
     def phase_reviews(self) -> _PhaseReviews:
         return _PhaseReviews(self._tables)
+
+    @property
+    def links(self) -> _Links:
+        return _Links(self._tables)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

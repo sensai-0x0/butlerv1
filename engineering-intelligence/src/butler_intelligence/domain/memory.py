@@ -49,6 +49,28 @@ class MemoryScope(StrEnum):
     SHARED = "engineering_shared"  # institutional: every authorised engineering agent
 
 
+class Authority(StrEnum):
+    """How far a record can be trusted (butlers-memory.md §4). Independent of its memory type."""
+
+    OBSERVED = "observed"  # recorded as it happened
+    DERIVED = "derived"  # computed from other records (a reflection, a phase review)
+    PROVISIONAL = "provisional"  # proposed, awaiting a decision
+    VERIFIED = "verified"  # passed a deterministic check or evaluation
+    APPROVED = "approved"  # accepted by a named person
+    REJECTED = "rejected"
+    SUPERSEDED = "superseded"
+    RETIRED = "retired"
+
+
+class Lifecycle(StrEnum):
+    """How long a record stays relevant (butlers-memory.md §4)."""
+
+    RETAINED_30_DAYS = "retained_30_days"
+    UNTIL_DECIDED = "until_decided"
+    UNTIL_SUPERSEDED = "until_superseded"
+    PERMANENT = "permanent"
+
+
 class MemoryTier(StrEnum):
     WORKING = "working"
     EPISODIC = "episodic"
