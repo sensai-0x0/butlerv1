@@ -22,7 +22,7 @@ from butler_runtime.api.messages import ModelRequest, ToolCallProposal
 from butler_runtime.api.methods import MemoryItem, MemorySearchResult, ToolProposeResult
 from butler_runtime.providers.base import CapabilityRegistry
 from butler_runtime.providers.fake import FakeProvider
-from butler_runtime.runtime.behaviour import from_document
+from butler_runtime.runtime.behaviour import from_document, merge_profiles
 from butler_runtime.runtime.intelligence import IntelligenceService
 from butler_runtime.runtime.model_router import DEFAULT_PROFILES, FAKE_TIERS, ModelRouter
 from sqlalchemy import insert, select
@@ -100,7 +100,8 @@ def _mean(values: list[float]) -> float:
 
 async def replay(bundle: BehaviourBundle, cases: Sequence[dict[str, Any]]) -> Replay:
     behaviour = from_document(bundle.model_dump(mode="json", exclude_none=True))
-    router = ModelRouter({**DEFAULT_PROFILES, **behaviour.profiles}, CapabilityRegistry({"fake": FakeProvider()}),
+    router = ModelRouter(merge_profiles(dict(DEFAULT_PROFILES), behaviour.profiles),
+                         CapabilityRegistry({"fake": FakeProvider()}),
                          tiers=FAKE_TIERS, behaviour=behaviour)
     service = IntelligenceService(router)
     columns: dict[str, list[float]] = {name: [] for name in METRICS}

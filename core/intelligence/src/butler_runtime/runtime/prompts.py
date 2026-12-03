@@ -14,6 +14,12 @@ from importlib import resources
 
 _NAME = re.compile(r"^(?P<family>[a-z]+)-v(?P<version>[0-9]+)\.md$")
 FALLBACK_FAMILY = "chat"
+# Profiles whose task differs from their family's default prompt. The family stays the profile prefix for
+# routing and policy (e.g. `supervise.*` never gets product memory); only the prompt comes from here.
+PROFILE_PROMPT_FAMILY: dict[str, str] = {
+    "supervise.memory_judge": "memoryjudge",
+    "supervise.memory_edit": "memoryedit",
+}
 
 
 @dataclass(frozen=True)
@@ -62,7 +68,7 @@ def registry() -> dict[str, Prompt]:
 
 def prompt_for_profile(profile_name: str, pinned: dict[str, str] | None = None) -> Prompt:
     """The family's pinned version (from the behaviour bundle) if shipped, else its latest."""
-    family = profile_name.split(".", 1)[0]
+    family = PROFILE_PROMPT_FAMILY.get(profile_name, profile_name.split(".", 1)[0])
     version = (pinned or {}).get(family)
     if version is not None and version in all_prompts():
         return all_prompts()[version]
