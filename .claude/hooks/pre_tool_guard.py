@@ -51,6 +51,33 @@ DB_CLIENT_RE = re.compile(r"\b(sqlite3|psql|psycopg2?|pg_restore)\b")
 MUTATOR_RE = re.compile(r">|\b(rm|mv|cp|tee|truncate|dd|ln|install|rsync)\b|\bsed\s+-i\b")
 STORE_REASON = "[Butler guard] The engineering memory store is read and written only through butler-intel."
 
+# Branch workflow (.agents/hooks/branch_policy.py). Agents may not switch off the git hooks that enforce it.
+REPO_ROOT_DEFAULT = Path(__file__).resolve().parent.parent.parent
+LEADING_CD_RE = re.compile(r"^\s*cd\s+('[^']+'|\"[^\"]+\"|\S+)\s*&&")
+GIT_DASH_C_RE = re.compile(r"\bgit\s+-C\s+('[^']+'|\"[^\"]+\"|\S+)")
+GIT_COMMIT_RE = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?commit\b")
+HOOK_BYPASS_COMMANDS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bgit\b[^\n]*\s--no-verify\b"), "Agents may not skip the git hooks (--no-verify)."),
+    (re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?commit\b[^\n|;&]*\s-n\b"), "Agents may not skip the git hooks (-n)."),
+    (re.compile(r"\bBUTLER_BRANCH_POLICY\s*="), "The branch policy switch is for people only."),
+    (re.compile(r"\bcore\.hooksPath\b"), "Agents may not change which git hooks run (core.hooksPath)."),
+)
+# Bypass checks look at what a command runs, not at prose it carries (commit messages, echo text).
+HEREDOC_BODY_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(?=\n|$)", re.S)
+QUOTED_RE = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
+EXECUTED_QUOTE_PREFIX_RE = re.compile(r"(?:\s-c|\beval)\s*$")  # bash -c "…", git -c '…', eval "…" run their text
+
+
+def _executable_text(command: str) -> str:
+    """The command with heredoc bodies and quoted prose removed; quoted code (-c, eval) is kept."""
+    without_heredocs = HEREDOC_BODY_RE.sub("<<HEREDOC", command)
+
+    def keep_if_code(match: re.Match[str]) -> str:
+        before = without_heredocs[: match.start()]
+        return match.group(0)[1:-1] if EXECUTED_QUOTE_PREFIX_RE.search(before) else "''"
+
+    return QUOTED_RE.sub(keep_if_code, without_heredocs)
+
 
 def _configured_store() -> tuple[str, str]:
     """(home, database URL) from the same config the CLI uses; empty strings when unavailable."""
@@ -121,6 +148,9 @@ def check_write(tool_input: dict, tool: str) -> tuple[str, str] | None:
         return "deny", STORE_REASON
     if ENV_FILE_RE.search(path) and not path.endswith(ENV_FILE_ALLOWED):
         return "deny", "[Butler guard] Do not write .env files; secrets belong in the macOS Keychain or local env."
+    branch_reason = _branch_edit_reason(path)
+    if branch_reason:
+        return "deny", f"[Butler guard] {branch_reason}"
     from butler_intelligence.ingestion.redaction import contains_secret
 
     if contains_secret(text):
@@ -128,11 +158,56 @@ def check_write(tool_input: dict, tool: str) -> tuple[str, str] | None:
     return _platform_guards(path, text)
 
 
-def check_command(command: str) -> tuple[str, str] | None:
+def _branch_policy():
+    from common import load_agents_guard
+
+    return load_agents_guard("branch_policy.py")
+
+
+def _existing_dir(path: str) -> Path:
+    candidate = Path(path).expanduser()
+    candidate = candidate if candidate.is_absolute() else Path.cwd() / candidate
+    for parent in (candidate, *candidate.parents):
+        if parent.is_dir():
+            return parent
+    return Path("/")
+
+
+def _branch_edit_reason(path: str) -> str | None:
+    """Agents work on a branch or worktree: no edits while develop or main is checked out."""
+    policy = _branch_policy()
+    if policy is None or not path:
+        return None
+    return policy.agent_edit_verdict(policy.run_git(_existing_dir(path)), path)
+
+
+def _command_dir(command: str, cwd: str | None) -> Path:
+    """Where a command's git runs: a leading `cd X &&`, else `git -C X`, else the session cwd."""
+    match = LEADING_CD_RE.match(command) or GIT_DASH_C_RE.search(command)
+    target = match.group(1).strip("'\"") if match else (cwd or str(REPO_ROOT_DEFAULT))
+    return _existing_dir(target)
+
+
+def _commit_verdict(command: str, cwd: str | None) -> tuple[str, str] | None:
+    policy = _branch_policy()
+    if policy is None or not GIT_COMMIT_RE.search(command):
+        return None
+    verdict = policy.agent_commit_verdict(policy.run_git(_command_dir(command, cwd)))
+    return None if verdict is None else (verdict[0], f"[Butler guard] {verdict[1]}")
+
+
+def check_command(command: str, cwd: str | None = None) -> tuple[str, str] | None:
     from common import load_agents_guard
 
     if _touches_store(command):
         return "deny", STORE_REASON
+    executable = _executable_text(command)
+    for pattern, reason in HOOK_BYPASS_COMMANDS:
+        if pattern.search(executable):
+            return "deny", f"[Butler guard] {reason}"
+    commit_verdict = _commit_verdict(command, cwd)
+    if commit_verdict is not None:
+        return commit_verdict
     if DECISION_RE.search(command):
         return "ask", DECISION_REASON
 
@@ -169,7 +244,7 @@ def handle(payload: Payload) -> None:
     if tool in WRITE_TOOLS:
         verdict = check_write(tool_input, tool)
     elif tool == "Bash":
-        verdict = check_command(str(tool_input.get("command") or ""))
+        verdict = check_command(str(tool_input.get("command") or ""), cwd=str(payload.get("cwd") or "") or None)
     else:
         verdict = None
     if verdict is None:
