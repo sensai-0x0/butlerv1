@@ -13,6 +13,7 @@ from typing import TypeVar
 from pydantic import BaseModel
 from sqlalchemy import Connection, Table, func, insert, select
 
+from butler_supervisor.domain.amendments import MemoryAmendment
 from butler_supervisor.domain.bundles import BehaviourBundle
 from butler_supervisor.domain.governance import ApprovalDecision, DeploymentRecord
 from butler_supervisor.domain.memory import SupervisorMemoryRecord
@@ -30,6 +31,7 @@ VERSIONED: dict[type[BaseModel], tuple[str, str]] = {
     Finding: ("findings", "finding_id"),
     ImprovementProposal: ("improvement_proposals", "proposal_id"),
     SupervisorMemoryRecord: ("supervisor_memory", "memory_id"),
+    MemoryAmendment: ("memory_amendments", "amendment_id"),
 }
 
 
@@ -56,6 +58,11 @@ def _columns(record: BaseModel) -> dict[str, object]:
                     "source_record_type": record.source_record.record_type,
                     "source_record_id": record.source_record.record_id,
                     "lifecycle": record.effective_lifecycle.value}
+        case MemoryAmendment():
+            return {"memory_id": record.memory_id, "base_revision": record.base_revision,
+                    "status": record.status.value, "title": record.title, "summary": record.summary,
+                    "confidence": record.confidence, "value_before": record.value_before,
+                    "value_after": record.value_after}
     raise TypeError(f"not a versioned record: {type(record).__name__}")
 
 

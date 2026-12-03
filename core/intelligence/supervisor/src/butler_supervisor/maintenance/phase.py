@@ -35,6 +35,11 @@ def proposal_id(proposal_type: str, memory_id: str, revision: int) -> str:
     return "prop-mem-" + sha256_hex(f"{proposal_type}|{memory_id}|{revision}")[:32]
 
 
+def amendment_proposal_id(memory_id: str, amendment_id: str, *, withdraw: bool = False) -> str:
+    kind = "amendment_withdraw" if withdraw else "amendment"
+    return "prop-mem-" + sha256_hex(f"{kind}|{memory_id}|{amendment_id}")[:32]
+
+
 def _key(record: SupervisorMemoryRecord) -> tuple[str, str]:
     return record.memory_type.value, " ".join(record.title.lower().split())
 
@@ -83,12 +88,13 @@ def _relate(ctx: LoopContext, rows: list[Row]) -> tuple[dict[str, str], int]:
     return duplicates, contradictions
 
 
-def _proposal(ctx: LoopContext, kind: str, row: Row, changes: list[ChangeOp], title: str) -> ImprovementProposal:
+def _proposal(ctx: LoopContext, kind: str, row: Row, changes: list[ChangeOp], title: str,
+              pid: str | None = None) -> ImprovementProposal:
     record, revision = row
     now = from_us(ctx.clock())
     operations = tuple(changes)
     return ImprovementProposal(
-        proposal_id=proposal_id(kind, record.memory_id, revision), workspace_id=ctx.store.workspace_id,
+        proposal_id=pid or proposal_id(kind, record.memory_id, revision), workspace_id=ctx.store.workspace_id,
         proposal_type=kind, approval_class="memory.lifecycle", title=title[:200],
         problem_statement=record.summary[:4000], supporting_findings=(record.source_record.record_id,),
         supporting_evidence=record.evidence, affected_components=("supervisor_memory",),
@@ -100,14 +106,15 @@ def _proposal(ctx: LoopContext, kind: str, row: Row, changes: list[ChangeOp], ti
         proposer_id="supervisor", created_at=now, updated_at=now, version=1)
 
 
-def _draft(ctx: LoopContext, kind: str, row: Row, changes: list[ChangeOp], title: str) -> int:
+def _draft(ctx: LoopContext, kind: str, row: Row, changes: list[ChangeOp], title: str,
+           pid: str | None = None) -> int:
     record, revision = row
-    pid = proposal_id(kind, record.memory_id, revision)
+    pid = pid or proposal_id(kind, record.memory_id, revision)
     if not set(record.memory_id) <= _PATH_SAFE or ctx.records.latest(ImprovementProposal, pid) is not None:
         return 0
     if record.source_record.record_type != "finding" or not record.evidence:
         return 0  # memory.lifecycle proposals must cite the finding behind the memory
-    proposal = _proposal(ctx, kind, row, changes, title)
+    proposal = _proposal(ctx, kind, row, changes, title, pid)
     ctx.records.save(proposal, correlation_id=ctx.run_id)
     # memory.lifecycle needs no experiment (AUTHORITY.md), so the shared state machine lets it go straight on.
     ready = transition(proposal, "awaiting_approval", from_us(ctx.clock()), actor="supervisor")
@@ -145,11 +152,36 @@ def _proposals(ctx: LoopContext, rows: list[Row], duplicates: dict[str, str]) ->
     return proposed
 
 
+CLOSED = frozenset({"rejected", "withdrawn", "superseded"})
+
+
+def _settle_amendments(ctx: LoopContext) -> int:
+    """A proposed amendment whose proposal a person closed is rejected (a new revision; nothing is edited)."""
+    from butler_supervisor.domain.amendments import AmendmentStatus
+    from butler_supervisor.storage.amendments import Amendments
+
+    amendments, settled = Amendments(ctx.store, ctx.clock), 0
+    for amendment in amendments.with_status(AmendmentStatus.PROPOSED):
+        proposal = ctx.records.latest(ImprovementProposal,
+                                      amendment_proposal_id(amendment.memory_id, amendment.amendment_id))
+        if proposal is not None and proposal.status in CLOSED:
+            amendments.save(amendment.model_copy(update={"status": AmendmentStatus.REJECTED}),
+                            correlation_id=ctx.run_id)
+            settled += 1
+    return settled
+
+
 def run_phase(ctx: LoopContext) -> dict[str, int]:
     before = latest_memory(ctx.store, ctx.records)
     rows = _expire(ctx, before)
     expired = sum(1 for (a, _), (b, _) in zip(before, rows, strict=True) if a is not b)
     duplicates, contradictions = _relate(ctx, rows)
     live = [r for r in rows if r[0].effective_lifecycle not in GONE]  # refuted rows may still be retired
-    return {"expired": expired, "duplicates": len(duplicates), "contradictions": contradictions,
-            "proposed": _proposals(ctx, live, duplicates)}
+    counts = {"expired": expired, "duplicates": len(duplicates), "contradictions": contradictions,
+              "proposed": _proposals(ctx, live, duplicates), "amendments_rejected": _settle_amendments(ctx)}
+    if ctx.host is None:
+        return counts
+    from butler_supervisor.maintenance.mem_agent import run_mem_agent  # model work only with a host
+
+    review = run_mem_agent(ctx)
+    return counts | {k: v + counts.get(k, 0) if k == "proposed" else v for k, v in review.items()}

@@ -60,3 +60,8 @@ On every type, `decision` is reserved for normative mirrors, and `verified` requ
 - Memory rows carry a lifecycle and typed `memory_links`. Never edit a row: write a new revision.
 - Governed states (promoted, rejected, retired) and any change to promoted memory happen only through `maintenance/apply.py::apply_approved`. It verifies the Touch ID-signed approval itself.
 - Changing a loop: add a case to `evals/memory_loops.jsonl` first. `butler-supervisor check` must stay free of errors.
+- **mem_agent (ADR-0028):**
+  - In the phase epoch, Opus judges memory value and Sonnet drafts amendments.
+  - Amendments are overlays on the untouched original.
+  - Approved memory is amended only through a Touch ID-approved `memory_restructure` proposal.
+  - Model output is untrusted, and every call is budgeted before it is made.

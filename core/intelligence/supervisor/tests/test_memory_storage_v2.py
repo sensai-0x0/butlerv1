@@ -29,7 +29,7 @@ def _hypothesis(memory_id: str = "mem-h", **overrides: object) -> SupervisorMemo
 
 
 def test_store_is_at_revision_0002_with_the_new_tables(store: Store) -> None:
-    assert migrator.current(store.engine) == migrator.head(store.engine) == "0002"
+    assert migrator.current(store.engine) == migrator.head(store.engine)  # 0002 and later
     with store.engine.connect() as connection:
         names = {r[0] for r in connection.execute(text("SELECT name FROM sqlite_master WHERE type = 'table'"))}
         columns = {r[1] for r in connection.execute(text("PRAGMA table_info(supervisor_memory)"))}

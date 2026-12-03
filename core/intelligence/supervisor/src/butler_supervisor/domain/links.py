@@ -23,6 +23,7 @@ class LinkRelation(StrEnum):
     DUPLICATES = "duplicates"
     CONTRADICTS = "contradicts"
     PROPOSES = "proposes"
+    AMENDS = "amends"
 
 
 class NodeType(StrEnum):
@@ -31,6 +32,7 @@ class NodeType(StrEnum):
     REFLECTION = "reflection"
     EVIDENCE = "evidence"
     PROPOSAL = "proposal"
+    AMENDMENT = "amendment"
 
 
 R, N = LinkRelation, NodeType
@@ -41,6 +43,7 @@ ALLOWED_PAIRS: frozenset[tuple[LinkRelation, NodeType, NodeType]] = frozenset(
     | {(R.DERIVED_FROM, N.MEMORY, N.FINDING), (R.DERIVED_FROM, N.MEMORY, N.REFLECTION)}
     | {(r, N.MEMORY, N.MEMORY) for r in (R.SUPERSEDES, R.PROMOTED_TO, R.DUPLICATES, R.CONTRADICTS)}
     | {(R.PROPOSES, N.PROPOSAL, N.MEMORY)}
+    | {(R.AMENDS, N.AMENDMENT, N.MEMORY)}  # schema v3
 )
 
 
