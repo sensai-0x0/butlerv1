@@ -34,7 +34,7 @@ builds_on: plans/supervisor/SUPERVISOR_MEMORY.md, ADR-0027
 | Phase | Status | Commit |
 |---|---|---|
 | 1 | done: `domain/amendments.py` — `MemoryAmendment` (title, summary, confidence; must change something), status moves, pure `effective()` (applied amendments in order; confidence only ever lowered); judge and editor output schemas, parsed strictly as untrusted (unknown ids, bad ranges and merges without a target are dropped). | see git log |
-| 2 | pending | |
+| 2 | done: Alembic 0003 + frozen `schema_v3`: revisioned, sealed `memory_amendments` (title, summary, confidence in clear for search), FTS over amendment text, an `amends` link pair (amendment → memory), retention guards. `storage/amendments.py` (save, history, for_memory, effective). `search()` keeps its signature, matches original or applied-amendment text and returns the effective view; proposed and withdrawn amendments are never read. | see git log |
 | 3 | pending | |
 | 4 | pending | |
 | 5 | pending (Supervisor session) | |

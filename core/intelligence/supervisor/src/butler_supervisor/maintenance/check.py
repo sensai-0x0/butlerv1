@@ -31,6 +31,7 @@ ENDPOINTS = {
     NodeType.REFLECTION: ("reflections", "reflection_id"),
     NodeType.EVIDENCE: ("evidence_records", "evidence_id"),
     NodeType.PROPOSAL: ("improvement_proposals", "proposal_id"),
+    NodeType.AMENDMENT: ("memory_amendments", "amendment_id"),
 }
 TERMINAL = frozenset({MemoryLifecycle.EXPIRED, MemoryLifecycle.RETIRED, MemoryLifecycle.SUPERSEDED,
                       MemoryLifecycle.REJECTED, MemoryLifecycle.PROMOTED})
