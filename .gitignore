@@ -9,6 +9,7 @@ __pycache__/
 data/synthetic/*.jsonl
 worktrees/*
 .butler-intelligence/
+.butler-review/
 .coverage
 .venv/
 .claude/worktrees/
