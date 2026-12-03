@@ -2390,6 +2390,110 @@
       "title": "LessonDecidedPayload",
       "type": "object"
     },
+    "LoopRunResult": {
+      "additionalProperties": false,
+      "properties": {
+        "loop": {
+          "enum": [
+            "fast",
+            "session",
+            "phase"
+          ],
+          "title": "Loop",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "skipped",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "counts": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,47}$": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "title": "Counts",
+          "type": "object"
+        },
+        "next_due_us": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Due Us"
+        }
+      },
+      "required": [
+        "loop",
+        "status",
+        "reason"
+      ],
+      "title": "LoopRunResult",
+      "type": "object"
+    },
+    "MaintainParams": {
+      "additionalProperties": false,
+      "description": "One prune (ADR-0027). `milestone` makes the phase epoch due now.",
+      "properties": {
+        "milestone": {
+          "default": false,
+          "title": "Milestone",
+          "type": "boolean"
+        }
+      },
+      "title": "MaintainParams",
+      "type": "object"
+    },
+    "MaintainResult": {
+      "additionalProperties": false,
+      "description": "What the prune did: governed retention, then each loop's run or skip with its next due time.",
+      "properties": {
+        "purged_events": {
+          "minimum": 0,
+          "title": "Purged Events",
+          "type": "integer"
+        },
+        "purged_dead_letters": {
+          "minimum": 0,
+          "title": "Purged Dead Letters",
+          "type": "integer"
+        },
+        "loops": {
+          "items": {
+            "$ref": "#/$defs/LoopRunResult"
+          },
+          "maxItems": 3,
+          "title": "Loops",
+          "type": "array"
+        }
+      },
+      "required": [
+        "purged_events",
+        "purged_dead_letters",
+        "loops"
+      ],
+      "title": "MaintainResult",
+      "type": "object"
+    },
     "MemoryApplyParams": {
       "additionalProperties": false,
       "properties": {
@@ -3466,6 +3570,7 @@
                 "supervisor.deployment.record",
                 "supervisor.memory.apply",
                 "supervisor.bundle.get",
+                "supervisor.maintain",
                 "supervisor.shutdown",
                 "host.model.generate",
                 "host.approval.request",
@@ -4302,6 +4407,10 @@
     "supervisor.bundle.get": {
       "params": "BundleGetParams",
       "result": "BundleGetResult"
+    },
+    "supervisor.maintain": {
+      "params": "MaintainParams",
+      "result": "MaintainResult"
     },
     "supervisor.shutdown": {
       "params": null,
