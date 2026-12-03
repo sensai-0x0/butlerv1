@@ -36,16 +36,29 @@ decided: 2026-12-03
 | 6 | Checks and eval | `butler-supervisor check`: overdue hypotheses, dangling links, promoted memory without an approval, audit chain. Deterministic eval cases for each loop. |
 | 7 | ADR and docs | ADR (Proposed) extending ADR-0023; the Supervisor's `AGENTS.md`, `docs/supervisor/SUPERVISOR.md`, `.agents/rules/supervisor.md`, `butlers-memory.md` §6. |
 
-## Coordination (open)
-The Supervisor session owns `core/intelligence/supervisor/`, and its S5 (finding lifecycle) and S7 (governance) overlap phases 2, 4 and 5. To agree before editing:
-- which migration revision each of us takes (v1 is frozen; `0002` is next);
-- whether the hypothesis lifecycle here and S5's finding lifecycle share state names;
-- who builds which phase.
+## Coordination (agreed with the Supervisor session, 2026-12-03)
+- **Split.** This plan builds the loops, storage v2 (Alembic `0002`; `schema_v1` stays frozen), `maintain`, `check`, `memory_links` and lifecycle. The Supervisor session keeps S5 (reflection) and S7 (approval and signing) on `feat/supervisor-s5`.
+- **Off-limits (S5 files):** `api/server.py`, `api/protocol.py`, `application/evidence.py`, `application/detectors.py`, `application/reflect.py`, policy loading and budgets, the `supervisor_reflection` eval, and the Swift SupervisorClient. If `maintain` needs a server method, tell that session first.
+- **Finding → memory lifecycle** (findings are the frozen S1 contract in `domain/reflections.py`). Enforced by the loops:
+
+  | Finding status | Memory lifecycle |
+  |---|---|
+  | identified | open |
+  | investigating | investigating |
+  | substantiated | supported |
+  | disputed | refuted |
+  | superseded | superseded |
+  | resolved | no change; the phase loop proposes retiring the row (`memory_retirement`), never edits it |
+
+  `promoted` and `rejected` need governance; `expired` comes from expiry.
+- **Who writes what.** S5 writes findings and one episodic memory row per reflection, and no hypothesis memory. Turning findings into hypothesis memory is the fast loop's job.
+- **Approved changes** use the existing `ImprovementProposal` types `memory_retirement` and `memory_restructure`. S7 records `approval_decisions` (Ed25519 over proposal id, version, diff hash and expiry; public key from hello). This plan applies only approved decisions, and verifies each one itself.
+- **Search.** Keep `storage/memory_search.search()`'s signature; exclude refuted, rejected and expired rows there.
 
 ## Progress
 | Phase | Status | Commit |
 |---|---|---|
-| 1 | pending | |
+| 1 | done: `domain/loops.py` (fast every prune; session per ended session; phase every 7 days or at a milestone; `due_loops` gives due, reason, next due) and `domain/lifecycle.py` (hypothesis and record states, legal moves, governed states, search exclusions, the agreed finding mapping). | see git log |
 | 2 | pending | |
 | 3 | pending | |
 | 4 | pending | |
