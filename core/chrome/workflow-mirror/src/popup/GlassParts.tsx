@@ -1,6 +1,23 @@
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { EnsoMark } from './EnsoMark';
 import type { Toast } from './navigation';
+import type { EnsoState } from './presence';
+
+/** Every popup screen opens the same way: the enso, "Butler", and what it is doing. */
+export function PopupHeader({ state, status }: Readonly<{ state: EnsoState; status: string }>) {
+  return (
+    <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-[var(--g-line)] px-3.5">
+      <EnsoMark state={state} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-semibold">Butler</p>
+        <p className="truncate text-[11px] text-muted" aria-live="polite">
+          {status}
+        </p>
+      </div>
+    </header>
+  );
+}
 
 /** A deeper view's header: back to where you came from, and this view's title. */
 export function ViewHeader({ title, backTitle, onBack }: Readonly<{ title: string; backTitle: string; onBack: () => void }>) {
