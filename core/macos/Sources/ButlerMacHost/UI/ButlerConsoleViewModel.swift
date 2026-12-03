@@ -58,6 +58,9 @@ public final class ButlerConsoleViewModel: ObservableObject {
     @Published public var cloudFastProvider: String = "anthropic"
     /// The app's intelligence runtime. Consent and key changes reconcile it; when it is ready,
     /// LLM features route through it (complexity-based model selection).
+    /// The Supervisor (S4): follows cloud consent like the runtime does.
+    public var supervisor: SupervisorController?
+
     public var intelligenceRuntime: IntelligenceRuntimeController? {
         didSet { cloudFastProvider = intelligenceRuntime?.fastProvider ?? cloudFastProvider }
     }

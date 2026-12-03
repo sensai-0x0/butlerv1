@@ -264,4 +264,12 @@ public enum ButlerCopy {
     public static let quickbarDoubleControlDetail = "Uses Accessibility access. Butler only notices modifier keys like Control, never what you type."
     public static let quickbarDoubleControlNeedsAccess = "Allow Butler in Accessibility settings to use this. Until then, use the shortcut."
     public static let quickbarDoubleControlOpenSettings = "Open Accessibility settings"
+    public static let supervisorHeading = "Supervisor"
+    public static let supervisorToggle = "Let Butler review how its answers go"
+    public static let supervisorExplainer = "Butler's Supervisor looks at how answers went (which model, how long, whether sources were cited, when you retried or stopped) to suggest improvements you approve. It never sees what you asked, the answers, or your notes. Off by default; needs cloud inference on."
+    public static let supervisorStatusOff = "Off."
+    public static let supervisorStatusNeedsCloud = "Turn on cloud inference first."
+    public static let supervisorStatusStarting = "Starting."
+    public static func supervisorStatusRunning(count: String) -> String { "On. \(count) observations delivered this session." }
+    public static let supervisorStatusUnavailable = "Not available in this build."
 }

@@ -92,6 +92,8 @@ class StatusResult(StrictModel):
     open_findings: Annotated[int, Field(ge=0)]
     open_proposals: Annotated[int, Field(ge=0)]
     supervise_calls_today: Annotated[int, Field(ge=0)]
+    dead_letters: Annotated[int, Field(ge=0)] = 0
+    max_ingest_lag_ms: Annotated[int, Field(ge=0)] = 0
 
 
 class ReflectParams(StrictModel):

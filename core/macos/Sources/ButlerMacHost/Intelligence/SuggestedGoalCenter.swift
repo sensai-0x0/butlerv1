@@ -18,6 +18,7 @@ public final class SuggestedGoalCenter: ObservableObject, SuggestedGoalProposalS
 
     private let store: EncryptedStore?
     private let registry: ToolRegistry
+    public var supervisor: SupervisorFeed?
     private var seen = Set<String>()
     public var planner: SuggestedGoalPlanner?
 
@@ -58,10 +59,15 @@ public final class SuggestedGoalCenter: ObservableObject, SuggestedGoalProposalS
                                                   registry: registry, nowMs: Self.nowMs()) else { return }
         try? await store?.saveSuggestedGoal(goal)
         goals.insert(goal, at: 0)
+        await supervisor?.record { [try $0.goalDecided("approved", stepCount: goal.steps.count, goalID: goal.id)] }
         await audit("goal.approved", "Person approved a guided goal (\(goal.steps.count) steps)")
     }
 
     public func decline(_ proposalID: String) async {
+        if let proposal = proposals.first(where: { $0.id == proposalID }) {
+            await supervisor?.record { [try $0.goalDecided("declined", stepCount: proposal.blueprint.steps.count,
+                                                           goalID: proposalID)] }
+        }
         proposals.removeAll { $0.id == proposalID }
         await audit("goal.declined", "Person declined a proposed guided goal")
     }

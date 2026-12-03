@@ -16,6 +16,8 @@ public final class ConversationViewModel: ObservableObject {
     @Published public private(set) var transcript = ConversationTranscript()
     @Published public var input = ""
     @Published public var useLargerModel = false
+    /// Shape-only corrections for the Supervisor (S4); nil or off records nothing.
+    public var supervisor: SupervisorFeed?
     @Published public private(set) var saved = false
     @Published public private(set) var budgetExceeded = false
     /// Set when the last question reads like a goal (P5.4); the UI offers to plan it as a guided goal.
@@ -60,6 +62,7 @@ public final class ConversationViewModel: ObservableObject {
         suggestedGoal = nil
         sending = true
         let hint: RuntimeComplexityHint? = useLargerModel ? .deep : nil
+        if useLargerModel { note(.largerModel) }
         Task { [weak self] in
             guard let self else { return }
             let request = self.transcript.ask(question, hint: hint, tools: await self.tools())
@@ -78,6 +81,7 @@ public final class ConversationViewModel: ObservableObject {
     public func retry() {
         guard !transcript.isStreaming else { return }
         let hint: RuntimeComplexityHint? = useLargerModel ? .deep : nil
+        note(.retry)
         Task { [weak self] in
             guard let self, let request = self.transcript.retryLast(hint: hint, tools: await self.tools()) else { return }
             self.run(request)
@@ -86,7 +90,15 @@ public final class ConversationViewModel: ObservableObject {
 
     /// Cancels the stream; the runtime request is cancelled by the stream's termination handler.
     public func stop() {
+        if transcript.isStreaming { note(.stop) }
         task?.cancel()
+    }
+
+    private func note(_ kind: SupervisorEventFactory.Correction) {
+        guard let supervisor else { return }
+        let session = transcript.id
+        let tier = transcript.turns.last(where: { $0.role == .assistant })?.tier
+        Task { await supervisor.record { [try $0.correction(kind, sessionID: session, requestID: nil, tier: tier)] } }
     }
 
     public func save() async {

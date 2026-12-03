@@ -244,6 +244,19 @@ extension EncryptedStore {
             }
         }
 
+        migrator.registerMigration("v11_supervisor_outbox") { db in
+            // Supervisor S4: shape-only events waiting for delivery to the Supervisor process (sealed; at least
+            // once; the Supervisor deduplicates by event_id). Written in the same transaction as their source.
+            try db.create(table: "supervisor_outbox", ifNotExists: true) { t in
+                t.autoIncrementedPrimaryKey("seq")
+                t.column("event_id", .text).notNull().unique()
+                t.column("created_at_ms", .integer).notNull()
+                t.column("attempts", .integer).notNull().defaults(to: 0)
+                t.column("next_attempt_ms", .integer).notNull().defaults(to: 0)
+                t.column("payload", .blob).notNull()
+            }
+        }
+
         try migrator.migrate(dbPool)
     }
 }
