@@ -33,6 +33,13 @@ public enum SupervisorCanonical {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.string(from: date)
     }
+
+    /// Parses a `timestamp(_:)` string back (nil when it is not one).
+    public static func date(_ value: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.date(from: value)
+    }
 }
 
 public enum SupervisorModelTier: String, Codable, Sendable { case fast, standard, deep }
@@ -338,6 +345,7 @@ public struct SupervisorApprovalDecision: Codable, Sendable, Equatable {
     public var decidedAt: String
     public var expiresAt: String
     public var authenticationReference: String
+    /// Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key (`SupervisorApprovalKey.keyID`).
     public var signingKeyId: String
     public var signature: String
 
@@ -346,6 +354,14 @@ public struct SupervisorApprovalDecision: Codable, Sendable, Equatable {
         var unsigned = try JSONSerialization.jsonObject(with: SupervisorCanonical.encoder().encode(self)) as? [String: Any]
         unsigned?.removeValue(forKey: "signature")
         return try JSONSerialization.data(withJSONObject: unsigned ?? [:], options: [.sortedKeys, .withoutEscapingSlashes])
+    }
+}
+
+/// How an approval names the key that signed it; the Supervisor derives the same id from the public key it was
+/// given at hello (`butler_supervisor.domain.governance.signing_key_id`).
+public enum SupervisorApprovalKey {
+    public static func keyID(publicKey: Data) -> String {
+        SHA256.hash(data: publicKey).map { String(format: "%02x", $0) }.joined()  // the raw bytes, not JSON
     }
 }
 

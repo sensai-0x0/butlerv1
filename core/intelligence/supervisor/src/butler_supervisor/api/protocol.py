@@ -83,6 +83,8 @@ class IngestResult(StrictModel):
     accepted: Annotated[int, Field(ge=0)]
     duplicates: Annotated[int, Field(ge=0)]
     dead_lettered: Annotated[int, Field(ge=0)]
+    # Sessions that gathered enough failure signals since their last reflection; Butler.app asks for each (S5).
+    reflect_due: tuple[Id, ...] = Field(default=(), max_length=10)
 
 
 class StatusResult(StrictModel):
@@ -184,7 +186,7 @@ class HostModelGenerateResult(StrictModel):
     model_tier: ModelTier
     input_tokens: Annotated[int, Field(ge=0)]
     output_tokens: Annotated[int, Field(ge=0)]
-    bundle_version: Sha256
+    bundle_version: Sha256 | None = None  # behaviour bundles arrive in S6; until then the runtime has none
 
 
 class HostApprovalRequestParams(StrictModel):

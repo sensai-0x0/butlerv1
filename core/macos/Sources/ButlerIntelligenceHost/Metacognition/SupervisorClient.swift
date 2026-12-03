@@ -8,8 +8,10 @@ public enum SupervisorClientError: Error, Equatable, Sendable {
     case refused(code: String, message: String)
 }
 
-/// Request/reply over the Supervisor's stdio frames (S4). Replies are matched by `in_reply_to`; frames that are not
-/// well-formed are ignored (the Supervisor is untrusted); a lost connection fails every pending call.
+/// Request/reply over the Supervisor's stdio frames (S4, S5). Replies are matched by `in_reply_to`; frames that are
+/// not well-formed are ignored (the Supervisor is untrusted); a lost connection fails every pending call. During a
+/// reflection the Supervisor calls back (`host.model.generate`); those requests go to the host handler, and
+/// without one they are refused.
 public actor SupervisorClient {
     public struct HelloInfo: Sendable, Equatable {
         public let supervisorVersion: String
@@ -20,16 +22,35 @@ public actor SupervisorClient {
         public let accepted: Int
         public let duplicates: Int
         public let deadLettered: Int
+        /// Sessions the Supervisor says are due a reflection (S5).
+        public var reflectDue: [String] = []
+
+        public init(accepted: Int, duplicates: Int, deadLettered: Int, reflectDue: [String] = []) {
+            self.accepted = accepted
+            self.duplicates = duplicates
+            self.deadLettered = deadLettered
+            self.reflectDue = reflectDue
+        }
     }
 
+    public enum ReflectOutcome: Sendable, Equatable {
+        case reflected(String)
+        case deferred(String)
+    }
+
+    public typealias HostHandler = @Sendable (_ method: String, _ params: [String: JSONValue]) async
+        -> Result<[String: JSONValue], SupervisorProtocolError>
+
     private let transport: RuntimeTransport
+    private let hostHandler: HostHandler?
     private var pending: [String: CheckedContinuation<[String: JSONValue], Error>] = [:]
     private var reader: Task<Void, Never>?
     private var counter = 0
     private var lost = false
 
-    public init(transport: RuntimeTransport) {
+    public init(transport: RuntimeTransport, hostHandler: HostHandler? = nil) {
         self.transport = transport
+        self.hostHandler = hostHandler
     }
 
     public func start() {
@@ -44,12 +65,32 @@ public actor SupervisorClient {
 
     private func receive(_ body: Data) {
         guard let envelope = try? SupervisorCanonical.decoder().decode(SupervisorEnvelope.self, from: body),
-              envelope.isWellFormed, envelope.method == nil, let replyTo = envelope.inReplyTo,
+              envelope.isWellFormed else { return }
+        if let method = envelope.method {
+            answer(envelope.id, method: method, params: envelope.params ?? [:])
+            return
+        }
+        guard let replyTo = envelope.inReplyTo,
               let continuation = pending.removeValue(forKey: replyTo) else { return }
         if let error = envelope.error {
             continuation.resume(throwing: SupervisorClientError.refused(code: error.code.rawValue, message: error.message))
         } else {
             continuation.resume(returning: envelope.result ?? [:])
+        }
+    }
+
+    /// Runs the Supervisor's request off the actor's reply path, so other replies keep flowing meanwhile.
+    private func answer(_ id: String, method: String, params: [String: JSONValue]) {
+        let handler = hostHandler
+        Task { [transport] in
+            let outcome = await handler?(method, params)
+                ?? .failure(SupervisorProtocolError(code: .notAllowed, message: "Butler serves no host calls here", retryable: false))
+            let reply: SupervisorEnvelope
+            switch outcome {
+            case .success(let result): reply = SupervisorEnvelope(id: "b-r-\(id)".prefix(128).description, result: result, inReplyTo: id)
+            case .failure(let error): reply = SupervisorEnvelope(id: "b-r-\(id)".prefix(128).description, error: error, inReplyTo: id)
+            }
+            if let body = try? SupervisorCanonical.encoder().encode(reply) { try? await transport.send(body) }
         }
     }
 
@@ -108,7 +149,23 @@ public actor SupervisorClient {
         guard let accepted = result["accepted"]?.intValue, let duplicates = result["duplicates"]?.intValue,
               let dead = result["dead_lettered"]?.intValue, accepted + duplicates + dead == events.count
         else { throw SupervisorClientError.protocolViolation("ingest result") }
-        return IngestOutcome(accepted: accepted, duplicates: duplicates, deadLettered: dead)
+        var due: [String] = []
+        if case .array(let items)? = result["reflect_due"] {
+            due = items.prefix(10).compactMap { item in
+                guard case .string(let id) = item, (1...128).contains(id.count) else { return nil }
+                return id
+            }
+        }
+        return IngestOutcome(accepted: accepted, duplicates: duplicates, deadLettered: dead, reflectDue: due)
+    }
+
+    /// One session reflection. It may wait on a model call through the host handler, hence the long timeout.
+    public func reflect(session: String) async throws -> ReflectOutcome {
+        let result = try await call("supervisor.reflect", params: ["scope": .string("session"), "scope_id": .string(session)],
+                                    timeout: .seconds(300))
+        if case .string(let id)? = result["reflection_id"] { return .reflected(id) }
+        if case .string(let reason)? = result["deferred_reason"] { return .deferred(reason) }
+        throw SupervisorClientError.protocolViolation("reflect result")
     }
 
     public func status() async throws -> [String: JSONValue] {
