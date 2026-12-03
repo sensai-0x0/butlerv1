@@ -3,13 +3,16 @@
 1. Expire rows past `expires_at` (a new revision; promoted rows are never touched).
 2. Link duplicates (same type and title) and contradictions (same title, one upheld and one refuted).
 3. Draft memory.lifecycle proposals for a person: promote supported hypotheses, retire hypotheses whose finding
-   was resolved, and supersede duplicates. Proposals change nothing; Swift applies them after Touch ID.
+   was resolved, and supersede duplicates. Drafts start at `proposed` and move to `awaiting_approval` through
+   `application.proposals.transition` (no experiment for memory.lifecycle). Proposals change nothing; Swift
+   applies them after Touch ID.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
 
+from butler_supervisor.application.proposals import transition
 from butler_supervisor.domain.lifecycle import MemoryLifecycle, can_move, needs_approval
 from butler_supervisor.domain.links import LinkRelation, MemoryLink, NodeType
 from butler_supervisor.domain.memory import MemoryType, SupervisorMemoryRecord
@@ -93,7 +96,7 @@ def _proposal(ctx: LoopContext, kind: str, row: Row, changes: list[ChangeOp], ti
         proposed_diff_hash=diff_hash(operations), expected_benefits=("Agents rely only on memory a person approved",),
         expected_risks=(), confidence=record.confidence, priority=PRIORITY, impact="low",
         implementation_complexity="low", evaluation_plan_id="plan-memory-lifecycle",
-        rollback_plan="Restore the previous memory revision; history is append-only.", status="awaiting_approval",
+        rollback_plan="Restore the previous memory revision; history is append-only.", status="proposed",
         proposer_id="supervisor", created_at=now, updated_at=now, version=1)
 
 
@@ -106,6 +109,9 @@ def _draft(ctx: LoopContext, kind: str, row: Row, changes: list[ChangeOp], title
         return 0  # memory.lifecycle proposals must cite the finding behind the memory
     proposal = _proposal(ctx, kind, row, changes, title)
     ctx.records.save(proposal, correlation_id=ctx.run_id)
+    # memory.lifecycle needs no experiment (AUTHORITY.md), so the shared state machine lets it go straight on.
+    ready = transition(proposal, "awaiting_approval", from_us(ctx.clock()), actor="supervisor")
+    ctx.records.save(ready, correlation_id=ctx.run_id)
     ctx.links.add(MemoryLink(relation=LinkRelation.PROPOSES, source_type=NodeType.PROPOSAL, source_id=pid,
                              target_type=NodeType.MEMORY, target_id=record.memory_id), loop_run_id=ctx.run_id)
     return 1

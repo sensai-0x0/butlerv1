@@ -132,6 +132,18 @@ def test_phase_drafts_a_promotion_for_supported_memory_once(store: Store, clock)
     assert run_phase(_ctx(store, clock))["proposed"] == 0
 
 
+def test_phase_drafts_go_through_the_shared_state_machine(store: Store, clock) -> None:
+    _finding(store, clock)
+    run_fast(_ctx(store, clock))
+    run_phase(_ctx(store, clock))
+    history = RecordStore(store).history(ImprovementProposal, proposal_id("memory_promotion", HYP, 1))
+    assert [p.status for p in history] == ["proposed", "awaiting_approval"]  # proposals.TRANSITIONS, actor supervisor
+    with store.engine.connect() as connection:
+        actions = [r[0] for r in connection.execute(text(
+            "SELECT action FROM audit_events WHERE target_type = 'improvement_proposals' ORDER BY sequence"))]
+    assert actions == ["improvement_proposals.created", "improvement_proposals.revised"]
+
+
 def test_phase_proposes_retirement_when_the_finding_is_resolved(store: Store, clock) -> None:
     _finding(store, clock, status="identified")
     run_fast(_ctx(store, clock))

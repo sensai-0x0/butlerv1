@@ -4,6 +4,7 @@ A case is one JSON line: {"id", "category", "steps": [...], "expect": {...}}.
 Steps:   {"finding": {"id", "status", "title"?, "signature"?, "reflections"?}} · {"reflection": {"id"}}
          {"maintain": {"milestone"?}} · {"advance_days": n} · {"approve": {"type", "finding"}}
 Expect:  {"lifecycle": {finding id | "sem:<finding id>": state}} · {"proposals": ["<type>:<finding id>", ...]}
+         {"proposal_history": {"<type>:<finding id>": [status, ...]}}
          {"loops": {"fast": completed runs, ...}} · {"links": [[relation, ref, ref], ...]}
          {"search": {"query", "refs": [...]}}
 Refs: "hyp:<f>" (the finding's hypothesis), "sem:<f>" (its promoted copy), "find:<f>", "refl:<r>".
@@ -43,7 +44,7 @@ from butler_supervisor.storage.schema import TABLES
 
 START_US = 1_796_000_000_000_000
 STEPS = frozenset({"finding", "reflection", "maintain", "advance_days", "approve"})
-EXPECTATIONS = frozenset({"lifecycle", "proposals", "loops", "links", "search"})
+EXPECTATIONS = frozenset({"lifecycle", "proposals", "proposal_history", "loops", "links", "search"})
 CATEGORIES = frozenset({"periodicity", "lifecycle", "governance", "consolidation"})
 TITLE = "Procedural questions miss procedural memory"
 
@@ -205,6 +206,13 @@ def _compare(scenario: _Scenario, expect: dict[str, Any]) -> list[str]:
             problems.append(f"{ref}: expected {state}, got {got}")
     if "proposals" in expect and scenario.proposals() != set(expect["proposals"]):
         problems.append(f"proposals: expected {sorted(expect['proposals'])}, got {sorted(scenario.proposals())}")
+    for ref, statuses in expect.get("proposal_history", {}).items():
+        kind, _, finding = ref.partition(":")
+        proposal = scenario._proposal_for(kind, finding)
+        got = [] if proposal is None else [p.status for p in scenario.records.history(
+            ImprovementProposal, proposal.proposal_id)]
+        if got != statuses:
+            problems.append(f"{ref} history: expected {statuses}, got {got}")
     runs = scenario.completed_runs()
     problems += [f"{loop} loop: expected {n} completed run(s), got {runs.get(loop, 0)}"
                  for loop, n in expect.get("loops", {}).items() if runs.get(loop, 0) != n]
