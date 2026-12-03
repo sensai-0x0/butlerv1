@@ -13,11 +13,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+from butler_supervisor.maintenance.check import check_memory
 from butler_supervisor.maintenance.maintain import loop_overview, maintain
 from butler_supervisor.ops import backup, doctor, restore
 from butler_supervisor.processlog.export import export_ocel
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.audit import AuditLog
+from butler_supervisor.storage.clock import system_clock
 from butler_supervisor.storage.database import StoreError, open_existing_store, open_store
 from butler_supervisor.storage.events import EventStore
 
@@ -69,6 +71,7 @@ def _parser() -> argparse.ArgumentParser:
     maintain_cmd = sub.add_parser("maintain", help="prune: governed retention, then the memory loops that are due")
     maintain_cmd.add_argument("--milestone", action="store_true", help="a milestone was reached: run the phase loop")
     sub.add_parser("loops", help="recent memory-loop runs and when each loop is next due")
+    sub.add_parser("check", help="memory integrity: lifecycle moves, approvals, links, loop health")
     return parser
 
 
@@ -135,6 +138,11 @@ def _run(args: argparse.Namespace, store, key: bytes) -> int:
             _emit(maintain(store, milestone=args.milestone).summary())
         case "loops":
             _emit(loop_overview(store))
+        case "check":
+            issues = check_memory(store, system_clock())
+            ok = not any(i.severity == "error" for i in issues)
+            _emit({"ok": ok, "issues": [i.__dict__ for i in issues]})
+            return 0 if ok else 1
     return 0
 
 

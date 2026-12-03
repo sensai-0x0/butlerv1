@@ -72,6 +72,14 @@ def _memory(store: Store, memory_id: str = HYP) -> SupervisorMemoryRecord:
     return RecordStore(store).latest(SupervisorMemoryRecord, memory_id)
 
 
+def test_signing_key_id_matches_the_vector_pinned_with_swift() -> None:
+    from butler_supervisor.maintenance.apply import signing_key_id
+
+    assert signing_key_id(b"\x02" * 32) == "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a"
+    with pytest.raises(ValueError, match="32 bytes"):
+        signing_key_id(b"short")
+
+
 def test_an_approved_promotion_creates_semantic_memory(store: Store, clock, signer) -> None:
     pid = _proposal(store, clock)
     _approve(store, clock, pid, signer)

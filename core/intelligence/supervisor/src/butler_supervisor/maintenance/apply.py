@@ -58,6 +58,14 @@ class _Plan:
     superseded_by: str | None
 
 
+def signing_key_id(public_key: bytes) -> str:
+    """SHA-256 of the raw 32-byte Ed25519 key, lowercase hex. Agreed with S7; switch to
+    butler_supervisor.domain.governance.signing_key_id once S5 is on develop."""
+    if len(public_key) != 32:
+        raise ValueError("an Ed25519 public key is 32 bytes")
+    return hashlib.sha256(public_key).hexdigest()
+
+
 def promoted_id(memory_id: str) -> str:
     return "sem-" + sha256_hex(memory_id)[:32]
 
@@ -91,7 +99,7 @@ def verify_approval(approval: ApprovalDecision, proposal: ImprovementProposal, p
         return "approval does not match the proposal"
     if not to_us(approval.decided_at) <= now_us < to_us(approval.expires_at):
         return "approval expired"
-    if approval.signing_key_id != hashlib.sha256(public_key).hexdigest():
+    if len(public_key) != 32 or approval.signing_key_id != signing_key_id(public_key):
         return "unknown signing key"
     if not _signature_ok(approval, public_key):
         return "signature does not verify"
