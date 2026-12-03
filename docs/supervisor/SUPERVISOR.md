@@ -176,6 +176,7 @@ States move only along legal transitions:
 - proposed → awaiting_evaluation → evaluating;
 - then awaiting_approval if the experiment passed, or blocked if it failed or was inconclusive;
 - after approval: approved → staged → promoted → monitoring → accepted, or rolled back.
+- memory lifecycle proposals (`memory.lifecycle`) are deterministic and need no experiment (AUTHORITY.md), so they go proposed → awaiting_approval directly. Bundle and repo proposals cannot skip that way.
 
 The Supervisor can take a proposal as far as **awaiting approval**. Approving, rejecting a proposal that awaits approval, staging, promoting and rolling back are a person's, through Swift (S7). Every state change is a new revision, re-validated against the contract.
 
@@ -194,7 +195,7 @@ A proposal **passes** only if a metric it targets improves and nothing else gets
 
 Every run stores a reproducibility manifest: runtime, Supervisor, dataset and evaluator versions, both bundle versions, and the case count.
 
-The datasets the Supervisor is judged by are **protected**. `evaluation/manifest.sha256` lists their hashes, `butler-supervisor-datasets --check` runs in the verify gate, and only a reviewed human change can update them.
+The datasets the Supervisor is judged by are **protected**. `evaluation/manifest.sha256` lists their hashes (including the memory-loop scenarios in `evals/memory_loops.jsonl`), `butler-supervisor-datasets --check` runs in the verify gate, and only a reviewed human change can update them.
 
 Memory lifecycle proposals (retiring, restructuring or promoting the Supervisor's own memory) come from the memory loops. See [MEMORY-LOOPS.md](MEMORY-LOOPS.md) (ADR-0027).
 

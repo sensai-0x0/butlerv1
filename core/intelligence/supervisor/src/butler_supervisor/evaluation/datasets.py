@@ -12,9 +12,13 @@ import hashlib
 import sys
 from importlib import resources
 from importlib.resources.abc import Traversable
+from pathlib import Path
 
 MANIFEST = "manifest.sha256"
-PROTECTED = ("replay_v1.jsonl", "supervisor_reflection.jsonl")
+# Package datasets by file name; `evals/...` lives at the Supervisor package root (the memory-loop scenarios,
+# ADR-0027), which exists in the repository the verify gate runs in.
+PROTECTED = ("replay_v1.jsonl", "supervisor_reflection.jsonl", "evals/memory_loops.jsonl")
+PACKAGE_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _root() -> Traversable:
@@ -27,13 +31,22 @@ def expected() -> dict[str, str]:
     return {name.strip(): digest for digest, name in pairs}
 
 
+def _read(name: str) -> bytes | None:
+    path = PACKAGE_ROOT / name if name.startswith("evals/") else None
+    if path is not None:
+        return path.read_bytes() if path.is_file() else None
+    return _root().joinpath(name).read_bytes()
+
+
 def actual() -> dict[str, str]:
-    return {name: hashlib.sha256(_root().joinpath(name).read_bytes()).hexdigest() for name in PROTECTED}
+    """Hashes of the protected datasets present; a missing one is reported by `problems()`."""
+    return {name: hashlib.sha256(raw).hexdigest() for name in PROTECTED if (raw := _read(name)) is not None}
 
 
 def problems() -> list[str]:
     want, have = expected(), actual()
-    out = [f"{name}: not in the manifest" for name in have if name not in want]
+    out = [f"{name}: missing" for name in PROTECTED if name not in have]
+    out += [f"{name}: not in the manifest" for name in have if name not in want]
     out += [f"{name}: listed but not protected" for name in want if name not in have]
     out += [f"{name}: changed without updating the manifest" for name in have
             if name in want and want[name] != have[name]]
