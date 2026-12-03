@@ -62,6 +62,9 @@ class TieredProfile:
 
     max_output_tokens: int
     tier: Tier | None = None
+    # Models this profile prefers when their provider is enabled; otherwise the tier decides. Keeps a
+    # pinned choice (e.g. Sonnet for edits) from breaking runtimes that do not have that provider.
+    prefer: tuple[ModelChoice, ...] = ()
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> TieredProfile:
@@ -95,6 +98,10 @@ DEFAULT_PROFILES: dict[str, AnyProfile] = {
     "chat.default": TieredProfile(16_000),
     "reflect.card": TieredProfile(800, Tier.FAST),  # per-turn reasoning card (ADR-0021)
     "supervise.reflect": TieredProfile(4_000, Tier.STANDARD),  # Supervisor session reflection (S5, ADR-0020)
+    # The Supervisor's memory agent (ADR-0027): Opus judges each record's value, Sonnet writes amendments.
+    "supervise.memory_judge": TieredProfile(2_000, Tier.DEEP),
+    "supervise.memory_edit": TieredProfile(1_500, Tier.STANDARD,
+                                           prefer=(ModelChoice("anthropic", "claude-sonnet-5-5"),)),
     "chat.auto": TieredProfile(16_000),
     "summarize.fast": TieredProfile(2_000, Tier.FAST),
     "classify.fast": TieredProfile(1_000, Tier.FAST),
@@ -182,7 +189,8 @@ class ModelRouter:
         else:
             decision = classify(request, fixed=profile.tier) if request is not None else Decision(
                 profile.tier or Tier.STANDARD, ("no_request",))
-            choice = self._choose(decision.tier)
+            preferred = [c for c in profile.prefer if self._usable(c.provider)]
+            choice = preferred[0] if preferred else self._choose(decision.tier)
         provider = self.registry.provider(choice.provider)
         caps = provider.capabilities(choice.model)
         limit = min(max_output_tokens or profile.max_output_tokens, profile.max_output_tokens,

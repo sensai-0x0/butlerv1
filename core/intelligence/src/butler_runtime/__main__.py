@@ -20,6 +20,7 @@ from butler_runtime.providers.base import CapabilityRegistry, ModelProvider
 from butler_runtime.providers.fake import FakeProvider
 from butler_runtime.providers.traced import TracedProvider
 from butler_runtime.runtime.behaviour import load as load_behaviour
+from butler_runtime.runtime.behaviour import merge_profiles
 from butler_runtime.runtime.complexity import Tier
 from butler_runtime.runtime.model_router import (
     DEFAULT_PROFILES,
@@ -113,7 +114,7 @@ def build_router(args: argparse.Namespace, sink: TraceSink | None = None) -> Mod
         if args.profiles is not None:
             raise ValueError("--bundle and --profiles cannot be combined")
         behaviour = load_behaviour(args.bundle)
-        profiles = {**profiles, **behaviour.profiles}  # profiles added after the bundle was approved keep defaults
+        profiles = merge_profiles(profiles, behaviour.profiles)  # later profiles and preferences keep defaults
         if args.provider != "fake":  # the fake provider keeps its own tiers, so experiments stay offline
             tiers = prefer_fast_provider(behaviour.tiers, args.fast_provider)
     if args.profiles is not None:

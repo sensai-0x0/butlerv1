@@ -149,6 +149,16 @@ def from_document(document: dict[str, Any]) -> Behaviour:
                      supervision_defaults=dict(supervision))
 
 
+def merge_profiles(defaults: dict[str, Any], bundled: dict[str, TieredProfile]) -> dict[str, Any]:
+    """A bundle sets tokens and tiers; a default's preferred models (not part of a bundle) are kept."""
+    merged = dict(defaults)
+    for name, profile in bundled.items():
+        base = defaults.get(name)
+        prefer = base.prefer if isinstance(base, TieredProfile) else ()
+        merged[name] = TieredProfile(profile.max_output_tokens, profile.tier, prefer)
+    return merged
+
+
 def load(path: Path) -> Behaviour:
     raw = path.read_bytes()
     try:

@@ -12,9 +12,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from butler_supervisor.api.protocol import ReflectResult
+from butler_supervisor.application.budget import MODEL_CALL_ACTION as MODEL_CALL_ACTION  # re-exported for callers
+from butler_supervisor.application.budget import ModelBudget
 from butler_supervisor.application.detectors import CheckResult, run_checks
 from butler_supervisor.application.evidence import EventView, EvidenceBundle, session_events
 from butler_supervisor.application.findings import FindingBook
@@ -22,10 +24,9 @@ from butler_supervisor.application.grounding import OUTPUT_SCHEMA, Grounded, gro
 from butler_supervisor.application.improve import Improver
 from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.domain.memory import MemoryType, SourceRecord, SupervisorMemoryRecord
-from butler_supervisor.domain.primitives import ActorType, Claim, EpistemicStatus
+from butler_supervisor.domain.primitives import Claim, EpistemicStatus
 from butler_supervisor.domain.proposals import ImprovementProposal
 from butler_supervisor.domain.reflections import Finding, Reflection
-from butler_supervisor.storage.audit import AuditLog
 from butler_supervisor.storage.clock import Clock, from_us, system_clock, to_us
 from butler_supervisor.storage.database import Store
 from butler_supervisor.storage.memory_search import search
@@ -35,7 +36,6 @@ from butler_supervisor.storage.schema import TABLES
 PROFILE = "supervise.reflect"
 PROMPT_VERSION = "supervise-v1"  # the runtime prompt family `supervise`, version 1
 DETERMINISTIC_VERSION = "deterministic-v1"
-MODEL_CALL_ACTION = "supervise.model_call"
 MAX_CLAIMS = 20
 
 
@@ -65,6 +65,7 @@ class Reflector:
         self._host_call = host_call
         self._clock = clock
         self._records = RecordStore(store, clock)
+        self._budget = ModelBudget(store, policy, mode, clock)
 
     # --- gates -----------------------------------------------------------------------------------------------
 
@@ -77,11 +78,7 @@ class Reflector:
         return None if row is None else (row.reflection_id, row.created_at_us)
 
     def calls_today(self) -> int:
-        day = from_us(self._clock()).date().isoformat()
-        audit = TABLES["audit_events"]
-        with self._store.engine.connect() as connection:
-            return connection.execute(select(func.count()).select_from(audit).where(
-                audit.c.action == MODEL_CALL_ACTION, audit.c.occurred_at.like(f"{day}%"))).scalar_one()
+        return self._budget.calls_today()
 
     def _deferral(self, session_id: str) -> tuple[str | None, list[EventView]]:
         if not self._policy.allows(self._mode, "write_reflections", "write_findings", "write_supervisor_memory"):
@@ -95,7 +92,7 @@ class Reflector:
                 return "interval", []
             if all(to_us(e.occurred_at) <= last[1] for e in events):
                 return "no_events", []
-        if self._model_allowed() and self.calls_today() >= self._policy.supervise_calls_per_day:
+        if self._model_allowed() and not self._budget.available():
             return "budget", []
         return None, events
 
@@ -146,11 +143,8 @@ class Reflector:
                    known: set[str]) -> tuple[Grounded | None, str | None]:
         if not self._model_allowed():
             return None, None
-        with self._store.engine.begin() as connection:  # counted before the call: failures spend budget too
-            AuditLog(self._store, self._clock).append(
-                connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR, action=MODEL_CALL_ACTION,
-                target_type="reflections", target_id=reflection_id, correlation_id=session_id,
-                reason="budgeted call, recorded before it is made")
+        self._budget.spend(target_type="reflections", target_id=reflection_id, correlation_id=session_id,
+                           reason="budgeted call, recorded before it is made")
         try:
             assert self._host_call is not None
             result = self._host_call("host.model.generate", {"profile": PROFILE, "evidence": bundle.for_model(),

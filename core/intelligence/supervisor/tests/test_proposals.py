@@ -8,7 +8,7 @@ import io
 import json
 import os
 import struct
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -95,24 +95,26 @@ def test_drafting_and_the_state_machine(store: Store) -> None:
     assert improver.after_reflection(findings) == ()  # already proposed
     assert Improver(store, POLICY, "observe").after_reflection(findings) == ()  # observe never proposes
 
+    # Transition times follow the proposals' own (real-clock) creation, never a fixed instant.
+    LATER = max(bundle.created_at, repo.created_at) + timedelta(minutes=1)
     with pytest.raises(TransitionError, match="not a legal"):
-        transition(bundle, "promoted", NOW)
+        transition(bundle, "promoted", LATER)
     with pytest.raises(TransitionError, match="only bundle"):
-        transition(repo, "awaiting_evaluation", NOW)
-    waiting = transition(transition(transition(bundle, "awaiting_evaluation", NOW), "evaluating", NOW),
-                         "awaiting_approval", NOW)
+        transition(repo, "awaiting_evaluation", LATER)
+    waiting = transition(transition(transition(bundle, "awaiting_evaluation", LATER), "evaluating", LATER),
+                         "awaiting_approval", LATER)
     for person_only in ("approved", "rejected"):
         with pytest.raises(TransitionError, match="only a person"):
-            transition(waiting, person_only, NOW)
-    assert transition(waiting, "approved", NOW, actor="person").status == "approved"
+            transition(waiting, person_only, LATER)
+    assert transition(waiting, "approved", LATER, actor="person").status == "approved"
 
     # memory.lifecycle is deterministic (AUTHORITY.md): it goes to a person without an experiment; others cannot.
     memory = ImprovementProposal.model_validate(repo.model_dump() | {"approval_class": "memory.lifecycle",
                                                                     "proposal_type": "memory_retirement"})
-    assert transition(memory, "awaiting_approval", NOW).status == "awaiting_approval"
+    assert transition(memory, "awaiting_approval", LATER).status == "awaiting_approval"
     for skipping in (bundle, repo):
         with pytest.raises(TransitionError, match="need a passing experiment"):
-            transition(skipping, "awaiting_approval", NOW)
+            transition(skipping, "awaiting_approval", LATER)
 
 
 # --- experiments -----------------------------------------------------------------------------------------------
