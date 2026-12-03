@@ -23,6 +23,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from sqlalchemy import select
 
+from butler_supervisor.domain.amendments import AmendmentStatus
 from butler_supervisor.domain.governance import ApprovalDecision, signing_key_id  # shared with Swift (S7)
 from butler_supervisor.domain.lifecycle import MemoryLifecycle, can_move
 from butler_supervisor.domain.links import LinkRelation, MemoryLink, NodeType
@@ -30,6 +31,7 @@ from butler_supervisor.domain.memory import MemoryType, SourceRecord, Supervisor
 from butler_supervisor.domain.primitives import ActorType, EpistemicStatus, sha256_hex
 from butler_supervisor.domain.proposals import ImprovementProposal
 from butler_supervisor.maintenance.fast import HYPOTHESIS_TTL_US
+from butler_supervisor.storage.amendments import Amendments
 from butler_supervisor.storage.audit import AuditLog
 from butler_supervisor.storage.clock import Clock, from_us, system_clock, to_us
 from butler_supervisor.storage.database import Store
@@ -38,7 +40,7 @@ from butler_supervisor.storage.records import RecordStore
 from butler_supervisor.storage.schema import TABLES
 
 MEMORY_CLASS = "memory.lifecycle"
-_OP = re.compile(r"^/memory/([A-Za-z0-9_.-]{1,64})/(lifecycle|promote_as|superseded_by)$")
+_OP = re.compile(r"^/memory/([A-Za-z0-9_.-]{1,64})/(lifecycle|promote_as|superseded_by|amendment|withdraw_amendment)$")
 _PROMOTABLE = {"semantic": MemoryType.SEMANTIC, "procedural": MemoryType.PROCEDURAL}
 
 
@@ -52,9 +54,10 @@ class ApplyResult:
 @dataclass(frozen=True)
 class _Plan:
     memory_id: str
-    target: MemoryLifecycle
+    target: MemoryLifecycle | None
     promote_as: MemoryType | None
     superseded_by: str | None
+    amendment: tuple[str, str] | None = None  # (operation, amendment id)
 
 
 def promoted_id(memory_id: str) -> str:
@@ -98,7 +101,7 @@ def verify_approval(approval: ApprovalDecision, proposal: ImprovementProposal, p
 
 
 def _plan(proposal: ImprovementProposal) -> _Plan | None:
-    memory_id, target, promote_as, superseded_by = None, None, None, None
+    memory_id, target, promote_as, superseded_by, amendment = None, None, None, None, None
     for change in proposal.proposed_changes:
         match = _OP.match(change.path)
         if match is None or (memory_id is not None and match.group(1) != memory_id):
@@ -110,11 +113,13 @@ def _plan(proposal: ImprovementProposal) -> _Plan | None:
             promote_as = _PROMOTABLE[change.value]
         elif field == "superseded_by" and isinstance(change.value, str):
             superseded_by = change.value
+        elif field in ("amendment", "withdraw_amendment") and isinstance(change.value, str):
+            amendment = (field, change.value)
         else:
             return None
-    if memory_id is None or target is None:
+    if memory_id is None or (target is None and amendment is None):
         return None
-    return _Plan(memory_id, target, promote_as, superseded_by)
+    return _Plan(memory_id, target, promote_as, superseded_by, amendment)
 
 
 class MemoryChanges:
@@ -161,8 +166,19 @@ class MemoryChanges:
         if proposal.baseline_versions.get("memory") != f"{plan.memory_id}.r{len(history)}":
             return "memory changed since the proposal"
         current = history[-1]
-        if not can_move(current.memory_type, current.effective_lifecycle, plan.target):
+        if plan.target is not None and not can_move(current.memory_type, current.effective_lifecycle, plan.target):
             return "this lifecycle move is not allowed"
+        return self._check_amendment(plan) if plan.amendment else None
+
+    def _check_amendment(self, plan: _Plan) -> str | None:
+        operation, amendment_id = plan.amendment
+        amendment = Amendments(self._store).latest(amendment_id)
+        if amendment is None or amendment.memory_id != plan.memory_id:
+            return "the amendment is not for this memory"
+        wanted = AmendmentStatus.PROPOSED if operation == "amendment" else AmendmentStatus.APPLIED
+        if amendment.status is not wanted:
+            return "the amendment is no longer proposed" if operation == "amendment" else \
+                "the amendment is not applied"
         return None
 
     def _refuse(self, proposal_id: str, reason: str) -> ApplyResult:
@@ -199,17 +215,25 @@ class MemoryChanges:
         if plan.superseded_by is not None:
             self._link(LinkRelation.SUPERSEDES, (NodeType.MEMORY, plan.superseded_by),
                        (NodeType.MEMORY, plan.memory_id))
-        now = self._clock()
-        update: dict[str, object] = {"lifecycle": plan.target, "created_at": from_us(now)}
-        if current.memory_type is MemoryType.HYPOTHESIS:
-            update["expires_at"] = from_us(now + HYPOTHESIS_TTL_US)  # hypotheses always carry an expiry
-        revision = SupervisorMemoryRecord.model_validate(current.model_copy(update=update).model_dump())
-        self._records.save(revision, correlation_id=proposal.proposal_id)
+        if plan.amendment is not None:
+            operation, amendment_id = plan.amendment
+            store = Amendments(self._store, self._clock)
+            status = AmendmentStatus.APPLIED if operation == "amendment" else AmendmentStatus.WITHDRAWN
+            store.save(store.latest(amendment_id).model_copy(update={"status": status}),
+                       correlation_id=proposal.proposal_id)
+        if plan.target is not None:
+            now = self._clock()
+            update: dict[str, object] = {"lifecycle": plan.target, "created_at": from_us(now)}
+            if current.memory_type is MemoryType.HYPOTHESIS:
+                update["expires_at"] = from_us(now + HYPOTHESIS_TTL_US)  # hypotheses always carry an expiry
+            revision = SupervisorMemoryRecord.model_validate(current.model_copy(update=update).model_dump())
+            self._records.save(revision, correlation_id=proposal.proposal_id)
         with self._store.engine.begin() as connection:
             self._audit.append(connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR,
                                action="memory.lifecycle.applied", target_type="improvement_proposals",
                                target_id=proposal.proposal_id, correlation_id=approval.approval_id,
-                               reason=f"{plan.target.value} by approval {approval.approval_id}"[:200],
+                               reason=f"{(plan.target.value if plan.target else plan.amendment[0])} "
+                                      f"by approval {approval.approval_id}"[:200],
                                after_hash=proposal.proposed_diff_hash)
 
 

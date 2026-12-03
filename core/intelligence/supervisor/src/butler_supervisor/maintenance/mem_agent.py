@@ -36,7 +36,7 @@ from butler_supervisor.domain.memory import MemoryType, SupervisorMemoryRecord
 from butler_supervisor.domain.primitives import ActorType, sha256_hex
 from butler_supervisor.domain.proposals import ChangeOp
 from butler_supervisor.maintenance.maintain import LoopContext
-from butler_supervisor.maintenance.phase import GONE, Row, _draft, _set
+from butler_supervisor.maintenance.phase import GONE, Row, _draft, _set, amendment_proposal_id
 from butler_supervisor.maintenance.queries import latest_memory
 from butler_supervisor.storage.amendments import Amendments
 from butler_supervisor.storage.audit import AuditLog
@@ -128,11 +128,20 @@ class _Agent:
 
     def _withdraw_if_worse(self, record: SupervisorMemoryRecord, verdict: JudgeVerdict) -> None:
         applied = [a for a in self.amendments.for_memory(record.memory_id) if a.status is AmendmentStatus.APPLIED]
-        if applied and verdict.value < applied[-1].value_before and not _approved(record, self.ctx):
-            latest = applied[-1]
-            self.amendments.save(latest.model_copy(update={"status": AmendmentStatus.WITHDRAWN}),
-                                 correlation_id=self.ctx.run_id)
-            self.counts["withdrawn"] += 1
+        if not applied or verdict.value >= applied[-1].value_before:
+            return
+        latest = applied[-1]
+        if _approved(record, self.ctx):  # a person decides: draft the withdrawal instead of making it
+            row = (record, len(self.ctx.records.history(SupervisorMemoryRecord, record.memory_id)))
+            change = ChangeOp(op="add", path=f"/memory/{record.memory_id}/withdraw_amendment",
+                              value=latest.amendment_id)
+            self.counts["proposed"] += _draft(
+                self.ctx, "memory_restructure", row, [change], f"Withdraw amendment: {record.title}",
+                pid=amendment_proposal_id(record.memory_id, latest.amendment_id, withdraw=True))
+            return
+        self.amendments.save(latest.model_copy(update={"status": AmendmentStatus.WITHDRAWN}),
+                             correlation_id=self.ctx.run_id)
+        self.counts["withdrawn"] += 1
 
     def _amend(self, row: Row, verdict: JudgeVerdict, judge_model: str) -> None:
         record, revision = row
@@ -157,6 +166,11 @@ class _Agent:
                                       source_id=amendment.amendment_id, target_type=NodeType.MEMORY,
                                       target_id=record.memory_id), loop_run_id=self.ctx.run_id)
         self.counts["awaiting_approval" if approved else "amended"] += 1
+        if approved:
+            change = ChangeOp(op="add", path=f"/memory/{record.memory_id}/amendment",
+                              value=amendment.amendment_id)
+            _draft(self.ctx, "memory_restructure", row, [change], f"Amend: {record.title}",
+                   pid=amendment_proposal_id(record.memory_id, amendment.amendment_id))
 
     def _propose(self, row: Row, verdict: JudgeVerdict, by_id: dict[str, Row]) -> int:
         record = row[0]

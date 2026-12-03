@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
-from butler_supervisor.domain.amendments import EffectiveMemory, MemoryAmendment, effective
+from butler_supervisor.domain.amendments import AmendmentStatus, EffectiveMemory, MemoryAmendment, effective
 from butler_supervisor.domain.memory import SupervisorMemoryRecord
 from butler_supervisor.storage.clock import Clock, system_clock
 from butler_supervisor.storage.database import Store
@@ -37,6 +37,13 @@ class Amendments:
             ids = list(connection.execute(query).scalars())
         found = [a for a in (self.latest(i) for i in ids) if a is not None]
         return sorted(found, key=lambda a: (a.created_at, a.amendment_id))
+
+    def with_status(self, status: AmendmentStatus) -> list[MemoryAmendment]:
+        """Amendments whose latest revision has this status."""
+        query = select(TABLE.c.amendment_id).group_by(TABLE.c.amendment_id).order_by(TABLE.c.amendment_id)
+        with self._store.engine.connect() as connection:
+            ids = list(connection.execute(query).scalars())
+        return [a for a in (self.latest(i) for i in ids) if a is not None and a.status is status]
 
     def effective(self, record: SupervisorMemoryRecord) -> EffectiveMemory:
         return effective(record, self.for_memory(record.memory_id))
