@@ -48,7 +48,8 @@ def sign(proposal: ImprovementProposal, decision: str = "approved", *, key: Ed25
             "diff_hash": proposal.proposed_diff_hash, "reviewer_id": "person:local", "reviewer_role": "owner",
             "decision": decision, "rationale": "Looks right.", "decided_at": decided,
             "expires_at": decided + timedelta(hours=hours), "authentication_reference": "test_stub",
-            "signing_key_id": signing_key_id(public), "signature": "A" * 86 + "==", "workspace_id": "ws-local"} | overrides
+            "signing_key_id": signing_key_id(public), "signature": "A" * 86 + "==",
+            "workspace_id": "ws-local"} | overrides
     unsigned = ApprovalDecision.model_validate(body)
     signature = base64.b64encode(key.sign(unsigned.signing_payload())).decode()
     return unsigned.model_copy(update={"signature": signature})

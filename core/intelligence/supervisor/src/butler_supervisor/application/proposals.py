@@ -16,9 +16,9 @@ from datetime import datetime
 from sqlalchemy import func, select
 
 from butler_supervisor.application.bundles import CandidateError, apply_changes, baseline
+from butler_supervisor.application.detectors import DETECTORS, Detector
 from butler_supervisor.application.policy import DEFAULT_REFUSED_AREAS
 from butler_supervisor.application.scope import scope_problem
-from butler_supervisor.application.detectors import DETECTORS, Detector
 from butler_supervisor.domain.bundles import BehaviourBundle
 from butler_supervisor.domain.proposals import ChangeOp, ImprovementProposal, PriorityScore, diff_hash
 from butler_supervisor.domain.reflections import Finding

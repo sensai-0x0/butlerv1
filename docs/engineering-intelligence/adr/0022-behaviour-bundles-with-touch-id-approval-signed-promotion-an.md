@@ -19,3 +19,13 @@ Butler gains a versioned, auditable control surface for routing and retrieval. E
 ## Alternatives considered
 
 LLM-written prompt overlays promoted in-app (rejected by the product owner: injection and drift surface); confirmation click without re-authentication (rejected: weak against UI automation); promotion from the CLI (rejected: identity is the person at the Mac).
+
+## Implementation notes (2026-12-03)
+
+Refinements made after S9, within this decision:
+- **Guardrails fixed at approval.** When an approval is recorded, the policy's guardrails for its class are copied into `approval_guardrails` (store migration 0004). Monitoring reads that copy, so a later policy can't move a running change's guardrails. Decisions recorded before 0004 fall back to the current policy.
+- **Scope by class.** `bundle.low` may change the retrieval plan and raise supervision levels (never lower them). `bundle.routing` may change a profile's tier and the tier table, using shipped models only. `bundle.prompt_select` may choose among shipped prompt versions. Nothing may change guardrails, the `supervise.*` profiles, output-token limits, or the profile set. This is checked when a proposal is drafted, when a promotion is recorded, and by Swift before it signs. The runtime also refuses unshipped models and changed `supervise.*` profiles.
+- **Binding.** The signed payload also includes the workspace (`workspace_id`). A proposal's version rises with each review round, so an approval or experiment from an earlier round no longer counts.
+- **Stacked changes.** A candidate starts from the bundle Butler runs now. No bundle change is drafted while another is still being monitored. Only the latest promotion can be rolled back.
+- **Rollback with the Supervisor off.** Butler restores the previous bundle at once and reports the rollback when the Supervisor is back. No new change is decided until the Supervisor has been told.
+

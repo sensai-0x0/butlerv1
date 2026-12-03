@@ -1,6 +1,7 @@
 """Post-promotion monitoring (S7): did the promoted bundle stay within the guardrails fixed when it was approved?
 
-The guardrails come from the pinned policy for the proposal's approval class; the Supervisor cannot change them.
+The guardrails are the pinned policy's for the proposal's approval class as they stood when the person approved
+(kept with the approval, ADR-0022); a later policy change does not move them, and the Supervisor cannot change them.
 The window after the deployment is compared with the same number of turns before it. A breach is audited once and,
 where the mode allows `request_rollback`, Butler.app is asked to roll back (it was pre-authorised at approval);
 Swift performs the rollback and records it. A full window without a breach accepts the promotion.
@@ -113,7 +114,7 @@ class Monitor:
         proposal = self._governance.proposals.latest(promotion.proposal_id or "") if promotion else None
         if promotion is None or proposal is None or proposal.status != "monitoring":
             return Verdict("none")
-        rules = self._policy.guardrails(proposal.approval_class)
+        rules = self._governance.guardrails_for(promotion.approval_id, proposal.approval_class)
         window = max((r.window_turns for r in rules), default=50)
         deployed_us = to_us(promotion.deployed_at)
         after = self._events(deployed_us, None, window)

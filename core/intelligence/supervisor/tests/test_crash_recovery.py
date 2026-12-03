@@ -3,6 +3,7 @@ instead of ending the server, and a store migrated by a newer build is refused w
 
 from __future__ import annotations
 
+import io
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 
+from butler_supervisor import diagnostics
 from butler_supervisor.api.server import SupervisorServer
 from butler_supervisor.application import findings as findings_module
 from butler_supervisor.application.governance import Governance
@@ -32,7 +34,7 @@ class Boom(RuntimeError):
 
 def _rows(store: Store, table: str) -> int:
     with store.connect() as connection:
-        return connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()  # noqa: S608 - fixed names
+        return connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
 
 
 def test_a_unit_of_work_commits_everything_or_nothing(store: Store) -> None:
@@ -92,7 +94,9 @@ def test_a_crash_while_recording_findings_leaves_no_reflection(store: Store, mon
     assert RecordStore(store).latest(Reflection, outcome.result.reflection_id) is not None
 
 
-def test_an_unexpected_error_answers_internal_and_keeps_serving(store_dir: Path, monkeypatch, capsys) -> None:
+def test_an_unexpected_error_answers_internal_and_keeps_serving(store_dir: Path, monkeypatch) -> None:
+    stream = io.StringIO()
+    diagnostics.configure(stream=stream)
     server = SupervisorServer(store_dir)
     monkeypatch.setitem(server.handlers, "supervisor.status",
                         lambda _params: (_ for _ in ()).throw(KeyError("secret note text")))
@@ -101,8 +105,8 @@ def test_an_unexpected_error_answers_internal_and_keeps_serving(store_dir: Path,
     by = {r["in_reply_to"]: r for r in replies}
     assert by["s"]["error"]["code"] == "internal" and by["s"]["error"]["retryable"] is True
     assert by["q"]["result"] == {"ok": True}
-    err = capsys.readouterr().err
-    assert "KeyError" in err and "secret note text" not in err
+    err = stream.getvalue()
+    assert "request_failed" in err and "KeyError" in err and "secret note text" not in err
 
 
 def test_a_store_from_a_newer_build_is_refused_clearly(store_dir: Path, key: bytes) -> None:

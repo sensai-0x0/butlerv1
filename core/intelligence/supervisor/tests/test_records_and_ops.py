@@ -133,7 +133,7 @@ def test_cli_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys:
 
     assert run("ingest", str(events_file)) == (0, {"accepted": 2, "duplicates": 0, "dead_lettered": 0})
     code, status = run("status")
-    assert code == 0 and status["supervisor_events"] == 2 and status["revision"] == "0003"
+    assert code == 0 and status["supervisor_events"] == 2 and status["revision"] == "0004"
     assert run("audit-verify")[1]["ok"] is True
     code, made = run("backup")
     assert code == 0 and Path(made["backup"]).exists()

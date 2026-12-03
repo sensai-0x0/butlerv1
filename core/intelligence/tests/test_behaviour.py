@@ -141,7 +141,7 @@ def test_bundles_use_only_shipped_models_and_leave_supervisor_profiles_alone() -
             del document["profiles"]["supervise.reflect"]
         else:
             document["profiles"]["supervise.reflect"] = change
-        with pytest.raises(BundleError, match="supervise.reflect"):
+        with pytest.raises(BundleError, match=r"supervise\.reflect"):
             from_document(document)
     added = default_bundle()
     added["profiles"]["supervise.extra"] = {"max_output_tokens": 10}

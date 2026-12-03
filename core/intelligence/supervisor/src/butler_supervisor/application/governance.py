@@ -10,15 +10,17 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
+from dataclasses import asdict
 from datetime import timedelta
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 from butler_supervisor.application.bundles import baseline
 from butler_supervisor.application.experiments import ExperimentRunner
-from butler_supervisor.application.policy import SupervisorPolicy
+from butler_supervisor.application.policy import GuardrailSpec, SupervisorPolicy
 from butler_supervisor.application.proposals import NO_EXPERIMENT_CLASSES, ProposalBook, transition
 from butler_supervisor.application.scope import scope_problem
 from butler_supervisor.domain.bundles import BehaviourBundle, load_canonical
@@ -124,9 +126,30 @@ class Governance:
                                    self._policy.approval_ttl_hours(proposal.approval_class))
         if problem is not None:
             raise GovernanceError(problem)
-        with self._store.unit_of_work():  # the decision and the move it authorises commit together
+        with self._store.unit_of_work():  # the decision, its guardrails and the move it authorises, together
             self._records.add_approval(approval)
+            if approval.decision == "approved":
+                self._fix_guardrails(approval)
             return self.proposals.save(self.proposals_transition(proposal, DECISION_STATUS[approval.decision]))
+
+    def _fix_guardrails(self, approval: ApprovalDecision) -> None:
+        """ADR-0022: the guardrails in force when the person approved are the ones the change is monitored by."""
+        rules = [asdict(rule) for rule in self._policy.guardrails(approval.approval_class)]
+        with self._store.begin() as connection:
+            connection.execute(insert(TABLES["approval_guardrails"]).values(
+                approval_id=approval.approval_id, approval_class=approval.approval_class,
+                guardrails_json=json.dumps(rules, sort_keys=True), recorded_at_us=self._clock()))
+
+    def guardrails_for(self, approval_id: str | None, approval_class: str) -> tuple[GuardrailSpec, ...]:
+        """The guardrails fixed when `approval_id` was approved; the policy's only for a decision recorded before
+        they were kept (store revision 0003 and earlier)."""
+        table = TABLES["approval_guardrails"]
+        with self._store.connect() as connection:
+            raw = connection.execute(select(table.c.guardrails_json).where(
+                table.c.approval_id == (approval_id or ""))).scalar()
+        if raw is None:
+            return self._policy.guardrails(approval_class)
+        return tuple(GuardrailSpec(**rule) for rule in json.loads(raw))
 
     def proposals_transition(self, proposal: ImprovementProposal, to: str,
                              actor: str = "person") -> ImprovementProposal:

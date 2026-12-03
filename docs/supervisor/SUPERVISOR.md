@@ -214,23 +214,27 @@ Settings → Supervisor lists the changes waiting for approval. Each one opens a
 
 The person can **Approve**, **Reject** or **Ask for changes**, or close the sheet. A bundle change without a passing test cannot be approved, and repo proposals are never approved in the app.
 
-The same card picks **what the Supervisor may do**:
+The same card picks **what the Supervisor may do**, and explains the chosen mode under the picker:
 - **review and suggest** (the default);
 - **also test its suggestions** (`experiment`);
 - **also undo approved changes that make answers worse** (`governed_improvement`).
 
+When the Supervisor asks for a review (`host.approval.request`), the card shows a cue until the person opens a change. A change that is running stays listed, with **Undo**, even after the Supervisor is switched off.
+
 ### Approving
 
 1. **Authentication.** Butler asks for Touch ID or the Mac password (LocalAuthentication).
-2. **Signing.** It builds an `ApprovalDecision`: the proposal, its version and diff hash, the decision, whole-second timestamps and a 24-hour expiry. It signs the canonical JSON with the Ed25519 key in its Keychain. The Supervisor holds only the public half, sent at `supervisor.hello`. `signing_key_id` is the SHA-256 of that public key.
+2. **Signing.** It builds an `ApprovalDecision`: the proposal, its version and diff hash, the workspace, the decision, whole-second timestamps and a 24-hour expiry. It signs the canonical JSON with the Ed25519 key in its Keychain. The Supervisor holds only the public half, sent at `supervisor.hello`. `signing_key_id` is the SHA-256 of that public key.
 3. **Verification.** The Supervisor (`supervisor.approval.record`) checks that:
-   - the decision is about this exact proposal version and diff;
+   - the decision is about this exact proposal version and diff, in this workspace;
    - the key is the one announced at hello;
    - the signature verifies;
    - the decision is valid now and for no longer than the policy allows;
    - the proposal is waiting for a decision.
 
-   It then moves the proposal: approved, rejected, or back to proposed when changes are asked for.
+   It then moves the proposal: approved, rejected, or back to proposed when changes are asked for. Going back to proposed starts a new round with a new version, so the earlier round's experiments and decisions no longer count. An approval also keeps the guardrails the policy sets for its class at that moment (`approval_guardrails`).
+
+   The approval, the guardrails and the move commit together or not at all.
 
 A test signs in Swift and verifies with the real Python contract. It proves the canonical bytes are identical, including non-ASCII text, which is normalised to NFC before signing.
 
@@ -238,6 +242,7 @@ A test signs in Swift and verifies with the real Python contract. It proves the 
 
 Before Touch ID is even asked for, Butler checks the proposal itself, because the Supervisor is not trusted:
 - **The starting point is what really runs.** The runtime reports its bundle version at hello (`bundleVersion`). A proposal drafted against any other bundle is refused ("prepared for a different setup").
+- **The change stays in its class.** `bundle.low` may change the retrieval plan and raise supervision levels (never lower them). `bundle.routing` may change a profile's tier and the tier table, using only models Butler already runs. `bundle.prompt_select` may choose among shipped prompt versions. Guardrails, the `supervise.*` profiles, output-token limits and the profile set are never part of a change (`SupervisorCandidateCheck.scopeProblem`; the Supervisor runs the same check, `application/scope.py`, when it drafts and when it records a promotion).
 - **The candidate is exactly what the sheet shows.** Butler fetches the running bundle's and the candidate's canonical bytes (`supervisor.bundle.get`) and re-hashes them. It then rebuilds the candidate itself, applying the shown change operations to the running bundle (`SupervisorCandidateCheck`), and requires an exact match. It also recomputes the diff hash that the signature binds.
 
 Only then does it ask for Touch ID, sign, and:
@@ -249,7 +254,10 @@ The Supervisor refuses a promotion without:
 - the recorded approval;
 - an experiment that passed for the same proposal version and diff;
 - the approved candidate as the deployed version;
-- the bundle actually active as the starting point.
+- the bundle actually active as the starting point;
+- a change inside its class's scope.
+
+Candidates are drafted from the bundle Butler runs now, so a second change builds on the first. While a promotion is still being monitored, no new bundle change is drafted.
 
 If the restart or the record fails, Butler goes back to the previous bundle. It never runs a bundle the Supervisor has not recorded. The proposal moves approved → staged → promoted → monitoring, and the bundle survives a relaunch.
 
@@ -257,10 +265,15 @@ Memory lifecycle proposals need no test. Once approved, `supervisor.memory.apply
 
 ### Monitoring and rollback
 
-After each ingest the Supervisor compares the turns since the promotion with the same number before it, against the guardrails the policy fixes for the approval class. Examples: error rate, p95 time to first token, cost per turn, retry rate. The Supervisor cannot change those guardrails.
+After each ingest the Supervisor compares the turns since the promotion with the same number before it, against the guardrails fixed when the person approved (`approval_guardrails`; a later policy does not move them). Examples: error rate, p95 time to first token, cost per turn, retry rate. The Supervisor cannot change those guardrails.
 - **No breach** over a full window (50 turns): the promotion is **accepted**.
 - **Breach:** it is audited once. In `governed_improvement` mode the Supervisor asks Butler to roll back (`host.rollback.request`). Rollback was authorised with the approval, so it doesn't ask the person again. Butler restores the bundle it was running before the promotion (the built-in default, or the file it wrote itself), never a version the Supervisor names, restarts the runtime and records the rollback; the proposal is **rolled back**. A request that fails (Butler busy or restarting) is asked again on later checks until Butler accepts it.
 - **Lower modes:** the breach is recorded, and the person can undo the change from the Supervisor card at any time.
+- **With the Supervisor off:** **Undo** still restores the previous bundle at once. Butler reports the rollback when the Supervisor is back, and decides nothing new until it has. Only the latest promotion can be rolled back.
+
+### Butler's own limits
+
+Butler caps the Supervisor's model calls itself: at most `superviseCallsPerDay` (20) `host.model.generate` calls per UTC day, counted before each call and kept across relaunches (`SupervisorCallBudget`). After that the call is refused as `budget_exhausted`, whatever the Supervisor counted. The runtime refuses a bundle that names a model it doesn't ship with or changes a `supervise.*` profile.
 
 ## 8. The repository review and the command line (S8, shipped)
 
@@ -320,16 +333,18 @@ Security, UX and architecture reviews ran on the slice. Their critical and high 
 - A failed rollback request is retried until Butler accepts it.
 - The review sheet stays open through Touch ID and shows any failure in place; a cancelled Touch ID is not an error; every failure has plain words and a next step; benefits, the number of test cases and any regressions are shown; evidence uses plain labels.
 
-### Known gaps, for a later wave
+### Known gaps, closed after S9
 
-The reviews also found medium issues that are recorded here, not fixed in S9:
-- **Crash recovery.** Multi-record writes (approval, deployment, memory apply, reflection and its findings) are not atomic, so a crash in between can leave a proposal stuck. An unexpected exception ends the server instead of answering `internal`. A store migrated by a newer build fails to open with an unclear error.
-- **Stacked promotions.** Candidates are drafted from the built-in default bundle. While another promotion is active, Swift now refuses them; drafting from the active bundle is the fix.
-- **Bundle scope.** Bundles can still change `supervision_defaults` and the `supervise.*` profiles, and `policy.json`'s `refusedChangeAreas` is not enforced in code. Tier choices are not limited to the shipped models.
-- **Swift-side limits.** The daily model-call budget is enforced only in the Supervisor; Swift has no cap of its own on `host.model.generate`.
-- **Binding.** The proposal version never increases, the signed payload has no workspace, and memory amendments bind their id but not their text. `maintenance/apply.py` repeats the approval check without the TTL cap or the status check.
-- **UX.** A running change cannot be undone once the Supervisor is switched off; the autonomy picker does not explain each mode; `host.approval.request` answers "shown" without a visible cue.
-- **Docs.** ADR-0020 to ADR-0023 describe some writers (normative mirrors, task state, procedural bundles) that are not built yet, and ADR-0022 says guardrails are fixed at approval while the monitor reads the current policy.
+The reviews' medium findings were fixed in a later wave (`feat/supervisor-known-gaps`, and `fix/supervisor-maintenance-gaps` for the memory items):
+- **Crash recovery.** `Store.unit_of_work` makes multi-record writes atomic: an approval with its move, a deployment with its moves, a memory apply with its acceptance, and a reflection with its findings and episode. An unexpected error answers `internal` (retryable) and the server keeps serving; only the method and the error class are logged. A store migrated by a newer build is refused with a clear reason and left untouched.
+- **Stacked promotions.** Candidates start from the active bundle, and no bundle change is drafted while another is still being monitored.
+- **Bundle scope.** Each class's scope, and `policy.json`'s `refusedChangeAreas`, are enforced when a proposal is drafted, when a promotion is recorded, and by Swift before signing. Tier choices are limited to shipped models (runtime) and models Butler already runs (Swift). `supervise.*` profiles are fixed, and supervision can only rise.
+- **Swift-side limits.** `SupervisorCallBudget` caps `host.model.generate` per UTC day in Swift.
+- **Binding.** A proposal's version rises with each review round, and every new approval signs its workspace. Memory amendments bind their text through a content-hash id, and `maintenance/apply.py` reuses the governance check with the TTL cap and requires `approved` (both on `fix/supervisor-maintenance-gaps`).
+- **UX.** Undo works with the Supervisor off; each autonomy mode is explained; `host.approval.request` raises a visible cue.
+- **Docs.** ADR-0022 and ADR-0023 carry implementation notes: guardrails are now fixed at approval (store revision 0004), and the normative, task-state and promoted-bundle procedural writers are marked as not built.
+
+Still open: the normative, task-state and promoted-bundle procedural memory writers (ADR-0023). Only the latest promotion can be rolled back.
 
 New prompt text, agents and skills are never promoted in the app; they become repository proposals that a person reviews.
 

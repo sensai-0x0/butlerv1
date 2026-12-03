@@ -22,7 +22,7 @@ from conftest import START_US, SteppingClock
 
 def test_store_is_private_migrated_and_bound_to_key_and_workspace(store: Store, store_dir: Path, key: bytes) -> None:
     assert os.stat(store.path).st_mode & 0o777 == 0o600
-    assert migrator.current(store.engine) == migrator.head(store.engine) == "0003"
+    assert migrator.current(store.engine) == migrator.head(store.engine) == "0004"
     store.close()
     with pytest.raises(StoreError, match="key"):
         open_store(store_dir, os.urandom(32), "ws-local")
@@ -54,7 +54,7 @@ def test_migration_downgrade_and_upgrade_round_trip(store: Store) -> None:
     migrator.downgrade(store.engine, "base")
     assert migrator.current(store.engine) is None
     migrator.upgrade(store.engine)
-    assert migrator.current(store.engine) == "0003"
+    assert migrator.current(store.engine) == "0004"
 
 
 @pytest.fixture

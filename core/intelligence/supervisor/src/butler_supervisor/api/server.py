@@ -14,7 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import sys
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +23,7 @@ from typing import Any, BinaryIO
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from butler_supervisor import __version__
+from butler_supervisor import __version__, diagnostics
 from butler_supervisor.api.framing import FrameError, read_frame, write_frame
 from butler_supervisor.api.protocol import (
     METHOD_MODELS,
@@ -165,9 +165,10 @@ class SupervisorServer:
             return self._reply(envelope.id, error=ProtocolError(code="store_error", message=str(error)[:500]))
         except FrameError:
             raise  # the stream itself broke: stop, Butler.app restarts the process
-        except Exception as error:  # noqa: BLE001 - one bad request must not end the server
+        except Exception as error:
             # Shape only on stderr: the method and the exception type, never its message (it may carry content).
-            print(f"supervisor: internal error in {envelope.method}: {type(error).__name__}", file=sys.stderr)
+            diagnostics.log("request_failed", level=logging.ERROR, method=envelope.method,
+                            error_class=type(error).__name__)
             return self._reply(envelope.id, error=ProtocolError(
                 code="internal", message="the Supervisor hit an unexpected error; it is safe to try again",
                 retryable=True))
