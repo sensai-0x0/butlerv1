@@ -148,7 +148,7 @@ public actor EncryptedStore: StorePort {
         return envelope
     }
 
-    private func open<T: Decodable>(_ data: Data, as type: T.Type) throws -> T {
+    func open<T: Decodable>(_ data: Data, as type: T.Type) throws -> T {
         let cipherData: Data
         if data.count > Self.headerLength && Array(data.prefix(4)) == Self.envelopeMagic {
             let version = data[data.startIndex + 4]

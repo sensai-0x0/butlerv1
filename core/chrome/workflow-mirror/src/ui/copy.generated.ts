@@ -263,4 +263,12 @@ export const COPY = {
   quickbarDoubleControlDetail: "Uses Accessibility access. Butler only notices modifier keys like Control, never what you type.",
   quickbarDoubleControlNeedsAccess: "Allow Butler in Accessibility settings to use this. Until then, use the shortcut.",
   quickbarDoubleControlOpenSettings: "Open Accessibility settings",
+  supervisorHeading: "Supervisor",
+  supervisorToggle: "Let Butler review how its answers go",
+  supervisorExplainer: "Butler's Supervisor looks at how answers went (which model, how long, whether sources were cited, when you retried or stopped) to suggest improvements you approve. It never sees what you asked, the answers, or your notes. Off by default; needs cloud inference on.",
+  supervisorStatusOff: "Off.",
+  supervisorStatusNeedsCloud: "Turn on cloud inference first.",
+  supervisorStatusStarting: "Starting.",
+  supervisorStatusRunning: (count: string) => `On. ${count} observations delivered this session.`,
+  supervisorStatusUnavailable: "Not available in this build.",
 } as const;

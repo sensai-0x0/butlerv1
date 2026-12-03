@@ -20,6 +20,7 @@ extension ButlerConsoleViewModel {
             cloudInferenceEnabled = state.enabled
             cloudConsentGeneration = state.generation
             await intelligenceRuntime?.refresh()  // off: cancels in-flight runtime work, then stops it
+            await supervisor?.refresh()  // the Supervisor needs the same consent
             await recordCloudAudit(
                 eventType: enabled ? "consent.cloud_inference_enabled" : "consent.cloud_inference_disabled",
                 summary: "Cloud inference \(enabled ? "enabled" : "disabled") (cloudConsentGeneration=\(state.generation))"

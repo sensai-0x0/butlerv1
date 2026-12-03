@@ -60,10 +60,12 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private lazy var memoryIndex = LocalMemoryIndex(store: viewModel.store, notes: viewModel.notesConnector)
     private lazy var goalCenter: SuggestedGoalCenter = makeGoalCenter()
     private lazy var lessonCenter = LessonCenter(store: viewModel.store)
+    private lazy var supervisor = SupervisorController(store: viewModel.store, keychain: viewModel.keychain,
+                                                       consent: viewModel.keychain)
     private lazy var intelligenceRuntime = IntelligenceRuntimeController(
         keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store),
         memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store,
-        callObserver: RuntimeTraceRecorder(store: viewModel.store).observer,
+        callObserver: RuntimeTraceRecorder(store: viewModel.store, supervisor: supervisor.feed).observer,
         lessons: lessonCenter
     )
     lazy var conversation: ConversationViewModel = makeConversation()
@@ -95,6 +97,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             try await self.intelligenceRuntime.connection()
         }
         model.tools = { [unowned self] in await self.intelligenceRuntime.proposableTools() }
+        model.supervisor = supervisor.feed
         model.interpreter = IntentInterpreter { [unowned self] in try await self.intelligenceRuntime.connection() }
         let index = memoryIndex
         model.reveal = { ref in await index.reveal(ref) }
@@ -179,8 +182,14 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
                 appLogger.error("Failed to start butler-bridge AF_UNIX listener.")
             }
             viewModel.intelligenceRuntime = intelligenceRuntime
+            let feed = supervisor.feed
+            intelligenceRuntime.supervisorObserver = { payload in await feed.record { [try $0.observation(payload)] } }
             await viewModel.bootstrap()
             await intelligenceRuntime.refresh()
+            viewModel.supervisor = supervisor
+            goalCenter.supervisor = supervisor.feed
+            lessonCenter.supervisor = supervisor.feed
+            await supervisor.refresh()
             await goalCenter.load()
             await lessonCenter.load()
             await routineLibrary.load()
@@ -195,8 +204,10 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         }
         // Give the runtime a bounded chance to shut down cleanly; the supervisor terminates it otherwise.
         let runtime = intelligenceRuntime
+        let supervisor = supervisor
         let done = DispatchSemaphore(value: 0)
         Task { @MainActor in
+            await supervisor.stop()
             await runtime.shutdown()
             done.signal()
         }

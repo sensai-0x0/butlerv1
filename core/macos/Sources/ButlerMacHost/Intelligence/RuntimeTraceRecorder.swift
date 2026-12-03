@@ -7,15 +7,25 @@ import Foundation
 public struct RuntimeTraceRecorder: Sendable {
     public static let category = "runtime.call"
     private let store: EncryptedStore
+    private let supervisor: SupervisorFeed?
 
-    public init(store: EncryptedStore) { self.store = store }
+    public init(store: EncryptedStore, supervisor: SupervisorFeed? = nil) {
+        self.store = store
+        self.supervisor = supervisor
+    }
 
     public var observer: RuntimeCallObserver {
         { trace in await self.record(trace) }
     }
 
     public func record(_ trace: RuntimeCallTrace) async {
-        try? await store.appendTelemetryEvent(Self.event(for: trace, nowMs: Int64(Date().timeIntervalSince1970 * 1000)))
+        let event = Self.event(for: trace, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
+        // When the Supervisor is on, its shape-only events are written in the same transaction (S4).
+        if let supervisor, supervisor.enabled, let events = try? supervisor.factory.events(for: trace) {
+            try? await store.appendTelemetryEvent(event, supervisorEvents: events)
+        } else {
+            try? await store.appendTelemetryEvent(event)
+        }
     }
 
     static func event(for trace: RuntimeCallTrace, nowMs: Int64) -> TelemetryEvent {

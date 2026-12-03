@@ -9,3 +9,4 @@ worktrees/*
 .coverage
 .venv/
 .claude/worktrees/
+biz/*

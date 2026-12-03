@@ -80,6 +80,9 @@ struct SettingsSection: View {
             }
 
             CloudModelSettingsCard(viewModel: viewModel)
+            if let supervisor = viewModel.supervisor {
+                SupervisorSettingsCard(supervisor: supervisor, cloudEnabled: viewModel.cloudInferenceEnabled)
+            }
 
             ButlerCard {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.s4) {

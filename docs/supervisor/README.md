@@ -2,8 +2,11 @@
 
 The Supervisor is Butler's governed metacognition for its in-app AI. It observes how the AI works, reflects on it, diagnoses problems, proposes improvements and tests them. **The person decides** whether a change happens, and every change can be rolled back.
 
+**Start with [SUPERVISOR.md](SUPERVISOR.md)**: how the Supervisor works, from per-turn reflection to observation, ingestion and what comes next.
+
 | Document | Purpose | Task |
 |---|---|---|
+| [SUPERVISOR.md](SUPERVISOR.md) | How the Supervisor functions: layers, memory hierarchies, per-turn supervision, observation and ingestion (S4), roadmap | — |
 | [CHARTER.md](CHARTER.md) | Mission, non-goals, prohibited actions, sovereign data, answers to the dossier's open questions | P0.1 |
 | [AUTHORITY.md](AUTHORITY.md) + [policy.json](policy.json) | Modes, allowed operations, approval classes, guardrails, budgets | P0.2 |
 | [THREAT-MODEL.md](THREAT-MODEL.md) | Trust boundaries, threats T1–T12 and their tests | P0.3 |

@@ -3263,6 +3263,18 @@
           "minimum": 0,
           "title": "Supervise Calls Today",
           "type": "integer"
+        },
+        "dead_letters": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Dead Letters",
+          "type": "integer"
+        },
+        "max_ingest_lag_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Max Ingest Lag Ms",
+          "type": "integer"
         }
       },
       "required": [
