@@ -327,7 +327,7 @@ The reviews also found medium issues that are recorded here, not fixed in S9:
 - **Stacked promotions.** Candidates are drafted from the built-in default bundle. While another promotion is active, Swift now refuses them; drafting from the active bundle is the fix.
 - **Bundle scope.** Bundles can still change `supervision_defaults` and the `supervise.*` profiles, and `policy.json`'s `refusedChangeAreas` is not enforced in code. Tier choices are not limited to the shipped models.
 - **Swift-side limits.** The daily model-call budget is enforced only in the Supervisor; Swift has no cap of its own on `host.model.generate`.
-- **Binding.** The proposal version never increases, the signed payload has no workspace, and memory amendments bind their id but not their text. `maintenance/apply.py` repeats the approval check without the TTL cap or the status check.
+- **Binding.** The proposal version never increases, and the signed payload has no workspace. (Fixed after S9: an amendment's id is now the hash of its content, so approving the id approves the text, and `maintenance/apply.py` reuses the governance check, with the TTL cap, and requires the proposal to be `approved`.)
 - **UX.** A running change cannot be undone once the Supervisor is switched off; the autonomy picker does not explain each mode; `host.approval.request` answers "shown" without a visible cue.
 - **Docs.** ADR-0020 to ADR-0023 describe some writers (normative mirrors, task state, procedural bundles) that are not built yet, and ADR-0022 says guardrails are fixed at approval while the monitor reads the current policy.
 

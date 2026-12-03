@@ -39,7 +39,9 @@ Edits are **amendments**. The original memory is never changed, and its sealed h
 - the new text;
 - the reason;
 - the value before and the value expected after;
-- which models and prompt version wrote it.
+- which models and prompt versions wrote it (for example `memoryjudge-v1+memoryedit-v1`).
+
+An amendment's id is the hash of what it changes, so a Touch ID approval of the id is an approval of that exact text; if the text no longer matches, applying it is refused. A memory gets at most one live amendment per epoch, so a phase loop rerun after a crash doesn't stack a second one.
 
 Agents and search read the original with its applied amendments on top. An amendment can only lower confidence, never raise it.
 

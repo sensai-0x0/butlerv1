@@ -77,6 +77,7 @@ def _approve(store: Store, clock, pid: str, signer) -> None:
     fields["signature"] = base64.b64encode(private.sign(
         ApprovalDecision.model_validate(fields).signing_payload())).decode()
     RecordStore(store, clock).add_approval(ApprovalDecision.model_validate(fields))
+    RecordStore(store, clock).save(transition(proposal, "approved", from_us(now), actor="person"))  # as Butler.app
 
 
 def test_an_amendment_to_approved_memory_waits_for_touch_id_then_applies(store: Store, clock, signer) -> None:
