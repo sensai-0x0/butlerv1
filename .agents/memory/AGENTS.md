@@ -1,6 +1,6 @@
 # Butler memory (`.agents/memory/`)
 
-The conceptual model for everything Butler remembers. Read [`butlers-memory.md`](butlers-memory.md) before designing, changing or reading any memory store.
+The conceptual model for everything Butler remembers. Read [`butlers-memory.md`](butlers-memory.md) before designing, changing or reading any memory store, then [`BUTLERS_MEMORY.md`](BUTLERS_MEMORY.md) for the decisions taken on it: who owns which memory, the storage choices, and the agreed Engineering Memory plan with its open questions.
 
 ## What it covers
 - **The six memory types:** episodic, semantic, procedural, normative, hypothesis and task state. They are kinds of knowledge with different purposes, lifetimes and trust, not tables or databases.
