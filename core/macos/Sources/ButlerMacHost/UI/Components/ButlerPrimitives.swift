@@ -16,19 +16,21 @@ struct ButlerButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
 
+    /// Glass & Enso: 26 point buttons with a 7 point radius that press down with the pop spring.
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let shape = RoundedRectangle(cornerRadius: Glass.buttonRadius, style: .continuous)
+        return configuration.label
             .font(ButlerStyle.label)
             .foregroundStyle(foreground)
             .padding(.horizontal, DesignTokens.Spacing.s3)
-            .frame(minHeight: DesignTokens.Size.controlHeight)
+            .frame(minHeight: 26)
             .background(background(configuration.isPressed))
             .overlay(border)
-            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous))
+            .clipShape(shape)
+            .contentShape(shape)
             .opacity(isEnabled ? 1 : 0.45)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? DesignTokens.Motion.cardScaleFrom : 1)
-            .animation(reduceMotion ? nil : ButlerStyle.animation(DesignTokens.Motion.fast), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .animation(Glass.pop(reduceMotion), value: configuration.isPressed)
             .animation(reduceMotion ? nil : ButlerStyle.animation(DesignTokens.Motion.fast), value: isHovering)
             .onHover { isHovering = $0 }
     }
@@ -47,21 +49,21 @@ struct ButlerButtonStyle: ButtonStyle {
         case .primary:
             fill = ButlerStyle.accent.opacity(pressed ? 0.78 : 1)
         case .secondary:
-            fill = isHovering || pressed ? ButlerStyle.accent.opacity(0.08) : ButlerStyle.raised
+            fill = isHovering || pressed ? Glass.ink.opacity(0.09) : Glass.hover
         case .ghost:
-            fill = isHovering || pressed ? ButlerStyle.accent.opacity(0.08) : .clear
+            fill = isHovering || pressed ? Glass.hover : .clear
         case .destructive:
             fill = isHovering || pressed ? ButlerStyle.danger.opacity(0.1) : .clear
         }
-        return RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous).fill(fill)
+        return RoundedRectangle(cornerRadius: Glass.buttonRadius, style: .continuous).fill(fill)
     }
 
     @ViewBuilder private var border: some View {
         switch variant {
-        case .secondary:
-            RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous)
-                .strokeBorder(ButlerStyle.line, lineWidth: ButlerStyle.increaseContrast ? 1.5 : 1)
-        case .primary, .ghost, .destructive:
+        case .secondary where ButlerStyle.increaseContrast:
+            RoundedRectangle(cornerRadius: Glass.buttonRadius, style: .continuous)
+                .strokeBorder(ButlerStyle.line, lineWidth: 1.5)
+        default:
             EmptyView()
         }
     }
@@ -137,13 +139,14 @@ struct ButlerCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // On glass a card is a quiet tint with a hairline, not a white slab.
             .background(
-                RoundedRectangle(cornerRadius: DesignTokens.Radius.lg, style: .continuous)
-                    .fill(ButlerStyle.raised)
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous)
+                    .fill(Glass.ink.opacity(0.035))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: DesignTokens.Radius.lg, style: .continuous)
-                    .strokeBorder(ButlerStyle.line, lineWidth: ButlerStyle.increaseContrast ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous)
+                    .strokeBorder(Glass.line, lineWidth: ButlerStyle.increaseContrast ? 1.5 : 0.5)
             )
     }
 }

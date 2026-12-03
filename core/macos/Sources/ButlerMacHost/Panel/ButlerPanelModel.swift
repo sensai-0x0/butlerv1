@@ -2,30 +2,6 @@ import AppKit
 import ButlerCore
 import Combine
 
-/// Where the Butler panel appears (task-uiux 3.4). Remembered per user.
-public enum PanelPlacement: String, CaseIterable, Identifiable, Sendable {
-    case dockedRight, besideWindow, palette
-
-    public var id: String { rawValue }
-    public var title: String {
-        switch self {
-        case .dockedRight: return "Docked to the right edge"
-        case .besideWindow: return "Beside the active window"
-        case .palette: return "Centred command palette"
-        }
-    }
-
-    private static let key = "butler.panel.placement"
-
-    public static func stored(_ defaults: UserDefaults = .standard) -> PanelPlacement {
-        defaults.string(forKey: key).flatMap(PanelPlacement.init(rawValue:)) ?? .palette
-    }
-
-    public static func store(_ placement: PanelPlacement, _ defaults: UserDefaults = .standard) {
-        defaults.set(placement.rawValue, forKey: key)
-    }
-}
-
 /// Tracks the frontmost app other than Butler, for "What Butler can see now" (task-uiux 5.3).
 @MainActor
 public final class FrontmostAppTracker: ObservableObject {

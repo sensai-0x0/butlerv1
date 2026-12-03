@@ -84,8 +84,8 @@ struct BlueprintList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
-            Text("BLUEPRINTS").font(ButlerStyle.caption.weight(.semibold))
-                .foregroundStyle(ButlerStyle.textSecondary).tracking(1)
+            Text("Blueprints").font(ButlerStyle.caption.weight(.semibold))
+                .foregroundStyle(ButlerStyle.textSecondary)
             if blueprints.isEmpty {
                 ButlerEmptyState(systemName: "square.stack.3d.up.slash", title: "No blueprints available",
                                  message: "This copy of Butler has no goal blueprints installed.")

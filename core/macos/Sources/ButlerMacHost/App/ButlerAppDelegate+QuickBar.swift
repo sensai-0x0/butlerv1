@@ -55,7 +55,7 @@ extension ButlerAppDelegate {
         case let .dismissSuggestion(id):
             dismissSuggestion(QuickBarContextBuilder.target(of: id))
         case let .openGoal(goalID):
-            showStudio(.goals)
+            butlerPanel.show(.goals)
             Task { await viewModel.goals.open(goalID: goalID) }
         case .enableLearning:
             Task { await viewModel.setLearningOptIn(true) }
@@ -64,17 +64,17 @@ extension ButlerAppDelegate {
         case let .openSection(section):
             openSection(section)
         case .openApp:
-            showStudio(nil)
+            butlerPanel.show(focus: true)
         case let .ask(text):
             conversation.input = text
-            butlerPanel.show(full: false, tab: .ask)
+            butlerPanel.showAsk(chat: true)
         }
     }
 
     private func openSuggestion(_ target: QuickBarContextBuilder.Target?) {
         switch target {
         case .candidate:
-            showStudio(.workflow)
+            butlerPanel.show(.studio(.workflow), focus: true)
         case let .routine(id):
             if let routine = routineLibrary.routines.first(where: { $0.id == id }) { butlerPanel.showRoutine(routine) }
         case nil:
@@ -99,16 +99,10 @@ extension ButlerAppDelegate {
 
     private func openSection(_ section: QuickBarSection) {
         switch section {
-        case .routines: butlerPanel.show(full: true, tab: .routines)
-        case .goals: showStudio(.goals)
-        case .privacy: showStudio(.settings)
-        case .settings: butlerPanel.show(full: true, settingsTab: true)
+        case .routines: butlerPanel.show(.routines)
+        case .goals: butlerPanel.show(.goals)
+        case .privacy: butlerPanel.show(.privacy)
+        case .settings: butlerPanel.show(.studio(.settings), focus: true)
         }
-    }
-
-    private func showStudio(_ section: StudioSection?) {
-        butlerPanel.hide()
-        if let section { viewModel.studioSectionRequest = section }
-        openConsole()
     }
 }

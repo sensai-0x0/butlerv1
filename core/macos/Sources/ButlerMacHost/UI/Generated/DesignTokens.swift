@@ -54,6 +54,14 @@ public enum DesignTokens {
         public static let quickBarWidth: CGFloat = 720
         public static let quickBarInputHeight: CGFloat = 56
         public static let quickBarItemHeight: CGFloat = 60
+        public static let glassWidth: CGFloat = 380
+        public static let glassWideWidth: CGFloat = 640
+        public static let glassHeight: CGFloat = 560
+        public static let glassInspectorWidth: CGFloat = 280
+        public static let glassSidebarWidth: CGFloat = 220
+        public static let glassHeaderHeight: CGFloat = 52
+        public static let chromePopupWidth: CGFloat = 340
+        public static let chromeRecordingWidth: CGFloat = 600
     }
     public enum Palette {
         /// Butler identity and primary action (enso green)
@@ -83,14 +91,14 @@ public enum DesignTokens {
         /// Primary content
         public static let textPrimary = NSColor(name: "butler.textPrimary") { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(srgbRed: 0.9059, green: 0.9255, blue: 0.9098, alpha: 1)
-                : NSColor(srgbRed: 0.1843, green: 0.2667, blue: 0.2157, alpha: 1)
+                ? NSColor(srgbRed: 0.9137, green: 0.9333, blue: 0.9176, alpha: 1)
+                : NSColor(srgbRed: 0.1098, green: 0.1373, blue: 0.1216, alpha: 1)
         }
         /// Metadata
         public static let textSecondary = NSColor(name: "butler.textSecondary") { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(srgbRed: 0.6039, green: 0.6549, blue: 0.6235, alpha: 1)
-                : NSColor(srgbRed: 0.3647, green: 0.4157, blue: 0.3843, alpha: 1)
+                ? NSColor(srgbRed: 0.6392, green: 0.6863, blue: 0.6549, alpha: 1)
+                : NSColor(srgbRed: 0.3373, green: 0.3804, blue: 0.3529, alpha: 1)
         }
         /// Hairlines
         public static let line = NSColor(name: "butler.line") { appearance in

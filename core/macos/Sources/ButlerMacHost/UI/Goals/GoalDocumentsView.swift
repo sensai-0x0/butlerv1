@@ -111,7 +111,7 @@ struct GoalDocumentsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
-            Text("DOCUMENTS").font(ButlerStyle.caption.weight(.semibold)).foregroundStyle(ButlerStyle.textSecondary).tracking(1)
+            Text("Documents").font(ButlerStyle.caption.weight(.semibold)).foregroundStyle(ButlerStyle.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             ButlerCard {
                 VStack(spacing: 0) {
@@ -183,9 +183,9 @@ struct AssumptionsRegister: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
-            Text("ANSWERS AND ASSUMPTIONS").font(ButlerStyle.caption.weight(.semibold))
+            Text("Answers and assumptions").font(ButlerStyle.caption.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-                .foregroundStyle(ButlerStyle.textSecondary).tracking(1)
+                .foregroundStyle(ButlerStyle.textSecondary)
             ForEach(GoalDiscovery.items(for: workspace.blueprint, answers: workspace.goal.answers)) { item in
                 if editing == item.id {
                     Label(GoalPresentation.answerImpact(questionID: item.id, workspace: workspace),

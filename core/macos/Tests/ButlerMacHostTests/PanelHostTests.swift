@@ -55,14 +55,6 @@ struct PanelHostTests {
         #expect(model.phase == .idle)
     }
 
-    @Test("panel placement defaults to the palette and persists")
-    func placement() {
-        let defaults = freshDefaults()
-        #expect(PanelPlacement.stored(defaults) == .palette)
-        PanelPlacement.store(.dockedRight, defaults)
-        #expect(PanelPlacement.stored(defaults) == .dockedRight)
-    }
-
     @Test("choosing a hotkey stores it and surfaces any fallback note")
     func hotkeySetting() {
         let settings = PanelSettingsModel(hotkey: .optionSpace)

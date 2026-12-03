@@ -4,8 +4,8 @@
   --record: #b5412f;
   --surface: #f7f8f7;
   --raised: #ffffff;
-  --text-primary: #2f4437;
-  --text-secondary: #5d6a62;
+  --text-primary: #1c231f;
+  --text-secondary: #56615a;
   --line: #dbe1dc;
   --success: #2e7d4f;
   --warning: #a35a00;
@@ -43,6 +43,14 @@
   --size-quick-bar-width: 720px;
   --size-quick-bar-input-height: 56px;
   --size-quick-bar-item-height: 60px;
+  --size-glass-width: 380px;
+  --size-glass-wide-width: 640px;
+  --size-glass-height: 560px;
+  --size-glass-inspector-width: 280px;
+  --size-glass-sidebar-width: 220px;
+  --size-glass-header-height: 52px;
+  --size-chrome-popup-width: 340px;
+  --size-chrome-recording-width: 600px;
   --motion-fast: 120ms;
   --motion-base: 160ms;
   --motion-panel: 200ms;
@@ -62,8 +70,8 @@
     --record: #e2705b;
     --surface: #17201b;
     --raised: #212c26;
-    --text-primary: #e7ece8;
-    --text-secondary: #9aa79f;
+    --text-primary: #e9eeea;
+    --text-secondary: #a3afa7;
     --line: #2f3b34;
     --success: #5fbf83;
     --warning: #f0a44b;

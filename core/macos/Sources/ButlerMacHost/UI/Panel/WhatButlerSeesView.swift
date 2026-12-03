@@ -48,12 +48,10 @@ struct WhatButlerSeesView: View {
     }
 }
 
-/// Shortcut, placement and per-app controls (task-uiux 2.2, 3.4, 5.5).
+/// Shortcut, Butler bar and per-app controls (task-uiux 2.2, 3.4, 5.5).
 struct PanelSettingsView: View {
     @ObservedObject var settings: PanelSettingsModel
     @ObservedObject var policy: AppPolicy
-    let placement: PanelPlacement
-    let onPlacement: (PanelPlacement) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
@@ -67,9 +65,6 @@ struct PanelSettingsView: View {
                 Text(note).font(ButlerStyle.caption).foregroundStyle(ButlerStyle.warning)
             }
             quickBarSettings
-            Picker(ButlerCopy.panelPlacement, selection: Binding(get: { placement }, set: { onPlacement($0) })) {
-                ForEach(PanelPlacement.allCases) { Text($0.title).tag($0) }
-            }
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
                 Text(ButlerCopy.settingsApps).font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
                 ForEach(appRows, id: \.id) { app in

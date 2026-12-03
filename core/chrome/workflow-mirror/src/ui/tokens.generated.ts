@@ -43,7 +43,15 @@ export const TOKENS = {
     "consoleMinHeight": 680,
     "quickBarWidth": 720,
     "quickBarInputHeight": 56,
-    "quickBarItemHeight": 60
+    "quickBarItemHeight": 60,
+    "glassWidth": 380,
+    "glassWideWidth": 640,
+    "glassHeight": 560,
+    "glassInspectorWidth": 280,
+    "glassSidebarWidth": 220,
+    "glassHeaderHeight": 52,
+    "chromePopupWidth": 340,
+    "chromeRecordingWidth": 600
   },
   "color": {
     "accent": {
@@ -63,12 +71,12 @@ export const TOKENS = {
       "dark": "#212C26"
     },
     "textPrimary": {
-      "light": "#2F4437",
-      "dark": "#E7ECE8"
+      "light": "#1C231F",
+      "dark": "#E9EEEA"
     },
     "textSecondary": {
-      "light": "#5D6A62",
-      "dark": "#9AA79F"
+      "light": "#56615A",
+      "dark": "#A3AFA7"
     },
     "line": {
       "light": "#DBE1DC",

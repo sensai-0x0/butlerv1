@@ -9,7 +9,7 @@ struct GoalStageList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
-            Text("STAGES").font(ButlerStyle.caption.weight(.semibold)).foregroundStyle(ButlerStyle.textSecondary).tracking(1)
+            Text("Stages").font(ButlerStyle.caption.weight(.semibold)).foregroundStyle(ButlerStyle.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             ForEach(workspace.goal.plan?.included ?? [], id: \.self) { stageID in
                 if let stage = workspace.blueprint.stage(stageID), let state = workspace.displayState(stageID) {

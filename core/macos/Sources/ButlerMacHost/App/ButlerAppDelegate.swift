@@ -8,36 +8,9 @@ import SwiftUI
 
 private let appLogger = Logger(subsystem: "com.metacogna.butler", category: "app")
 
-/// Non-focus-stealing NSPanel that restores focus to the prior application on `Escape`.
-public final class NonStealingCapturePanel: NSPanel {
-    public var onEscapePressed: (() -> Void)?
-
-    public init(contentRect: NSRect) {
-        super.init(
-            contentRect: contentRect,
-            styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        self.title = "Butler · Workflow Mirror"
-        self.isFloatingPanel = true
-        self.level = .floating
-        self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        self.hidesOnDeactivate = false
-    }
-
-    public override var canBecomeKey: Bool { true }
-
-    public override func cancelOperation(_ sender: Any?) {
-        onEscapePressed?()
-    }
-}
-
 @MainActor
 public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
-    private var panel: NonStealingCapturePanel?
-    private var previousApp: NSRunningApplication?
     private var hotkeyManager: CarbonHotkeyManager?
     private var onboardingPanel: ContextCardPanel?
     private var privacyWatch: AnyCancellable?
@@ -72,22 +45,51 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         lessons: lessonCenter
     )
     lazy var conversation: ConversationViewModel = makeConversation()
-    lazy var butlerPanel = ButlerPanelController(
-        model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
-        settings: panelSettings,
-        library: routineLibrary,
-        runner: routineRunner,
-        conversation: conversation,
-        runtime: intelligenceRuntime,
-        goals: goalCenter,
-        lessons: lessonCenter
-    )
+    lazy var butlerPanel: ButlerPanelController = makeButlerPanel()
     private lazy var routineSuggester = RoutineSuggester(library: routineLibrary, assist: assist) { [weak self] routine in
         self?.butlerPanel.showRoutine(routine)
     }
 
     let viewModel: ButlerConsoleViewModel
     private let bridgeServer: BridgeServerActor
+
+    /// The glass panel (Glass & Enso): it drops from the menu-bar mark, and its Focus mode hosts the Studio.
+    private func makeButlerPanel() -> ButlerPanelController {
+        let controller = ButlerPanelController(
+            model: ButlerPanelModel(assist: assist, notes: viewModel.notesConnector),
+            settings: panelSettings, console: viewModel, library: routineLibrary, runner: routineRunner,
+            conversation: conversation, runtime: intelligenceRuntime, goals: goalCenter, lessons: lessonCenter,
+            supervisor: supervisor
+        )
+        controller.anchor = { [weak self] in
+            guard let button = self?.statusItem?.button, let window = button.window else { return nil }
+            return window.convertToScreen(button.convert(button.bounds, to: nil))
+        }
+        // Opening the panel reveals the suggestion; closing it cancels the reveal without dismissing.
+        controller.onShow = { [weak self] in
+            guard let self, viewModel.activeCandidate != nil else { return }
+            Task { _ = await self.viewModel.controller.openPreview() }
+        }
+        controller.onHide = { [weak self] in
+            Task {
+                _ = await self?.viewModel.controller.handlePreviewChoice(.cancel)
+                self?.refreshStatusBadge()
+            }
+        }
+        controller.services.onTogglePause = { [weak self] in self?.toggleButlerEnabledFromMenu() }
+        controller.services.onAcceptCandidate = { [weak controller] in
+            controller?.show(.studio(.workflow), focus: true)
+        }
+        controller.services.onDismissCandidate = { [weak self] in
+            guard let self else { return }
+            Task {
+                _ = await self.viewModel.controller.handlePreviewChoice(.dismiss)
+                await self.viewModel.clearActiveCandidate()
+                self.refreshStatusBadge()
+            }
+        }
+        return controller
+    }
 
     private func makeGoalCenter() -> SuggestedGoalCenter {
         let center = SuggestedGoalCenter(store: viewModel.store)
@@ -128,7 +130,6 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         setupMainMenu()
         setupStatusItem()
-        setupPanel()
 
         hotkeyManager = CarbonHotkeyManager { [weak self] in
             self?.assist.hotkeyPressed()
@@ -140,15 +141,10 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             return self?.hotkeyManager?.fallbackMessage
         }
         panelSettings.onTogglePause = { [weak self] in self?.toggleButlerEnabledFromMenu() }
-        panelSettings.onOpenConsole = { [weak self] in
-            self?.butlerPanel.hide()
-            self?.openConsoleFromMenu()
-        }
+        panelSettings.onOpenConsole = { [weak self] in self?.openConsoleFromMenu() }
         panelSettings.onOpenGoal = { [weak self] in
             guard let self, let cue = viewModel.goals.nextDecisionCue else { return }
-            butlerPanel.hide()
-            viewModel.studioSectionRequest = .goals
-            openConsoleFromMenu()
+            butlerPanel.show(.goals)
             Task { await self.viewModel.goals.open(goalID: cue.goalID) }
         }
         goalCueUpdates = viewModel.goals.objectWillChange.sink { [weak self] _ in
@@ -209,6 +205,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             await routineLibrary.load()
             routineSuggester.start()
             refreshStatusBadge()
+            #if DEBUG
+            GlassReview.apply(to: butlerPanel, console: viewModel)
+            #endif
         }
     }
 
@@ -273,10 +272,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        if let icon = BrandAssets.menuBarIcon() {
-            item.button?.image = icon
-            item.button?.imagePosition = .imageLeading
-        }
+        item.button?.imagePosition = .imageLeading
         self.statusItem = item
         applyStatusBadge(.idle)
     }
@@ -285,42 +281,25 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         case idle, suggestion, paused
     }
 
-    /// With the logo available the chip is the mark plus a short cue ("1", "Paused");
-    /// without it (e.g. `swift run`) it falls back to the full text label.
+    /// The menu-bar mark is the live enso (Glass & Enso): open while listening, closed in enso
+    /// green with "1" when there is a suggestion, and a wide gap when paused.
     private func applyStatusBadge(_ badge: StatusBadge) {
         guard let button = statusItem?.button else { return }
-        let hasIcon = button.image != nil
         switch badge {
         case .idle:
-            button.title = hasIcon ? "" : "Butler"
-            button.appearsDisabled = false
+            button.image = EnsoMenuBarIcon.image(for: .listening)
+            button.title = ""
             button.setAccessibilityLabel("Butler, \(assist.privacy.title)")
         case .suggestion:
-            button.title = hasIcon ? " 1" : "Butler · 1"
-            button.appearsDisabled = false
+            button.image = EnsoMenuBarIcon.image(for: .offering)
+            button.title = " 1"
             button.setAccessibilityLabel("Butler, 1 suggestion for the active context")
         case .paused:
-            button.title = hasIcon ? "" : "Butler (Paused)"
-            button.appearsDisabled = hasIcon
+            button.image = EnsoMenuBarIcon.image(for: .paused)
+            button.title = ""
             button.setAccessibilityLabel("Butler paused")
         }
         button.toolTip = button.accessibilityLabel()
-    }
-
-    private func setupPanel() {
-        let rect = NSRect(x: 0, y: 0, width: 1120, height: 760)
-        let panel = NonStealingCapturePanel(contentRect: rect)
-        panel.title = "Butler"
-        panel.minSize = NSSize(
-            width: DesignTokens.Size.consoleMinWidth,
-            height: DesignTokens.Size.consoleMinHeight
-        )
-        panel.center()
-        panel.contentView = NSHostingView(rootView: ButlerConsoleView(viewModel: viewModel))
-        panel.onEscapePressed = { [weak self] in
-            self?.closeWithEscape()
-        }
-        self.panel = panel
     }
 
     @objc private func statusItemClicked(_ sender: Any?) {
@@ -328,7 +307,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             showStatusMenu()
             return
         }
-        toggleConsole()
+        butlerPanel.toggle()
     }
 
     /// Menu order from task-uiux 3.1: status line, open, pause, what Butler can see, settings, quit.
@@ -371,8 +350,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openButlerPanel() { butlerPanel.show() }
     @objc private func toggleQuickBar() { quickBar.toggle() }
-    @objc private func openWhatButlerSees() { butlerPanel.show(full: true) }
-    @objc private func openButlerSettings() { butlerPanel.show(full: true, settingsTab: true) }
+    @objc private func openWhatButlerSees() { butlerPanel.show(.privacy) }
+    @objc private func openButlerSettings() { butlerPanel.show(.studio(.settings), focus: true) }
 
     /// Explains Accessibility access before opening System Settings (task-uiux 5.1).
     @objc private func showAccessibilityOnboarding() {
@@ -389,16 +368,15 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
         onboardingPanel = panel
     }
 
+    /// The Studio now lives inside the glass panel's Focus mode.
     @objc private func openConsoleFromMenu() {
-        if panel?.isVisible != true {
-            toggleConsole()
-        }
+        butlerPanel.show(.studio(.workflow), focus: true)
     }
 
     @objc private func openActiveReflectionFromMenu() {
         Task {
             await viewModel.openActiveReflection()
-            if panel?.isVisible != true { toggleConsole() }
+            butlerPanel.show(.studio(.reflection), focus: true)
         }
     }
 
@@ -416,29 +394,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func toggleConsole() {
-        guard let panel else { return }
-        if panel.isVisible {
-            closeWithEscape()
-        } else {
-            previousApp = NSWorkspace.shared.frontmostApplication
-            Task {
-                _ = await viewModel.controller.openPreview()
-            }
-            panel.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-        }
-    }
-
-    /// Closes console on Escape while preserving active candidate and restoring previous app focus.
-    private func closeWithEscape() {
-        panel?.orderOut(nil)
-        Task {
-            _ = await viewModel.controller.handlePreviewChoice(.cancel)
-            await MainActor.run {
-                self.previousApp?.activate(options: [])
-                self.refreshStatusBadge()
-            }
-        }
+        butlerPanel.isVisible ? butlerPanel.hide() : openConsoleFromMenu()
     }
 
     private func handleBridgeEvent(_ event: BridgeUIEvent) async {
@@ -462,7 +418,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             viewModel.applyChromeActivity(activity)
         case let .activeReflectionRequested(draftId):
             await viewModel.openActiveReflection(draftID: draftId)
-            if panel?.isVisible != true { toggleConsole() }
+            butlerPanel.show(.studio(.reflection), focus: true)
         }
     }
 

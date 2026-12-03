@@ -95,10 +95,9 @@ struct WorkflowReviewView: View {
                             Label("Projects database", systemImage: "tablecells")
                                 .font(ButlerStyle.title)
                             Spacer()
-                            Text("SCHEMA VERIFIED")
+                            Text("Schema verified")
                                 .font(ButlerStyle.caption.weight(.semibold))
                                 .foregroundStyle(ButlerStyle.success)
-                                .tracking(0.8)
                         }
                         ForEach($viewModel.fieldDiffs) { $diff in
                             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s2) {
