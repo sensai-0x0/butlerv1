@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Client call — December 1</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        line-height: 1.5;
+      }
+      #scratchpad {
+        width: 100%;
+        min-height: 96px;
+        margin-top: 1rem;
+      }
+      #editable-notes {
+        min-height: 64px;
+        border: 1px solid #cbd5e1;
+        padding: 0.5rem;
+        margin-top: 1rem;
+      }
+      .scroll-spacer {
+        min-height: 1400px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="meeting-note" aria-labelledby="note-heading">
+        <h1 id="note-heading">Client call — December 1</h1>
+        <p>We agreed to use a phased rollout for onboarding.</p>
+        <p>Ana owns the rollout plan.</p>
+        <p>The vendor API access is still pending.</p>
+        <p>Next milestone is December 15.</p>
+        <p>We need to update the project tracker and schedule a follow-up.</p>
+      </section>
+
+      <section aria-label="Scratchpad">
+        <label for="scratchpad">Live meeting scratchpad</label>
+        <textarea id="scratchpad" aria-label="Live meeting scratchpad"></textarea>
+        <div id="editable-notes" contenteditable="true" role="textbox" aria-label="Additional notes"></div>
+      </section>
+
+      <section aria-label="Account check">
+        <label for="api-secret">API key (excluded)</label>
+        <input id="api-secret" type="password" value="super-secret-token" />
+      </section>
+
+      <div class="scroll-spacer" aria-hidden="true"></div>
+    </main>
+  </body>
+</html>
