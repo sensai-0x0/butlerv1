@@ -84,6 +84,10 @@ You approve a proposal in Butler.app with Touch ID. Swift signs the decision. Be
 
 Refusals are audited too.
 
+### When Butler.app prunes
+
+Butler.app asks for a prune (`supervisor.maintain`) once a day, from the Supervisor's delivery loop, and remembers the last successful run across relaunches. It does so only when autonomy is reflect or above, the modes that may write supervisor memory and serve the memory agent's model calls; in observe mode nothing is pruned. If the prune is refused or fails, including the retryable conflict while one is already running, Butler.app waits an hour before asking again. Butler.app reads the report strictly: at most three loops, known loop names and statuses, and non-negative counts.
+
 ### Inspecting it
 
 ```sh
