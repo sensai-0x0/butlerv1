@@ -20,6 +20,7 @@ public final class LessonCenter: ObservableObject, LessonProposalSink {
     @Published public private(set) var lessons: [LessonRecord] = []
 
     private let store: EncryptedStore?
+    public var supervisor: SupervisorFeed?
     private var seen = Set<String>()
     private let now: @Sendable () -> Int64
 
@@ -66,6 +67,8 @@ public final class LessonCenter: ObservableObject, LessonProposalSink {
         }
         proposals.remove(at: index)
         lessons.insert(lesson, at: 0)
+        await supervisor?.record { [try $0.lessonDecided(editedText == nil ? "approved" : "edited_approved", kind: lesson.kind,
+                                                         textLength: text.count, lessonID: lesson.id)] }
         await audit(editedText == nil ? "lesson.approved" : "lesson.approved_edited",
                     "Person approved a \(lesson.kind.rawValue) (\(text.count) characters)")
         return true
@@ -74,6 +77,8 @@ public final class LessonCenter: ObservableObject, LessonProposalSink {
     public func decline(_ proposalID: String) async {
         guard let proposal = proposals.first(where: { $0.id == proposalID }) else { return }
         proposals.removeAll { $0.id == proposalID }
+        await supervisor?.record { [try $0.lessonDecided("declined", kind: proposal.kind, textLength: proposal.text.count,
+                                                         lessonID: proposalID)] }
         await audit("lesson.declined", "Person declined a proposed \(proposal.kind.rawValue)")
     }
 

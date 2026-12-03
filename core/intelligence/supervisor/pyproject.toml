@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 butler-supervisor = "butler_supervisor.cli:main"
+butler-supervisor-serve = "butler_supervisor.cli:serve"
 butler-supervisor-schemas = "butler_supervisor.schema_export:main"
 
 [dependency-groups]

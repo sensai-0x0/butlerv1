@@ -59,6 +59,21 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def serve(argv: list[str] | None = None) -> int:
+    """`butler-supervisor-serve`: the stdio process Butler.app launches. Keys arrive in supervisor.hello."""
+    parser = argparse.ArgumentParser(prog="butler-supervisor-serve")
+    parser.add_argument("--dir", type=Path, default=Path.home() / "Library" / "Application Support" / "Butler"
+                        / "Supervisor")
+    parser.add_argument("--policy", type=Path, help="policy.json whose hash must match the one Butler pinned")
+    args = parser.parse_args(argv)
+    import os
+
+    from butler_supervisor.api.server import SupervisorServer
+
+    os.umask(0o077)
+    return SupervisorServer(args.dir, args.policy).serve(sys.stdin.buffer, sys.stdout.buffer)
+
+
 def _emit(payload: dict) -> None:
     sys.stdout.write(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 

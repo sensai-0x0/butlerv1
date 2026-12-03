@@ -261,5 +261,13 @@
   "quickbar.doubleControl.label": "Open the Butler bar by pressing Control twice",
   "quickbar.doubleControl.detail": "Uses Accessibility access. Butler only notices modifier keys like Control, never what you type.",
   "quickbar.doubleControl.needsAccess": "Allow Butler in Accessibility settings to use this. Until then, use the shortcut.",
-  "quickbar.doubleControl.openSettings": "Open Accessibility settings"
+  "quickbar.doubleControl.openSettings": "Open Accessibility settings",
+  "supervisor.heading": "Supervisor",
+  "supervisor.toggle": "Let Butler review how its answers go",
+  "supervisor.explainer": "Butler's Supervisor looks at how answers went (which model, how long, whether sources were cited, when you retried or stopped) to suggest improvements you approve. It never sees what you asked, the answers, or your notes. Off by default; needs cloud inference on.",
+  "supervisor.statusOff": "Off.",
+  "supervisor.statusNeedsCloud": "Turn on cloud inference first.",
+  "supervisor.statusStarting": "Starting.",
+  "supervisor.statusRunning": "On. {count} observations delivered this session.",
+  "supervisor.statusUnavailable": "Not available in this build."
 }

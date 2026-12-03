@@ -23,6 +23,9 @@ public struct RuntimeCallTrace: Sendable, Equatable {
     public let firstEventMs: Int?
     public let outcome: Outcome
     public let errorCode: String?
+    /// Shape-only turn reflection and active bundle (ADR-0021, ADR-0022); feed the Supervisor (S4).
+    public var reflection: RuntimeTurnReflection? = nil
+    public var bundleVersion: String? = nil
 
     static func outcome(of error: Error) -> (Outcome, String?) {
         switch error {
@@ -76,7 +79,8 @@ extension RuntimeCallTrace {
             inputTokens: response?.usage.inputTokens ?? 0, outputTokens: response?.usage.outputTokens ?? 0,
             costMicrosUSD: RuntimeCostTable.microsUSD(model: response?.model, inputTokens: response?.usage.inputTokens ?? 0,
                                                      outputTokens: response?.usage.outputTokens ?? 0),
-            latencyMs: clock.elapsedMs(), firstEventMs: firstEventMs, outcome: outcome, errorCode: code
+            latencyMs: clock.elapsedMs(), firstEventMs: firstEventMs, outcome: outcome, errorCode: code,
+            reflection: response?.reflection, bundleVersion: response?.bundleVersion
         )
     }
 }

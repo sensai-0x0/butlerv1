@@ -43,6 +43,8 @@ public final class IntelligenceRuntimeController: ObservableObject {
     private let defaults: UserDefaults
     private var supervisor: RuntimeSupervisor?
     private var running: (providers: [String], fast: String)?
+    /// Shape-only host-call observations for the Supervisor (S4); applies from the next runtime start.
+    public var supervisorObserver: SupervisorObserver?
 
     public init(keychain: KeychainService, audit: RuntimeAuditSink?, launcher: RuntimeLauncher = FoundationRuntimeLauncher(),
                 configuration: @escaping ConfigurationFactory = IntelligenceRuntimeController.developmentConfiguration,
@@ -106,10 +108,11 @@ public final class IntelligenceRuntimeController: ObservableObject {
                                       consent: keychain, audit: audit)
         let router = RuntimeHostRouter(
             credentials: broker,
-            memory: memory.map { MemorySearchBroker(index: $0, consent: keychain) },
+            memory: memory.map { MemorySearchBroker(index: $0, consent: keychain, observe: supervisorObserver) },
             tools: memory.flatMap { index in goals.map { sink in
                 ToolProposalBroker(permissions: PermissionBroker(registry: registry, consent: keychain), registry: registry,
-                                   memory: index, goals: sink, lessons: lessons, store: toolStore, clock: SystemClock())
+                                   memory: index, goals: sink, lessons: lessons, store: toolStore, clock: SystemClock(),
+                                   observe: supervisorObserver)
             } }
         )
         let next = RuntimeSupervisor(configuration: launch, launcher: launcher, hostHandler: router,
