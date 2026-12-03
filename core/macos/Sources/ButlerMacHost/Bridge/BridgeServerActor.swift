@@ -256,6 +256,8 @@ public actor BridgeServerActor {
             case let .unsupportedVersion(msgId):
                 let ack = await unsupportedVersionEnvelope(inReplyTo: msgId)
                 connection.send(ack)
+            case let .invalidWorkflowDraft(draftId):
+                connection.send(await workflowDraftAckEnvelope(.rejected(draftId, .invalidPayload)))
             }
         }
         connections[connection.id] = nil
@@ -576,6 +578,17 @@ public actor BridgeServerActor {
         default:
             return nil
         }
+    }
+
+    /// A `workflow_draft_ack` not tied to a decoded request (used for malformed drafts).
+    func workflowDraftAckEnvelope(_ ack: WorkflowDraftAck) async -> BridgeEnvelope {
+        BridgeEnvelope(
+            msgId: UUID().uuidString,
+            sourceClient: .macos,
+            generation: await controller.generation,
+            sentAtMs: clock.nowMs(),
+            typedPayload: .workflowDraftAck(ack)
+        )
     }
 
     /// Validates and stores a `workflow_draft`. Every draft gets an ack so Chrome can clear its

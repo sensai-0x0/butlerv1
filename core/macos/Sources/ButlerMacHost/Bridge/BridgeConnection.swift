@@ -57,6 +57,9 @@ final class BridgeConnection: @unchecked Sendable {
     enum InboundFrame: Sendable {
         case envelope(BridgeEnvelope)
         case unsupportedVersion(msgId: String?)
+        /// A `workflow_draft` whose payload broke its schema. Chrome keeps saved recordings in an
+        /// outbox until acked, so it must hear `invalid_payload` or it would resend forever.
+        case invalidWorkflowDraft(draftId: String)
     }
 
     /// Decoded frames in arrival order. A frame whose JSON doesn't decode is logged and
@@ -99,6 +102,9 @@ final class BridgeConnection: @unchecked Sendable {
                     connectionLogger.info("bridge.unsupported_protocol_version")
                     let validMsgId = probe.msgId.flatMap { $0.isEmpty ? nil : $0 }
                     continuation.yield(.unsupportedVersion(msgId: validMsgId))
+                } else if let draftId = MalformedDraftProbe.draftId(in: body) {
+                    connectionLogger.info("bridge.workflow_draft_invalid")
+                    continuation.yield(.invalidWorkflowDraft(draftId: draftId))
                 } else {
                     connectionLogger.info("bridge.frame_rejected")
                 }
@@ -117,5 +123,29 @@ final class BridgeConnection: @unchecked Sendable {
             isClosed = true
             Darwin.close(fd)
         }
+    }
+}
+
+/// Recognises a malformed `workflow_draft` from Chrome well enough to reject it by id.
+/// Reads only the envelope header and `payload.draftId`; never the steps or name.
+enum MalformedDraftProbe {
+    private struct Header: Decodable {
+        struct Payload: Decodable { let draftId: String? }
+        let protocolVersion: Int
+        let sourceClient: String
+        let type: String
+        let payload: Payload?
+    }
+
+    /// The draft id to reject, or nil when the frame isn't a Chrome `workflow_draft` with a
+    /// usable id (then nothing on the Chrome side could be matched, so it is just dropped).
+    static func draftId(in body: Data) -> String? {
+        guard let header = try? JSONDecoder().decode(Header.self, from: body),
+              header.protocolVersion == 1,
+              header.sourceClient == BridgeEnvelope.SourceClient.chrome.rawValue,
+              header.type == BridgeEnvelope.MessageType.workflowDraft.rawValue,
+              let id = header.payload?.draftId,
+              !id.isEmpty, id.count <= WorkflowDraft.maxIDLength else { return nil }
+        return id
     }
 }

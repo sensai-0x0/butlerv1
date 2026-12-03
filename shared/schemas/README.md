@@ -24,8 +24,8 @@ Canonical **JSON Schema (Draft 2020-12)** source-of-truth contracts shared acros
 | [BrowserSnapshot.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/BrowserSnapshot.schema.json) | `BrowserSnapshot` | Minimal Chrome Service Worker snapshot (no HTML/passwords) |
 | [W3CAnchor.schema.json](file:///Users/nullzero/Metacogna/butler/shared/schemas/W3CAnchor.schema.json) | `W3CAnchor` | Fail-closed TextQuoteSelector anchor for `CSS.highlights` |
 | [ContextObject.schema.json](./ContextObject.schema.json) | `ContextObject` | Normalised active-surface observation (app, scoped text block, confidence, privacy) for the selection assistant |
-| [WorkflowDraft.schema.json](./WorkflowDraft.schema.json) | `WorkflowDraft` | `workflow_draft` payload: a Chrome Building-mode recording (structural steps only) sent to Butler for Mac |
-| [WorkflowDraftAck.schema.json](./WorkflowDraftAck.schema.json) | `WorkflowDraftAck` | `workflow_draft_ack` payload: accepted, or rejected with a reason |
+| [../bridge/payloads/WorkflowDraft.schema.json](../bridge/payloads/WorkflowDraft.schema.json) | `WorkflowDraft` | `workflow_draft` payload. Lives with the bridge protocol in `shared/bridge/` |
+| [../bridge/payloads/WorkflowDraftAck.schema.json](../bridge/payloads/WorkflowDraftAck.schema.json) | `WorkflowDraftAck` | `workflow_draft_ack` payload. Lives with the bridge protocol in `shared/bridge/` |
 | [GoalBlueprint.schema.json](./GoalBlueprint.schema.json) | `GoalBlueprint` | Guided Goals: reusable goal definition (discovery questions, stage DAG, tasks by capability, documents). Semantic rules in `shared/blueprints/blueprint_rules.py` and Swift `GoalBlueprintValidator`; fixtures in `fixtures/goal-blueprint/{valid,invalid,invalid-semantic}` |
 | [runtime/RuntimeEnvelope.schema.json](./runtime/RuntimeEnvelope.schema.json) | `RuntimeEnvelope` | Frame on the Butler for Mac ↔ `butler_runtime` stdio channel: request, response, error, or stream event (ADR-0014) |
 | [runtime/RuntimeMethods.schema.json](./runtime/RuntimeMethods.schema.json) | `RuntimeMethods` | Params and results for `runtime.*` and `host.*` methods |

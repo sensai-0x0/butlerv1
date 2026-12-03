@@ -1,6 +1,7 @@
 import { log } from '@/lib/log';
 import {
   WorkflowDraftAckPayloadSchema,
+  WorkflowDraftPayloadSchema,
   type ActivitySyncPayload,
   type WorkflowDraftPayload,
 } from '@/contracts/bridge';
@@ -85,8 +86,19 @@ export class MacSync {
     }, ACTIVITY_DEBOUNCE_MS);
   }
 
+  /**
+   * Sends one saved recording. A draft that can never satisfy the contract (for example one
+   * stored before a schema change) is retired here, exactly as an `invalid_payload` ack would,
+   * instead of being refused by the bridge and left in the outbox forever.
+   */
   sendDraft(draft: Draft): void {
-    this.bridge.send('workflow_draft', toDraftPayload(draft));
+    const payload = toDraftPayload(draft);
+    if (!WorkflowDraftPayloadSchema.safeParse(payload).success) {
+      log.error('A saved workflow no longer matches the bridge contract; it will not be sent');
+      this.store.markDraftRejected(draft.id);
+      return;
+    }
+    this.bridge.send('workflow_draft', payload);
   }
 
   handleAck(payload: unknown): void {
