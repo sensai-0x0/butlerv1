@@ -42,7 +42,10 @@ public final class IntelligenceRuntimeController: ObservableObject {
     private let configuration: ConfigurationFactory
     private let defaults: UserDefaults
     private var supervisor: RuntimeSupervisor?
-    private var running: (providers: [String], fast: String)?
+    private var running: (providers: [String], fast: String, bundle: URL?)?
+    /// The approved behaviour bundle the runtime runs (`--bundle`, ADR-0022); nil runs the built-in default.
+    /// Only `SupervisorGovernor` sets it, after Touch ID approval or for a pre-authorised rollback.
+    public private(set) var bundlePath: URL?
     /// Shape-only host-call observations for the Supervisor (S4); applies from the next runtime start.
     public var supervisorObserver: SupervisorObserver?
 
@@ -98,10 +101,12 @@ public final class IntelligenceRuntimeController: ObservableObject {
 
         guard consent.enabled else { return await stop(reason: .consentOff, revoking: true) }
         guard !providers.isEmpty else { return await stop(reason: .noKey, revoking: false) }
-        if let running, running.providers == providers, running.fast == fast, case .ready = status { return }
-        guard let launch = configuration(providers, fast) else {
+        if let running, running.providers == providers, running.fast == fast, running.bundle == bundlePath,
+           case .ready = status { return }
+        guard var launch = configuration(providers, fast) else {
             return await stop(reason: .unavailableInThisBuild, revoking: false)
         }
+        if let bundlePath { launch.arguments += ["--bundle", bundlePath.path] }
         await stopSupervisor(revoking: false)
         status = .starting
         let broker = CredentialBroker(activeProviders: Set(providers), launch: launch, store: keychain,
@@ -120,7 +125,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
         supervisor = next
         do {
             try await next.start()
-            running = (providers, fast)
+            running = (providers, fast, bundlePath)
             status = .ready(providers: providers)
         } catch {
             runtimeLogger.error("intelligence runtime failed to start")
@@ -128,6 +133,19 @@ public final class IntelligenceRuntimeController: ObservableObject {
             running = nil
             status = .failed("The assistant runtime couldn't start.")
         }
+    }
+
+    /// Restart the runtime on another bundle (or the default). Throws if it does not come back ready, so the
+    /// caller can restore the previous bundle.
+    /// Choose the bundle the next start uses, without starting (at launch, before the first refresh).
+    public func prepareBundle(_ url: URL?) {
+        bundlePath = url
+    }
+
+    public func useBundle(_ url: URL?) async throws {
+        bundlePath = url
+        await refresh()
+        guard case .ready = status else { throw RuntimeHostError.protocolViolation("the runtime did not start on the bundle") }
     }
 
     public func shutdown() async {

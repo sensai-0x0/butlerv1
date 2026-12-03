@@ -15,6 +15,14 @@ public final class SupervisorController: ObservableObject {
     }
 
     public typealias ConfigurationFactory = @Sendable () -> RuntimeLaunchConfiguration?
+
+    /// How far the Supervisor may go (policy.json modes). A person's choice; the default only reviews and
+    /// suggests. Testing suggestions and undoing a promoted change on a guardrail breach are opt-in.
+    public enum Autonomy: String, CaseIterable, Sendable {
+        case reflect, experiment
+        case governed = "governed_improvement"
+    }
+    public static let autonomyKey = "butler.supervisor.autonomy"
     public static let enabledKey = "butler.supervisor.enabled"
     static let storeKeyAccount = "butler.supervisor.store"
     static let approvalKeyAccount = "butler.supervisor.approval"
@@ -23,6 +31,15 @@ public final class SupervisorController: ObservableObject {
     @Published public private(set) var status: Status = .off
     @Published public private(set) var delivered = 0
     @Published public private(set) var reflections = 0
+    @Published public var autonomy: Autonomy {
+        didSet {
+            guard autonomy != oldValue else { return }
+            defaults.set(autonomy.rawValue, forKey: Self.autonomyKey)
+            Task { await restart() }  // the mode is fixed at hello
+        }
+    }
+    /// Approves, promotes and rolls back (S7); set by the app once the runtime exists.
+    public var governor: SupervisorGovernor?
     @Published public var enabled: Bool {
         didSet {
             defaults.set(enabled, forKey: Self.enabledKey)
@@ -65,6 +82,7 @@ public final class SupervisorController: ObservableObject {
         self.defaults = defaults
         self.drainInterval = drainInterval
         self.enabled = defaults.bool(forKey: Self.enabledKey)
+        self.autonomy = defaults.string(forKey: Self.autonomyKey).flatMap(Autonomy.init(rawValue:)) ?? .reflect
     }
 
     public var feed: SupervisorFeed {
@@ -74,7 +92,28 @@ public final class SupervisorController: ObservableObject {
     }
 
     /// Reflection needs the model, so it is asked for only when Butler can serve host.model.generate.
-    var mode: String { hostHandler == nil ? "observe" : "reflect" }
+    var mode: String { hostHandler == nil ? "observe" : autonomy.rawValue }
+
+    /// The connected client, for the governor.
+    public var connectedClient: SupervisorClient? { client }
+
+    private func restart() async {
+        guard client != nil else { return }
+        await stop()
+        await refresh()
+    }
+
+    /// Model calls go to the runtime (S5); approval and rollback requests go to the governor (S7).
+    private func combinedHandler() -> SupervisorClient.HostHandler {
+        let model = hostHandler
+        return { [weak self] method, params in
+            if method == "host.model.generate", let model { return await model(method, params) }
+            if let governor = await MainActor.run(body: { self?.governor }) {
+                return await governor.handle(method: method, params: params)
+            }
+            return .failure(SupervisorProtocolError(code: .notAllowed, message: "\(method) is not served"))
+        }
+    }
 
     /// Reconcile with the setting and consent. Safe to call after any change, from anywhere: calls are serialised,
     /// and a call that arrives mid-transition is folded into one more pass, so two processes are never launched.
@@ -104,7 +143,7 @@ public final class SupervisorController: ObservableObject {
         toggle.set(true)
         do {
             let handle = try launcher.launch(launch)
-            let client = SupervisorClient(transport: handle.transport, hostHandler: hostHandler)
+            let client = SupervisorClient(transport: handle.transport, hostHandler: combinedHandler())
             await client.start()
             let info = try await client.hello(storeKey: try await key(Self.storeKeyAccount),
                                               approvalPublicKey: try await approvalPublicKey(),

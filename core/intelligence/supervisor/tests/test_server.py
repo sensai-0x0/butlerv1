@@ -83,7 +83,7 @@ def test_methods_need_hello_and_later_phases_say_so(server: SupervisorServer) ->
                      request("i", "supervisor.ingest", {"events": []}),
                      request("p", "supervisor.status", {"unexpected": 1}))
     errors = {r["in_reply_to"]: r.get("error", {}).get("code") for r in replies}
-    assert errors == {"s": "invalid_request", "h": None, "r": None, "rb": "invalid_request", "l": "not_allowed",
+    assert errors == {"s": "invalid_request", "h": None, "r": None, "rb": "invalid_request", "l": "invalid_request",
                       "i": "invalid_request", "p": "invalid_request"}
     reflect = next(r for r in replies if r["in_reply_to"] == "r")
     assert reflect["result"] == {"deferred_reason": "mode"}  # observe mode never reflects

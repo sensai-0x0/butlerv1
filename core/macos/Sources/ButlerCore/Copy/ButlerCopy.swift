@@ -272,4 +272,27 @@ public enum ButlerCopy {
     public static let supervisorStatusStarting = "Starting."
     public static func supervisorStatusRunning(count: String) -> String { "On. \(count) observations delivered this session." }
     public static let supervisorStatusUnavailable = "Not available in this build."
+    public static func supervisorApprovalReason(title: String) -> String { "approve a change to how Butler works: \(title)" }
+    public static let supervisorReviewHeading = "Changes waiting for you"
+    public static let supervisorReviewEmpty = "Nothing to review."
+    public static let supervisorReviewButton = "Review"
+    public static let supervisorSheetProblem = "What Butler noticed"
+    public static let supervisorSheetChange = "The change"
+    public static let supervisorSheetEvidence = "How sure it is"
+    public static let supervisorSheetExperiment = "What the test showed"
+    public static let supervisorSheetNoExperiment = "Not tested yet. A change to how Butler behaves can't be approved without a passing test."
+    public static let supervisorSheetRisks = "Risks"
+    public static let supervisorSheetRollback = "If it goes wrong"
+    public static let supervisorApprove = "Approve"
+    public static let supervisorReject = "Reject"
+    public static let supervisorRequestChanges = "Ask for changes"
+    public static let supervisorNotNow = "Not now"
+    public static let supervisorApproveHint = "Asks for Touch ID or your Mac password, then applies the change. It can be undone."
+    public static let supervisorActiveChange = "Butler is running a change you approved."
+    public static let supervisorRollBack = "Undo the approved change"
+    public static func supervisorDecisionFailed(reason: String) -> String { "That didn't go through: \(reason)" }
+    public static let supervisorModeLabel = "What the Supervisor may do"
+    public static let supervisorModeReflect = "Review and suggest"
+    public static let supervisorModeExperiment = "Also test its suggestions"
+    public static let supervisorModeGoverned = "Also undo approved changes that make answers worse"
 }

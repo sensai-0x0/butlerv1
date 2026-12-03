@@ -34,7 +34,7 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     "evaluating": frozenset({"awaiting_approval", "blocked", "awaiting_evaluation"}),
     "blocked": frozenset({"proposed", "withdrawn", "superseded"}),
     "awaiting_approval": frozenset({"approved", "rejected", "proposed", "withdrawn", "superseded"}),
-    "approved": frozenset({"staged", "withdrawn"}),
+    "approved": frozenset({"staged", "accepted", "withdrawn"}),  # accepted directly: an applied memory change
     "staged": frozenset({"promoted", "withdrawn"}),
     "promoted": frozenset({"monitoring"}),
     "monitoring": frozenset({"accepted", "rolled_back"}),
@@ -44,7 +44,9 @@ TERMINAL = frozenset({"rejected", "withdrawn", "superseded", "accepted"})
 # Classes that skip evaluation (deterministic changes; AUTHORITY.md "Experiment required: No").
 NO_EXPERIMENT_CLASSES = frozenset({"memory.lifecycle"})
 # A person decides these, through Swift (S7). The Supervisor never can.
-GOVERNANCE_ONLY = frozenset({"approved", "staged", "promoted", "monitoring", "accepted", "rolled_back"})
+# "accepted" is not here: it follows a person's approval (a clean monitoring window, or an applied memory
+# change), so the Supervisor may record it; every path to it passes through "approved".
+GOVERNANCE_ONLY = frozenset({"approved", "staged", "promoted", "monitoring", "rolled_back"})
 
 
 class TransitionError(ValueError):
@@ -61,6 +63,11 @@ def transition(proposal: ImprovementProposal, to: str, now: datetime, *,
         raise TransitionError(f"only a person can move a proposal to {to}")
     if to == "awaiting_evaluation" and proposal.candidate_bundle_version is None:
         raise TransitionError("only bundle proposals are evaluated in the app")
+    if to == "staged" and proposal.candidate_bundle_version is None:
+        raise TransitionError("only bundle proposals are staged")
+    if proposal.status == "approved" and to == "accepted" \
+            and proposal.approval_class not in NO_EXPERIMENT_CLASSES:
+        raise TransitionError("a bundle is accepted only after promotion and monitoring")
     if proposal.status == "proposed" and to == "awaiting_approval" \
             and proposal.approval_class not in NO_EXPERIMENT_CLASSES:
         raise TransitionError(f"{proposal.approval_class} proposals need a passing experiment first")
