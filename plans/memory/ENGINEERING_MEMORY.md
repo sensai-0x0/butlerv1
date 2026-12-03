@@ -84,7 +84,7 @@ The guide describes engineering memory as an engineered knowledge system, not a 
 | Phase | Status | Commit |
 |---|---|---|
 | 1 | done: knowledge-architecture.md, authority + conflict policy in memory-governance rule, guide copied into the repo | see git log |
-| 2 | pending | |
+| 2 | done: six path-scoped rules (chrome, macos, bridge, intelligence-runtime, supervisor, engineering-intelligence) pointing to `.agents/rules/*`; test enforces valid frontmatter, real paths and coverage | see git log |
 | 3 | pending (question) | |
 | 4 | pending | |
 | 5 | pending | |
