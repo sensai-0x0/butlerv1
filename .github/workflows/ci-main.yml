@@ -502,6 +502,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  metacognition-review:
+    # Supervisor S8: deterministic repository review. Read-only and advisory: it writes proposals into an
+    # artifact for a person and never fails or blocks main (it is not a dependency of the gate summary).
+    name: Supervisor repository review (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository (full history for the diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Review against the previous main (or the pull request base)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          args=(review --repo . --out supervisor-review)
+          if [ -n "${BASE}" ] && [ "${BASE}" != "0000000000000000000000000000000000000000" ]; then
+            args+=(--base "${BASE}")
+          fi
+          uv run --project core/intelligence/supervisor --locked butler-supervisor "${args[@]}" || true
+          cat supervisor-review/review.md >> "${GITHUB_STEP_SUMMARY}" || true
+
+      - name: Upload the review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supervisor-repository-review
+          path: supervisor-review/
+          retention-days: 30
+          if-no-files-found: ignore
+
   comprehensive-gate-summary:
     name: Comprehensive CI Gate Summary
     runs-on: ubuntu-latest

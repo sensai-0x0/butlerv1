@@ -175,6 +175,39 @@ struct SupervisorControllerTests {
         controller.enabled = false
         await controller.refresh()
     }
+
+    @Test func prunesOnceADayAndOnlyWhenItMayWriteMemory() async throws {
+        let (store, dir) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let keychain = KeychainService(service: "com.metacogna.butler.suptests.\(UUID().uuidString)")
+        defer { Task { for account in ["butler.supervisor.store", "butler.supervisor.approval"] {
+            try? await keychain.deleteSecret(account: account)
+        } } }
+        let observing = controller(store: store, dir: dir, consent: true, keychain: keychain)
+        observing.enabled = true
+        await observing.refresh()
+        #expect(await observing.maintainIfDue() == false)  // observe mode may not write supervisor memory
+        observing.enabled = false
+        await observing.refresh()
+
+        let controller = controller(store: store, dir: dir, consent: true, keychain: keychain, hostHandler: { _, _ in
+            .failure(SupervisorProtocolError(code: .notAllowed, message: "no model in this test", retryable: false))
+        })
+        controller.enabled = true
+        await controller.refresh()
+        guard case .running = controller.status else {
+            Issue.record("status \(controller.status)")
+            return
+        }
+        let now = Date()
+        _ = await controller.maintainIfDue(now: now)  // the drain loop may already have run today's prune
+        let report = try #require(controller.lastMaintenance)
+        #expect(report.loops.count <= 3)
+        #expect(await controller.maintainIfDue(now: now.addingTimeInterval(3600)) == false)
+        #expect(await controller.maintainIfDue(now: now.addingTimeInterval(25 * 3600)) == true)
+        controller.enabled = false
+        await controller.refresh()
+    }
 }
 
 private actor Counter {
