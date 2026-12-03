@@ -23,6 +23,7 @@ from .application.capture_experience import capture, prune
 from .application.evaluate_agent import evaluate_retrieval, session_health
 from .application.flush_journal import export_snapshot, flush, memory_overview
 from .application.import_legacy import import_sqlite
+from .application.normative_sync import sync_normative
 from .application.propose_knowledge import propose
 from .application.reflect_session import reflect
 from .application.retrieve_context import context_for, retrieve
@@ -70,7 +71,8 @@ def _journal(ws: Workspace) -> SessionJournal:
 
 
 def cmd_init(ws: Workspace, args: argparse.Namespace) -> int:
-    _emit({**ws.store.describe(), "snapshot_items": export_snapshot(ws)}, args.json)
+    normative = sync_normative(ws, ws.config.project_root)
+    _emit({**ws.store.describe(), "snapshot_items": export_snapshot(ws), "normative": normative}, args.json)
     return EXIT_OK
 
 

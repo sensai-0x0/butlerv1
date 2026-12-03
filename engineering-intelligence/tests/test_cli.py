@@ -220,3 +220,17 @@ def test_export_ocel_command(capsys: pytest.CaptureFixture[str], tmp_path: Path)
     code, result = run_json(capsys, "export-ocel", str(tmp_path / "out" / "log.ocel.sqlite"))
     assert code == 0 and result["counts"]["event"] == 0  # no episodes yet: a valid, empty log
     assert (tmp_path / "out" / "log.ocel.sqlite").is_file()
+
+
+def test_normative_commands(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    adr = tmp_path / "docs" / "engineering-intelligence" / "adr"
+    adr.mkdir(parents=True)
+    (adr / "0001-postgres.md").write_text("# ADR-0001: Use PostgreSQL\n\n- **Status:** Accepted (alex, 2026-12-01)\n")
+    _, init = run_json(capsys, "init")
+    assert init["normative"]["added"] == 1
+    _, synced = run_json(capsys, "normative", "sync")
+    assert synced["unchanged"] == 1 and synced["warnings"] == []
+    _, listed = run_json(capsys, "normative", "list")
+    assert listed == [
+        {"id": "adr:0001-postgres", "kind": "adr", "number": 1, "title": "Use PostgreSQL", "status": "accepted"}
+    ]

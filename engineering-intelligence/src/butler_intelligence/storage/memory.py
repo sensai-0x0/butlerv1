@@ -21,6 +21,7 @@ from ..domain.hypothesis import HypothesisNote, can_transition
 from ..domain.knowledge import KnowledgeItem
 from ..domain.link import MemoryLink, link_allowed
 from ..domain.memory import MemoryTier, MemoryType, memory_type_of
+from ..domain.normative import NormSource, NormStatus
 from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
 from ..domain.task import Task, TaskStatus
@@ -45,6 +46,7 @@ class _Tables:
     links: dict[tuple[str, str, str], MemoryLink] = field(default_factory=dict)
     notes: dict[int, HypothesisNote] = field(default_factory=dict)
     tasks: dict[str, Task] = field(default_factory=dict)
+    norms: dict[str, NormSource] = field(default_factory=dict)
 
     def copy(self) -> _Tables:
         return _Tables(**{name: dict(table) for name, table in vars(self).items()})
@@ -262,6 +264,31 @@ class _Tasks:
         return len(doomed)
 
 
+class _Normative:
+    def __init__(self, t: _Tables) -> None:
+        self._t = t
+
+    def list(self) -> list[NormSource]:
+        return sorted(self._t.norms.values(), key=lambda n: (n.kind.value, n.number or 0, n.id))
+
+    def apply(self, sources: Sequence[NormSource], synced_at: datetime) -> dict[str, int]:
+        counts = {"added": 0, "updated": 0, "unchanged": 0, "removed": 0}
+        seen = set()
+        for source in sources:
+            seen.add(source.id)
+            current = self._t.norms.get(source.id)
+            stored = replace(source, supersedes_numbers=())
+            key = "added" if current is None else "unchanged" if current == stored else "updated"
+            counts[key] += 1
+            self._t.norms[source.id] = stored
+            self._t.refs[source.id] = MemoryType.NORMATIVE
+        for ref, norm in list(self._t.norms.items()):
+            if ref not in seen and norm.status is not NormStatus.REMOVED:
+                self._t.norms[ref] = replace(norm, status=NormStatus.REMOVED)
+                counts["removed"] += 1
+        return counts
+
+
 class _Links:
     def __init__(self, t: _Tables) -> None:
         self._t = t
@@ -321,6 +348,10 @@ class InMemoryStore:
     @property
     def tasks(self) -> _Tasks:
         return _Tasks(self._tables)
+
+    @property
+    def normative(self) -> _Normative:
+        return _Normative(self._tables)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

@@ -15,6 +15,7 @@ from ...domain.memory import MemoryTier
 from .connection import applied_migrations, connect, migrate, redacted
 from .hypothesis_notes import PgHypothesisNotes
 from .links import PgLinks
+from .normative import PgNormative
 from .phase_reviews import PgPhaseReviews
 from .repositories import PgCandidates, PgEvaluations, PgExperiences, PgKnowledge, PgReflections
 from .tasks import PgTasks
@@ -72,6 +73,10 @@ class PostgresStore:
     @property
     def tasks(self) -> PgTasks:
         return PgTasks(self._conn)
+
+    @property
+    def normative(self) -> PgNormative:
+        return PgNormative(self._conn)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

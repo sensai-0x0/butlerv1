@@ -18,6 +18,7 @@ from ..domain.hypothesis import HypothesisNote
 from ..domain.knowledge import KnowledgeItem
 from ..domain.link import MemoryLink
 from ..domain.memory import MemoryTier
+from ..domain.normative import NormSource
 from ..domain.phase_review import PhaseReview
 from ..domain.reflection import Reflection
 from ..domain.task import Task, TaskStatus
@@ -120,6 +121,14 @@ class TaskRepository(Protocol):
     def expire_closed_before(self, cutoff: datetime) -> int: ...
 
 
+class NormativeRepository(Protocol):
+    def list(self) -> list[NormSource]: ...
+
+    def apply(self, sources: Sequence[NormSource], synced_at: datetime) -> dict[str, int]:
+        """Mirror `sources`: add new, update changed, mark vanished files removed (never delete)."""
+        ...
+
+
 class LinkRepository(Protocol):
     def add(self, link: MemoryLink) -> bool:
         """True when written; False when either record is absent or the link exists. Disallowed pairs raise."""
@@ -157,6 +166,9 @@ class MemoryStore(Protocol):
 
     @property
     def tasks(self) -> TaskRepository: ...
+
+    @property
+    def normative(self) -> NormativeRepository: ...
 
     def transaction(self) -> AbstractContextManager[None]: ...
 

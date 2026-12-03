@@ -16,6 +16,7 @@ from typing import Any
 from .application import HookContext, Workspace
 from .application.consolidate_phase import consolidate
 from .application.export_ocel import export_ocel
+from .application.normative_sync import sync_normative
 from .application.record_decision import (
     acknowledge,
     current_session,
@@ -125,6 +126,20 @@ def register_phase(add: Add, emit: Emit) -> None:
         destination = Path(args.path).expanduser()
         emit({"path": str(destination), "counts": export_ocel(ws, destination, since=since)}, args.json)
         return 0
+
+    def cmd_normative(ws: Workspace, args: argparse.Namespace) -> int:
+        if args.action == "sync":
+            emit(sync_normative(ws, ws.config.project_root), args.json)
+        else:
+            rows = [
+                {"id": n.id, "kind": n.kind.value, "number": n.number, "title": n.title, "status": n.status.value}
+                for n in ws.store.normative.list()
+            ]
+            emit(rows, args.json)
+        return 0
+
+    p = add("normative", cmd_normative, "normative register: mirror ADRs and rules (sync) or list them")
+    p.add_argument("action", choices=["sync", "list"])
 
     p = add("export-ocel", cmd_export_ocel, "write episodes as an OCEL 2.0 SQLite file for process mining")
     p.add_argument("path", help="destination file, e.g. engineering.ocel.sqlite (replaced if it exists)")
