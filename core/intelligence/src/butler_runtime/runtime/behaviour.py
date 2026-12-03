@@ -32,6 +32,18 @@ TOP_KEYS = {"bundle_schema_version", "parent_version", "profiles", "tiers", "ret
             "supervision_defaults", "guardrails"}
 
 
+SUPERVISOR_PROFILE_PREFIX = "supervise."
+
+
+def shipped_models() -> frozenset[tuple[str, str]]:
+    """(provider, model) pairs this runtime ships with: the default tier table and the profiles' preferred models.
+    A bundle may reorder or regroup these, never name another (AUTHORITY.md, `bundle.routing`)."""
+    pairs = {(c.provider, c.model) for choices in DEFAULT_TIERS.values() for c in choices}
+    pairs |= {(c.provider, c.model) for p in DEFAULT_PROFILES.values() if isinstance(p, TieredProfile)
+              for c in p.prefer}
+    return frozenset(pairs)
+
+
 class BundleError(ValueError):
     """The bundle is not one the runtime can run (not canonical, unknown field, unshipped prompt, ...)."""
 
@@ -102,6 +114,14 @@ def _profiles(raw: Any) -> dict[str, TieredProfile]:
         tier = spec.get("tier")
         _require(tier is None or tier in {t.value for t in Tier}, f"profile {name}: tier")
         out[name] = TieredProfile(tokens, Tier(tier) if tier else None)
+    # The Supervisor's own profiles are not the Supervisor's to tune: a bundle carries them exactly as shipped.
+    for name, default in DEFAULT_PROFILES.items():
+        if name.startswith(SUPERVISOR_PROFILE_PREFIX) and isinstance(default, TieredProfile):
+            bundled = out.get(name)
+            _require(bundled is not None and (bundled.max_output_tokens, bundled.tier)
+                     == (default.max_output_tokens, default.tier), f"profile {name} cannot be changed by a bundle")
+    _require(all(n in DEFAULT_PROFILES or not n.startswith(SUPERVISOR_PROFILE_PREFIX) for n in out),
+             "a bundle cannot add a supervise.* profile")
     return out
 
 
@@ -114,6 +134,8 @@ def _tiers(raw: Any) -> dict[Tier, tuple[ModelChoice, ...]]:
             _require(isinstance(c, dict) and set(c) <= {"provider", "model", "effort"}
                      and isinstance(c.get("provider"), str) and isinstance(c.get("model"), str)
                      and c.get("effort", "low") in EFFORTS, f"tier {name}: model choice")
+        _require(all((c["provider"], c["model"]) in shipped_models() for c in choices),
+                 f"tier {name}: only models this runtime ships with")
         out[Tier(name)] = tuple(ModelChoice(c["provider"], c["model"], c.get("effort")) for c in choices)
     return out
 

@@ -38,7 +38,7 @@ def purge_events(store: Store, retention_days: int, clock: Clock = system_clock)
     if retention_days < 1:
         raise ValueError("retention must be at least one day")
     cutoff = clock() - retention_days * DAY_US
-    with store.engine.begin() as connection:
+    with store.begin() as connection:
         connection.execute(text("UPDATE maintenance SET active = 1 WHERE id = 1"))
         _delete_projection(connection, cutoff)
         events = connection.execute(text("DELETE FROM supervisor_events WHERE occurred_at_us < :c"), {"c": cutoff})

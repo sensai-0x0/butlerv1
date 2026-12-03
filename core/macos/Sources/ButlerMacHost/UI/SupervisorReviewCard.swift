@@ -15,6 +15,12 @@ struct SupervisorReviewCard: View {
         ButlerCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
                 SettingsHeading(title: ButlerCopy.supervisorReviewHeading, systemName: "checkmark.shield")
+                if governor.reviewAsked {
+                    Label(ButlerCopy.supervisorReviewAsked, systemImage: "bell.badge")
+                        .font(ButlerStyle.caption)
+                        .foregroundStyle(ButlerStyle.accent)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
                 if governor.pending.isEmpty {
                     Text(ButlerCopy.supervisorReviewEmpty).font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
                 }
@@ -32,7 +38,8 @@ struct SupervisorReviewCard: View {
                 if governor.active != nil {
                     Divider().overlay(ButlerStyle.line)
                     HStack {
-                        Text(ButlerCopy.supervisorActiveChange).font(ButlerStyle.caption)
+                        Text(governor.hasUnreportedRollback ? ButlerCopy.supervisorUndoneWhileOff
+                             : ButlerCopy.supervisorActiveChange).font(ButlerStyle.caption)
                         Spacer()
                         ButlerAsyncButton(title: ButlerCopy.supervisorRollBack, variant: .destructive) {
                             do { try await governor.rollBack(trigger: "manual") } catch {
@@ -83,6 +90,7 @@ enum SupervisorDecisionError {
         case SupervisorGovernor.Failure.runtimeNotReady: ButlerCopy.supervisorErrorRuntimeNotReady
         case SupervisorGovernor.Failure.draftedForAnotherSetup: ButlerCopy.supervisorErrorDraftedElsewhere
         case SupervisorGovernor.Failure.candidateDoesNotMatch: ButlerCopy.supervisorErrorCandidate
+        case SupervisorGovernor.Failure.outsideItsScope: ButlerCopy.supervisorErrorOutsideScope
         case SupervisorGovernor.Failure.recordRefused, SupervisorClientError.refused: ButlerCopy.supervisorErrorRefused
         case is LAError: ButlerCopy.supervisorErrorAuthUnavailable
         default: ButlerCopy.supervisorErrorGeneric

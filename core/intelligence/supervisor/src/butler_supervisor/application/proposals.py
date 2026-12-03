@@ -16,6 +16,8 @@ from datetime import datetime
 from sqlalchemy import func, select
 
 from butler_supervisor.application.bundles import CandidateError, apply_changes, baseline
+from butler_supervisor.application.policy import DEFAULT_REFUSED_AREAS
+from butler_supervisor.application.scope import scope_problem
 from butler_supervisor.application.detectors import DETECTORS, Detector
 from butler_supervisor.domain.bundles import BehaviourBundle
 from butler_supervisor.domain.proposals import ChangeOp, ImprovementProposal, PriorityScore, diff_hash
@@ -71,7 +73,11 @@ def transition(proposal: ImprovementProposal, to: str, now: datetime, *,
     if proposal.status == "proposed" and to == "awaiting_approval" \
             and proposal.approval_class not in NO_EXPERIMENT_CLASSES:
         raise TransitionError(f"{proposal.approval_class} proposals need a passing experiment first")
-    return ImprovementProposal.model_validate(proposal.model_dump() | {"status": to, "updated_at": now})
+    # Back to `proposed` is a new round of review: a new version, so the last round's experiments and decisions
+    # (bound to the old version) no longer count.
+    version = proposal.version + 1 if to == "proposed" else proposal.version
+    return ImprovementProposal.model_validate(proposal.model_dump() | {"status": to, "updated_at": now,
+                                                                       "version": version})
 
 
 # --- drafting rules -------------------------------------------------------------------------------------------
@@ -184,15 +190,19 @@ class ProposalBook:
                                                  & (table.c.revision == newest.c.rev))
         if status is not None:
             query = query.where(table.c.status == status)
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             ids = connection.execute(query.order_by(table.c.created_at_us.desc()).limit(limit)).scalars().all()
         return [p for i in ids if (p := self.latest(i)) is not None]
 
-    def draft(self, finding: Finding, base: BehaviourBundle | None = None) -> ImprovementProposal | None:
-        """A new proposal for a substantiated finding, or None (no rule, nothing to change, already proposed)."""
+    def draft(self, finding: Finding, base: BehaviourBundle | None = None, *, hold_bundles: bool = False,
+              refused_areas: tuple[str, ...] = DEFAULT_REFUSED_AREAS) -> ImprovementProposal | None:
+        """A new proposal for a substantiated finding, or None (no rule, nothing to change, already proposed, or a
+        bundle change held while another promotion is monitored). `base` is the bundle Butler runs now."""
         detector = detector_for(finding)
         rule = RULES.get(detector.name) if detector else None
         if finding.status != "substantiated" or rule is None:
+            return None
+        if hold_bundles and rule.approval_class.startswith("bundle."):
             return None
         base = base or baseline()
         changes = rule.changes(base)
@@ -207,6 +217,8 @@ class ProposalBook:
                 candidate = apply_changes(base, changes)
             except CandidateError:
                 return None
+            if scope_problem(rule.approval_class, base, candidate, refused_areas) is not None:
+                return None  # outside what this class may change: never drafted
             self._records.add_bundle(candidate, origin="candidate")
         now = from_us(self._clock())
         is_bundle = candidate is not None

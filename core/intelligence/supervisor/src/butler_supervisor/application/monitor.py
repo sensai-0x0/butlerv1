@@ -98,7 +98,7 @@ class Monitor:
         else:
             query = query.where(table.c.occurred_at_us < before_us).order_by(table.c.occurred_at_us.desc())
         out, calls = [], 0
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             for row in connection.execute(query):
                 if row.event_type == "model.call":
                     if calls == turns:
@@ -140,7 +140,7 @@ class Monitor:
     def _breach(self, deployment_id: str, rule: GuardrailSpec, observed: float, window: int) -> Verdict:
         """The breach is audited once. The rollback is asked for on every check until Butler.app accepts it, so a
         request lost to a busy or restarting host is retried while the promotion is still being monitored."""
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             if not self._audited(connection, BREACH_ACTION, deployment_id):
                 reason = f"{rule.metric} {rule.comparator} {rule.threshold}"
                 self._audit(connection, BREACH_ACTION, deployment_id, reason)
@@ -155,7 +155,7 @@ class Monitor:
             except HostCallError:
                 requested = False
             if requested:
-                with self._store.engine.begin() as connection:
+                with self._store.begin() as connection:
                     if not self._audited(connection, ROLLBACK_REQUESTED_ACTION, deployment_id):
                         self._audit(connection, ROLLBACK_REQUESTED_ACTION, deployment_id, "accepted by Butler.app")
         return Verdict("breach", deployment_id, rule.metric, observed, rule.threshold, window, requested)

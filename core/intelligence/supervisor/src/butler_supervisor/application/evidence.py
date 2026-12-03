@@ -70,7 +70,7 @@ _SESSION_EVENTS = """
 
 def session_events(store: Store, session_id: str, *, since_us: int = 0, limit: int = MAX_EVENTS) -> list[EventView]:
     """A session's events, oldest first."""
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         rows = connection.execute(text(_SESSION_EVENTS), {"sid": session_id, "since": since_us,
                                                           "limit": limit}).all()
     views = [EventView(event_id=r.event_id, event_type=r.event_type, occurred_at=from_us(r.occurred_at_us),

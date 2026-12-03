@@ -48,7 +48,7 @@ class Issue:
 def _applied_proposals(store: Store) -> set[str]:
     table = TABLES["audit_events"]
     query = select(table.c.target_id).where(table.c.action == "memory.lifecycle.applied")
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         return set(connection.execute(query).scalars())
 
 

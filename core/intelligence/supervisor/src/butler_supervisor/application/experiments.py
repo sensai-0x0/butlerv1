@@ -164,7 +164,7 @@ class ExperimentRunner:
 
     def bundle(self, version: str) -> BehaviourBundle:
         table = TABLES["bundle_versions"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             raw = connection.execute(select(table.c.canonical).where(table.c.bundle_version == version)).scalar()
         if raw is None:
             raise ExperimentError("a bundle the proposal names is not stored")
@@ -172,7 +172,7 @@ class ExperimentRunner:
 
     def _record_dataset(self, version: str, cases: int) -> None:
         table = TABLES["dataset_manifests"]
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             connection.execute(insert(table).prefix_with("OR IGNORE").values(
                 dataset_version=version, name=DATASET, created_at_us=self._clock(),
                 manifest_json=json.dumps({"file": DATASET, "cases": cases, "evaluator": EVALUATOR_VERSION})))
@@ -217,7 +217,7 @@ class ExperimentRunner:
 
     def history(self, proposal_id: str, limit: int = 16) -> tuple[ExperimentRun, ...]:
         table = TABLES["experiment_runs"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             rows = connection.execute(select(table.c.experiment_id, table.c.record_sealed)
                                       .where(table.c.proposal_id == proposal_id)
                                       .order_by(table.c.started_at_us.desc()).limit(limit)).all()

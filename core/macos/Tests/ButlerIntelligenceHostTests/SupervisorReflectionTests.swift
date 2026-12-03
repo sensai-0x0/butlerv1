@@ -163,3 +163,48 @@ struct SupervisorReflectionIntegrationTests {
         #expect(await handle.waitForExit() == 0)
     }
 }
+
+/// Known gaps after S9: Butler caps the Supervisor's model calls itself, whatever the Supervisor counts.
+@Suite struct SupervisorCallBudgetTests {
+    final class Clock: @unchecked Sendable {
+        var date = Date(timeIntervalSince1970: 1_796_000_000)
+    }
+
+    @Test func capsCallsPerUTCDayAndResetsAtMidnight() async {
+        let clock = Clock()
+        let budget = SupervisorCallBudget(limit: 2, now: { clock.date })
+        let first = await budget.spend(), second = await budget.spend(), third = await budget.spend()
+        #expect(first && second && !third)
+        clock.date += 86_400
+        let nextDay = await budget.spend(), spent = await budget.spentToday
+        #expect(nextDay && spent == 1)
+    }
+
+    @Test func theCountSurvivesARelaunch() async throws {
+        let suite = "butler.test.budget.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let clock = Clock()
+        _ = await SupervisorCallBudget(limit: 1, persistence: .suite(suite), now: { clock.date }).spend()
+        let again = await SupervisorCallBudget(limit: 1, persistence: .suite(suite), now: { clock.date }).spend()
+        #expect(!again)
+    }
+
+    @Test func theCapMatchesThePinnedPolicy() throws {
+        let policy = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../docs/supervisor/policy.json").standardizedFileURL
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: policy)) as? [String: Any]
+        let budgets = json?["budgets"] as? [String: Any]
+        #expect(budgets?["superviseCallsPerDay"] as? Int == SupervisorCallBudget.callsPerDay)
+    }
+
+    @Test func anExhaustedBudgetIsRefusedBeforeTheRuntimeIsAsked() async {
+        let budget = SupervisorCallBudget(limit: 0)
+        let handler = SupervisorHostHandler(connection: { throw RuntimeHostError.protocolViolation("must not be called") },
+                                            budget: budget)
+        let result = await handler.handle(method: "host.model.generate", params: [
+            "profile": .string("supervise.reflect"), "evidence": .object([:]), "response_schema": .object([:]),
+        ])
+        guard case .failure(let error) = result else { Issue.record("expected a refusal"); return }
+        #expect(error.code == .budgetExhausted && error.retryable)
+    }
+}

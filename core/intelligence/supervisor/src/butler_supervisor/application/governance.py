@@ -20,6 +20,8 @@ from butler_supervisor.application.bundles import baseline
 from butler_supervisor.application.experiments import ExperimentRunner
 from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.application.proposals import NO_EXPERIMENT_CLASSES, ProposalBook, transition
+from butler_supervisor.application.scope import scope_problem
+from butler_supervisor.domain.bundles import BehaviourBundle, load_canonical
 from butler_supervisor.domain.governance import ApprovalDecision, DeploymentRecord, signing_key_id
 from butler_supervisor.domain.proposals import ImprovementProposal
 from butler_supervisor.storage.clock import Clock, from_us, system_clock, to_us
@@ -62,6 +64,37 @@ def approval_problem(approval: ApprovalDecision, proposal: ImprovementProposal, 
     return None
 
 
+def deployments(store: Store) -> list[DeploymentRecord]:
+    table = TABLES["deployment_records"]
+    with store.connect() as connection:
+        rows = connection.execute(select(table.c.record_json).order_by(table.c.deployed_at_us)).scalars().all()
+    return [DeploymentRecord.model_validate_json(r) for r in rows]
+
+
+def active_bundle(store: Store) -> BehaviourBundle:
+    """The bundle Butler runs now, by the deployments it recorded: the built-in default until the first promotion.
+    Candidates start from it, so a second change builds on the first instead of silently undoing it."""
+    records = deployments(store)
+    if not records:
+        return baseline()
+    version = records[-1].deployed_version
+    table = TABLES["bundle_versions"]
+    with store.connect() as connection:
+        raw = connection.execute(select(table.c.canonical).where(table.c.bundle_version == version)).scalar()
+    if raw is None:
+        raise LookupError(version)
+    return load_canonical(bytes(raw), version)
+
+
+def promotion_under_watch(store: Store) -> bool:
+    """A promotion is still being monitored: its guardrail verdict is not in yet."""
+    records = deployments(store)
+    if not records or records[-1].action != "promote" or records[-1].proposal_id is None:
+        return False
+    proposal = ProposalBook(store, RecordStore(store)).latest(records[-1].proposal_id)
+    return proposal is not None and proposal.status == "monitoring"
+
+
 class Governance:
     def __init__(self, store: Store, policy: SupervisorPolicy, public_key: bytes, clock: Clock = system_clock) -> None:
         self._store = store
@@ -75,7 +108,7 @@ class Governance:
 
     def approval(self, approval_id: str) -> ApprovalDecision | None:
         table = TABLES["approval_decisions"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             raw = connection.execute(select(table.c.record_json).where(table.c.approval_id == approval_id)).scalar()
         return None if raw is None else ApprovalDecision.model_validate_json(raw)
 
@@ -85,12 +118,15 @@ class Governance:
             raise LookupError(approval.proposal_id)
         if self.approval(approval.approval_id) is not None:
             return proposal  # delivered twice: already recorded
+        if approval.workspace_id != self._store.workspace_id:
+            raise GovernanceError("the decision is not for this workspace")
         problem = approval_problem(approval, proposal, self._key, self._clock(),
                                    self._policy.approval_ttl_hours(proposal.approval_class))
         if problem is not None:
             raise GovernanceError(problem)
-        self._records.add_approval(approval)
-        return self.proposals.save(self.proposals_transition(proposal, DECISION_STATUS[approval.decision]))
+        with self._store.unit_of_work():  # the decision and the move it authorises commit together
+            self._records.add_approval(approval)
+            return self.proposals.save(self.proposals_transition(proposal, DECISION_STATUS[approval.decision]))
 
     def proposals_transition(self, proposal: ImprovementProposal, to: str,
                              actor: str = "person") -> ImprovementProposal:
@@ -101,10 +137,7 @@ class Governance:
     # --- deployments -----------------------------------------------------------------------------------------
 
     def deployments(self) -> list[DeploymentRecord]:
-        table = TABLES["deployment_records"]
-        with self._store.engine.connect() as connection:
-            rows = connection.execute(select(table.c.record_json).order_by(table.c.deployed_at_us)).scalars().all()
-        return [DeploymentRecord.model_validate_json(r) for r in rows]
+        return deployments(self._store)
 
     def active_version(self) -> str:
         records = self.deployments()
@@ -119,11 +152,17 @@ class Governance:
 
     def bundle_bytes(self, version: str) -> bytes:
         table = TABLES["bundle_versions"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             raw = connection.execute(select(table.c.canonical).where(table.c.bundle_version == version)).scalar()
         if raw is None:
             raise LookupError(version)
         return bytes(raw)
+
+    def _bundle(self, version: str) -> BehaviourBundle:
+        try:
+            return load_canonical(self.bundle_bytes(version), version)
+        except LookupError as error:
+            raise GovernanceError("a bundle the promotion names is unknown") from error
 
     def _passed_experiment(self, proposal: ImprovementProposal) -> bool:
         runs = ExperimentRunner(self._store, self._records, clock=self._clock).history(proposal.proposal_id)
@@ -150,6 +189,10 @@ class Governance:
             raise GovernanceError("the deployed bundle is not the approved candidate")
         if record.previous_version != self.active_version() or record.rollback_target != record.previous_version:
             raise GovernanceError("the promotion does not start from the active bundle")
+        problem = scope_problem(proposal.approval_class, self._bundle(record.previous_version),
+                                self._bundle(record.deployed_version), self._policy.refused_change_areas)
+        if problem is not None:
+            raise GovernanceError(problem)
         return proposal
 
     def _check_rollback(self, record: DeploymentRecord) -> ImprovementProposal | None:
@@ -173,16 +216,17 @@ class Governance:
             raise GovernanceError("the deployment belongs to another workspace")
         if any(d.deployment_id == record.deployment_id for d in self.deployments()):
             return self.proposals.latest(record.proposal_id or "") if record.proposal_id else None
-        if record.action == "promote":
-            proposal = self._check_promotion(record)
+        with self._store.unit_of_work():  # the deployment and the proposal's moves commit together
+            if record.action == "promote":
+                proposal = self._check_promotion(record)
+                self._require_bundles(record)
+                self._records.add_deployment(record)
+                for step in ("staged", "promoted", "monitoring"):
+                    proposal = self.proposals.save(self.proposals_transition(proposal, step))
+                return proposal
+            proposal = self._check_rollback(record)
             self._require_bundles(record)
             self._records.add_deployment(record)
-            for step in ("staged", "promoted", "monitoring"):
-                proposal = self.proposals.save(self.proposals_transition(proposal, step))
+            if proposal is not None and proposal.status == "monitoring":
+                return self.proposals.save(self.proposals_transition(proposal, "rolled_back"))
             return proposal
-        proposal = self._check_rollback(record)
-        self._require_bundles(record)
-        self._records.add_deployment(record)
-        if proposal is not None and proposal.status == "monitoring":
-            return self.proposals.save(self.proposals_transition(proposal, "rolled_back"))
-        return proposal

@@ -126,7 +126,9 @@ def test_approval_signing_payload_excludes_signature_and_is_canonical() -> None:
     approval = ApprovalDecision.model_validate(f.approval())
     payload = approval.signing_payload()
     assert b"signature\"" not in payload and payload == canonical_json(
-        approval.model_dump(mode="json", exclude={"signature"})).encode()
+        approval.model_dump(mode="json", exclude={"signature", "workspace_id"})).encode()
+    bound = approval.model_copy(update={"workspace_id": "ws-local"})
+    assert bound.signing_payload() != payload and b'"workspace_id":"ws-local"' in bound.signing_payload()
     with pytest.raises(ValidationError, match="expires_at"):
         ApprovalDecision.model_validate(f.approval(expires_at=f.T0))
 

@@ -69,7 +69,7 @@ def _approval(store: Store, proposal: ImprovementProposal) -> ApprovalDecision |
     query = (select(table.c.record_json)
              .where(table.c.proposal_id == proposal.proposal_id, table.c.proposal_version == proposal.version)
              .order_by(table.c.decided_at_us.desc()).limit(1))
-    with store.engine.connect() as connection:
+    with store.connect() as connection:
         row = connection.execute(query).scalar()
     return None if row is None else ApprovalDecision.model_validate(json.loads(row))
 
@@ -149,14 +149,15 @@ class MemoryChanges:
             reason = self._check_memory(proposal, plan)
         if reason is not None:
             return self._refuse(proposal_id, reason)
-        self._write(proposal, plan, approval)
+        with self._store.unit_of_work():  # every revision, link and the audit entry commit together
+            self._write(proposal, plan, approval)
         return ApplyResult(proposal_id, True, "applied")
 
     def _already_applied(self, proposal_id: str) -> bool:
         table = TABLES["audit_events"]
         query = select(table.c.audit_id).where(table.c.action == "memory.lifecycle.applied",
                                                table.c.target_id == proposal_id).limit(1)
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             return connection.execute(query).first() is not None
 
     def _check_memory(self, proposal: ImprovementProposal, plan: _Plan) -> str | None:
@@ -182,7 +183,7 @@ class MemoryChanges:
         return None
 
     def _refuse(self, proposal_id: str, reason: str) -> ApplyResult:
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             self._audit.append(connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR,
                                action="memory.lifecycle.refused", target_type="improvement_proposals",
                                target_id=proposal_id, correlation_id=proposal_id, outcome="denied", reason=reason)
@@ -228,7 +229,7 @@ class MemoryChanges:
                 update["expires_at"] = from_us(now + HYPOTHESIS_TTL_US)  # hypotheses always carry an expiry
             revision = SupervisorMemoryRecord.model_validate(current.model_copy(update=update).model_dump())
             self._records.save(revision, correlation_id=proposal.proposal_id)
-        with self._store.engine.begin() as connection:
+        with self._store.begin() as connection:
             self._audit.append(connection, actor_id="supervisor", actor_type=ActorType.SUPERVISOR,
                                action="memory.lifecycle.applied", target_type="improvement_proposals",
                                target_id=proposal.proposal_id, correlation_id=approval.approval_id,

@@ -41,6 +41,72 @@ public enum SupervisorCandidateCheck {
         guard JSONValue.object(document) == shipped else { throw Problem.notTheShownChange }
     }
 
+    // MARK: Scope (mirrors `butler_supervisor.application.scope`)
+
+    /// The bundle areas each approval class may change (AUTHORITY.md). `profiles.tier` is an existing profile's tier.
+    static let classAreas: [String: Set<String>] = [
+        "bundle.low": ["retrieval_plan", "supervision_defaults"],
+        "bundle.routing": ["profiles.tier", "tiers"],
+        "bundle.prompt_select": ["prompt_versions"],
+    ]
+    static let supervisionOrder = ["none": 0, "reflect": 1, "card": 2]
+
+    /// Nil when `candidate` changes only what `approvalClass` may change, otherwise why not. Guardrails, the
+    /// Supervisor's own `supervise.*` profiles, output-token limits and adding or removing profiles are never in a
+    /// change; supervision may rise, never fall; a tier may name only models the running bundle already uses
+    /// (the runtime accepts only shipped models, so these are shipped).
+    public static func scopeProblem(approvalClass: String, baseline: Data, candidate: Data) -> String? {
+        guard let allowed = classAreas[approvalClass] else { return "not a bundle change" }
+        guard case .object(let before)? = try? JSONDecoder().decode(JSONValue.self, from: baseline),
+              case .object(let after)? = try? JSONDecoder().decode(JSONValue.self, from: candidate)
+        else { return "unreadable bundle" }
+        var areas = Set<String>()
+        for key in Set(before.keys).union(after.keys) where key != "parent_version" && before[key] != after[key] {
+            guard key == "profiles" else { areas.insert(key); continue }
+            guard case .object(let old)? = before[key], case .object(let new)? = after[key],
+                  Set(old.keys) == Set(new.keys) else { return "profiles added or removed" }
+            for (name, spec) in old where new[name] != spec {
+                if name.hasPrefix("supervise.") { return "the Supervisor's own profiles" }
+                guard case .object(let o) = spec, case .object(let n)? = new[name],
+                      o["max_output_tokens"] == n["max_output_tokens"] else { return "output-token limits" }
+                areas.insert("profiles.tier")
+            }
+        }
+        if areas.contains("guardrails") { return "guardrails" }
+        if !areas.isSubset(of: allowed) { return "outside \(approvalClass)" }
+        if areas.contains("supervision_defaults"), lowersSupervision(before["supervision_defaults"], after["supervision_defaults"]) {
+            return "supervision lowered"
+        }
+        if areas.contains("tiers"), !models(after["tiers"]).isSubset(of: models(before["tiers"])) {
+            return "a model Butler does not already use"
+        }
+        return nil
+    }
+
+    private static func lowersSupervision(_ before: JSONValue?, _ after: JSONValue?) -> Bool {
+        guard case .object(let old)? = before else { return false }
+        guard case .object(let new)? = after else { return !old.isEmpty }
+        return old.contains { key, value in
+            guard case .string(let was) = value, case .string(let now)? = new[key] else { return true }
+            return (supervisionOrder[now] ?? -1) < (supervisionOrder[was] ?? 0)
+        }
+    }
+
+    /// Every {provider, model} pair named anywhere under `value`.
+    private static func models(_ value: JSONValue?) -> Set<String> {
+        switch value {
+        case .object(let object)?:
+            if case .string(let provider)? = object["provider"], case .string(let model)? = object["model"] {
+                return ["\(provider)/\(model)"]
+            }
+            return object.values.reduce(into: Set<String>()) { $0.formUnion(models($1)) }
+        case .array(let items)?:
+            return items.reduce(into: Set<String>()) { $0.formUnion(models($1)) }
+        default:
+            return []
+        }
+    }
+
     static func apply(_ change: SupervisorProposalDetail.Change, to document: [String: JSONValue]) throws -> [String: JSONValue] {
         let segments = change.path.split(separator: "/", omittingEmptySubsequences: false).dropFirst().map(String.init)
         guard change.path.hasPrefix("/"), !segments.isEmpty, segments.allSatisfy({ !$0.isEmpty }) else {

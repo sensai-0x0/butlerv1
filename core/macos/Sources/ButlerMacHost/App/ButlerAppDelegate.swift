@@ -221,7 +221,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
                 throw RuntimeHostError.protocolViolation("Butler is shutting down")
             }
             return try await runtime.connection()
-        })
+        }, budget: SupervisorCallBudget(persistence: .standard))
         return { method, params in await handler.handle(method: method, params: params) }
     }
 

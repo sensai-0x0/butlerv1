@@ -5,10 +5,13 @@ from __future__ import annotations
 import base64
 import os
 import stat
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, event, select, text
+from sqlalchemy import Connection, Engine, create_engine, event, select, text
 
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.crypto import KEY_CHECK_PLAINTEXT, KEY_CHECK_PURPOSE, Sealer, SealError
@@ -25,6 +28,11 @@ PRAGMAS = (
 )
 
 
+# The open unit of work, if any: (engine, connection). Writes and reads made through `Store.begin` /
+# `Store.connect` while it is open join it, so a multi-record change commits or rolls back as one.
+_UNIT: ContextVar[tuple[Engine, Connection] | None] = ContextVar("supervisor_unit_of_work", default=None)
+
+
 class StoreError(Exception):
     """The store is unusable: wrong permissions, failed integrity check, wrong key or wrong workspace."""
 
@@ -38,6 +46,45 @@ class Store:
 
     def close(self) -> None:
         self.engine.dispose()
+
+    def _ambient(self) -> Connection | None:
+        unit = _UNIT.get()
+        return unit[1] if unit is not None and unit[0] is self.engine else None
+
+    @contextmanager
+    def begin(self) -> Iterator[Connection]:
+        """A write transaction, or the open unit of work's connection (which commits when the unit does)."""
+        ambient = self._ambient()
+        if ambient is not None:
+            yield ambient
+            return
+        with self.engine.begin() as connection:
+            yield connection
+
+    @contextmanager
+    def connect(self) -> Iterator[Connection]:
+        """A read connection; inside a unit of work, its connection, so reads see the unit's own writes."""
+        ambient = self._ambient()
+        if ambient is not None:
+            yield ambient
+            return
+        with self.engine.connect() as connection:
+            yield connection
+
+    @contextmanager
+    def unit_of_work(self) -> Iterator[Connection]:
+        """Everything written inside commits together or not at all (a crash leaves no half-made change).
+        Nested units join the outer one."""
+        ambient = self._ambient()
+        if ambient is not None:
+            yield ambient
+            return
+        with self.engine.begin() as connection:
+            token = _UNIT.set((self.engine, connection))
+            try:
+                yield connection
+            finally:
+                _UNIT.reset(token)
 
 
 def _private_directory(directory: Path) -> None:
@@ -81,6 +128,7 @@ def open_store(directory: Path, key: bytes, workspace_id: str) -> Store:
         with engine.connect() as connection:
             if connection.exec_driver_sql("PRAGMA integrity_check").scalar() != "ok":
                 raise StoreError("integrity check failed")
+        _refuse_newer(engine)
         migrator.upgrade(engine)
     finally:
         os.umask(previous)
@@ -88,6 +136,14 @@ def open_store(directory: Path, key: bytes, workspace_id: str) -> Store:
     sealer = Sealer(key)
     _bind_identity(engine, sealer, workspace_id)
     return Store(engine, sealer, workspace_id, path)
+
+
+def _refuse_newer(engine: Engine) -> None:
+    current = migrator.current(engine)
+    if current is not None and not migrator.known(engine, current):
+        engine.dispose()
+        raise StoreError(f"the store was updated by a newer Supervisor (schema {current[:32]}); "
+                         "update Butler to open it, the store has not been changed")
 
 
 def open_existing_store(directory: Path, key: bytes) -> Store:
@@ -101,6 +157,7 @@ def open_existing_store(directory: Path, key: bytes) -> Store:
         if connection.exec_driver_sql("PRAGMA integrity_check").scalar() != "ok":
             raise StoreError("integrity check failed")
         rows = {k: v for k, v in connection.execute(select(TABLES["store_meta"].c.key, TABLES["store_meta"].c.value))}
+    _refuse_newer(engine)
     sealer = Sealer(key)
     if "key_check" not in rows or "workspace_id" not in rows:
         raise StoreError("the store has no identity yet")

@@ -21,7 +21,7 @@ public enum SupervisorApprovalSigner {
     }
 
     public static func sign(proposal: SupervisorProposalDetail, decision: String, rationale: String, decidedAt: Date,
-                            ttlHours: Int, authentication: SupervisorAuthReference,
+                            ttlHours: Int, authentication: SupervisorAuthReference, workspaceID: String,
                             privateKey: Curve25519.Signing.PrivateKey) throws -> SupervisorApprovalDecision {
         let publicKey = privateKey.publicKey.rawRepresentation
         var approval = SupervisorApprovalDecision(
@@ -31,7 +31,7 @@ public enum SupervisorApprovalSigner {
             rationale: String(rationale.precomposedStringWithCanonicalMapping.prefix(1000)), decidedAt: timestamp(decidedAt),
             expiresAt: timestamp(decidedAt.addingTimeInterval(TimeInterval(ttlHours) * 3600)),
             authenticationReference: authentication.rawValue,
-            signingKeyId: SupervisorApprovalKey.keyID(publicKey: publicKey), signature: "")
+            signingKeyId: SupervisorApprovalKey.keyID(publicKey: publicKey), signature: "", workspaceId: workspaceID)
         approval.signature = try privateKey.signature(for: approval.signingPayload()).base64EncodedString()
         return approval
     }

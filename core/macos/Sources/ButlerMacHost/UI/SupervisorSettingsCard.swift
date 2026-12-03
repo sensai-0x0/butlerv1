@@ -16,6 +16,15 @@ struct SupervisorSettingsCard: View {
         }
     }
 
+    /// What the chosen mode lets the Supervisor do, in plain words (S9 UX review).
+    nonisolated static func explanation(_ autonomy: SupervisorController.Autonomy) -> String {
+        switch autonomy {
+        case .reflect: ButlerCopy.supervisorModeReflectDetail
+        case .experiment: ButlerCopy.supervisorModeExperimentDetail
+        case .governed: ButlerCopy.supervisorModeGovernedDetail
+        }
+    }
+
     var body: some View {
         ButlerCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s3) {
@@ -37,6 +46,11 @@ struct SupervisorSettingsCard: View {
                     Text(ButlerCopy.supervisorModeGoverned).tag(SupervisorController.Autonomy.governed)
                 }
                 .disabled(!supervisor.enabled)
+                Text(Self.explanation(supervisor.autonomy))
+                    .font(ButlerStyle.caption)
+                    .foregroundStyle(ButlerStyle.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(Self.explanation(supervisor.autonomy))
                 Text(statusText)
                     .font(ButlerStyle.caption)
                     .foregroundStyle(ButlerStyle.textSecondary)

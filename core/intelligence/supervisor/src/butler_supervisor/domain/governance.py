@@ -40,6 +40,9 @@ class ApprovalDecision(StrictModel):
     authentication_reference: Literal["local_authentication:biometry", "local_authentication:password", "test_stub"]
     signing_key_id: Sha256 = Field(description="Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key.")
     signature: Annotated[str, Field(pattern=ED25519_SIGNATURE_PATTERN)]
+    workspace_id: Workspace | None = Field(
+        default=None, description="The workspace the decision is for, inside the signature. Required on every new "
+                                  "decision; absent only on decisions recorded before it was bound.")
 
     @model_validator(mode="after")
     def _expiry_after_decision(self) -> ApprovalDecision:
@@ -48,8 +51,10 @@ class ApprovalDecision(StrictModel):
         return self
 
     def signing_payload(self) -> bytes:
-        """Exactly what Butler.app signs: every field except the signature itself."""
-        return canonical_json(self.model_dump(mode="json", exclude={"signature"})).encode("utf-8")
+        """Exactly what Butler.app signs: every field except the signature itself (an absent workspace is left out,
+        as Swift's encoder leaves out a nil, so decisions signed before it was bound still verify)."""
+        exclude = {"signature"} | ({"workspace_id"} if self.workspace_id is None else set())
+        return canonical_json(self.model_dump(mode="json", exclude=exclude)).encode("utf-8")
 
 
 class DeploymentRecord(StrictModel):

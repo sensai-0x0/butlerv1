@@ -71,7 +71,7 @@ class Reflector:
 
     def last_reflection(self, session_id: str) -> tuple[str, int] | None:
         table = TABLES["reflections"]
-        with self._store.engine.connect() as connection:
+        with self._store.connect() as connection:
             row = connection.execute(select(table.c.reflection_id, table.c.created_at_us)
                                      .where(table.c.scope_id == session_id)
                                      .order_by(table.c.created_at_us.desc()).limit(1)).first()
@@ -122,10 +122,11 @@ class Reflector:
             workspace_id=self._store.workspace_id, created_at=now,
             generator_version=versions["generator"], inspected_versions=versions, evidence=evidence,
             status="accepted", **{name: tuple(items)[:MAX_CLAIMS] for name, items in claims.items()})
-        self._records.save(reflection, correlation_id=session_id)
-        book = FindingBook(self._store, self._records)
-        findings = tuple(f for c in checks if (f := book.record(c, reflection_id, bundle.events, versions, now)))
-        self._records.save(_episodic_memory(reflection, findings), correlation_id=session_id)
+        with self._store.unit_of_work():  # the reflection, its findings and its episode commit together
+            self._records.save(reflection, correlation_id=session_id)
+            book = FindingBook(self._store, self._records)
+            findings = tuple(f for c in checks if (f := book.record(c, reflection_id, bundle.events, versions, now)))
+            self._records.save(_episodic_memory(reflection, findings), correlation_id=session_id)
         proposals = Improver(self._store, self._policy, self._mode, self._clock).after_reflection(findings)
         return ReflectionOutcome(ReflectResult(reflection_id=reflection_id), reflection, findings, grounded, checks,
                                  proposals)

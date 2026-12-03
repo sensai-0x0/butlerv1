@@ -48,7 +48,7 @@ def sign(proposal: ImprovementProposal, decision: str = "approved", *, key: Ed25
             "diff_hash": proposal.proposed_diff_hash, "reviewer_id": "person:local", "reviewer_role": "owner",
             "decision": decision, "rationale": "Looks right.", "decided_at": decided,
             "expires_at": decided + timedelta(hours=hours), "authentication_reference": "test_stub",
-            "signing_key_id": signing_key_id(public), "signature": "A" * 86 + "=="} | overrides
+            "signing_key_id": signing_key_id(public), "signature": "A" * 86 + "==", "workspace_id": "ws-local"} | overrides
     unsigned = ApprovalDecision.model_validate(body)
     signature = base64.b64encode(key.sign(unsigned.signing_payload())).decode()
     return unsigned.model_copy(update={"signature": signature})
@@ -102,9 +102,16 @@ def test_tampering_and_other_decisions(store: Store, waiting: ImprovementProposa
     forged = sign(waiting).model_copy(update={"rationale": "changed after signing"})
     with pytest.raises(GovernanceError, match="does not verify"):
         governance.record_approval(forged)
-    assert governance.record_approval(sign(waiting, "changes_requested")).status == "proposed"
+    reopened = governance.record_approval(sign(waiting, "changes_requested"))
+    assert reopened.status == "proposed" and reopened.version == waiting.version + 1  # a new round, a new version
+    with pytest.raises(GovernanceError, match="not about this version"):
+        governance.record_approval(sign(waiting, "rejected"))  # a decision on the old round no longer counts
     with pytest.raises(GovernanceError, match="not waiting for a decision"):
-        governance.record_approval(sign(waiting, "rejected"))
+        governance.record_approval(sign(reopened, "rejected"))
+    with pytest.raises(GovernanceError, match="not for this workspace"):
+        governance.record_approval(sign(reopened, workspace_id="ws-other"))
+    with pytest.raises(GovernanceError, match="not for this workspace"):
+        governance.record_approval(sign(reopened, workspace_id=None))  # every new decision names its workspace
     with pytest.raises(LookupError):
         governance.record_approval(sign(waiting.model_copy(update={"proposal_id": "prp-missing"})))
 
