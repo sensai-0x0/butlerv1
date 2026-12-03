@@ -10,10 +10,12 @@ import argparse
 import getpass
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from .application import HookContext, Workspace
 from .application.consolidate_phase import consolidate
+from .application.export_ocel import export_ocel
 from .application.record_decision import (
     acknowledge,
     current_session,
@@ -117,3 +119,13 @@ def register_phase(add: Add, emit: Emit) -> None:
     p = add("phase-reviews", cmd_phase_reviews, "list phase reviews")
     p.add_argument("--phase")
     p.add_argument("--verbose", action="store_true")
+
+    def cmd_export_ocel(ws: Workspace, args: argparse.Namespace) -> int:
+        since: datetime | None = parse_iso(args.since) if args.since else None
+        destination = Path(args.path).expanduser()
+        emit({"path": str(destination), "counts": export_ocel(ws, destination, since=since)}, args.json)
+        return 0
+
+    p = add("export-ocel", cmd_export_ocel, "write episodes as an OCEL 2.0 SQLite file for process mining")
+    p.add_argument("path", help="destination file, e.g. engineering.ocel.sqlite (replaced if it exists)")
+    p.add_argument("--since", help="ISO-8601 start (default: everything retained)")

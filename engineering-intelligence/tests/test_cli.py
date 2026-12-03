@@ -213,3 +213,10 @@ def test_hypothesis_commands(capsys: pytest.CaptureFixture[str]) -> None:
     assert [n["kind"] for n in notes] == ["status", "result", "status"] and notes[0]["by"] == "agent:cli"
     code, _ = run_json(capsys, "hypothesis", "refute", cid, "--reason", "too late now")
     assert code == cli.EXIT_ERROR  # supported -> refuted needs a new investigation first
+
+
+def test_export_ocel_command(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    run_json(capsys, *PROPOSE)
+    code, result = run_json(capsys, "export-ocel", str(tmp_path / "out" / "log.ocel.sqlite"))
+    assert code == 0 and result["counts"]["event"] == 0  # no episodes yet: a valid, empty log
+    assert (tmp_path / "out" / "log.ocel.sqlite").is_file()
