@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "butler-local",
+  "description": "Local plugins developed in the Butler repository.",
+  "owner": {
+    "name": "Metacogna"
+  },
+  "plugins": [
+    {
+      "name": "sensai-osint",
+      "source": "./sensai-osint",
+      "description": "Governed, compounding OSINT investigations of named entities with an ethics hook.",
+      "version": "0.1.0"
+    }
+  ]
+}

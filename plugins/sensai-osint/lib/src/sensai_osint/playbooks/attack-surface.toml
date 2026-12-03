@@ -1,0 +1,11 @@
+name = "attack-surface"
+summary = "An organisation's internet-facing footprint: domains, subdomains, lookalikes, hosts and exposed services. Active scanning only for in-scope targets you approve."
+subjects = ["infrastructure", "organisation"]
+
+[[stages]]
+skill = "osint-infrastructure"
+max_steps = 40
+
+[[stages]]
+skill = "osint-pivot"
+max_steps = 30
