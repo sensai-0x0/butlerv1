@@ -14,3 +14,39 @@ Ground rules once code exists:
 - `epistemic_status` is required on every finding and memory row.
 - Only `butler_supervisor → butler_runtime` imports are allowed. Never import `butler_intelligence`.
 - Use bun for any JavaScript and uv for Python. Tests are deterministic: use an injected clock and the fake provider, with no network.
+
+## The Supervisor's role in Butler's memory
+
+Butler has three memory domains. They share the six memory types (`.agents/memory/butlers-memory.md`) but never share storage, code paths or authority.
+
+| Domain | Store | Who writes | Who approves |
+|---|---|---|---|
+| Product memory | Butler.app `EncryptedStore` | Swift `ButlerCore` | the person, in the app |
+| Engineering memory | PostgreSQL `butler_intel` (ADR-0011) | coding agents propose via `butler-intel` | a named human reviewer |
+| **Supervisor memory** | `supervisor.sqlite`, owned by `butler_supervisor` (ADR-0020, ADR-0023) | the Supervisor | the person, through Swift with Touch ID |
+
+**Boundaries**
+- The Supervisor receives shape-only events. It never reads product memory and never reads or writes engineering memory: no `butler_intelligence` import and no `butler_intel` connection.
+- Its memory is supervisory only: events, findings, reflections, investigation checkpoints, proposed behaviour bundles, and read-only mirrors of the charter and policy.
+- It changes Butler only through behaviour bundles that Swift promotes after Touch ID (ADR-0022). Nothing it writes becomes product behaviour or engineering knowledge on its own.
+
+**The six types in `supervisor.sqlite`** (`domain/memory.py`)
+
+| Type | Holds | Rule (enforced in `SupervisorMemoryRecord`) |
+|---|---|---|
+| episodic | events and reflections | needs evidence |
+| hypothesis | unverified findings and proposals | needs evidence and must expire |
+| semantic | substantiated or verified findings | never `hypothesis` or `decision` |
+| procedural | promoted bundles, investigation playbooks | needs evidence |
+| normative | charter and policy, read-only mirrors of human-owned files | only `decision`, only from a policy source |
+| task_state | investigation checkpoints | needs evidence |
+
+On every type, `decision` is reserved for normative mirrors, and `verified` requires independent evidence (model output never counts).
+
+**Hypothesis lifecycle.** This is the same discipline as engineering memory, with Supervisor labels:
+1. **Open.** A finding is recorded as `hypothesis`, with evidence refs, a confidence rationale and an expiry.
+2. **Investigating.** The Supervisor tests it against later events and experiments. It records task-state checkpoints and never edits the original row.
+3. **Supported or refuted.** A new row supersedes the old one: `inferred`, or `verified` once independent evidence exists, or a refutation. History is append-and-supersede, never update or delete.
+4. **Promoted or rejected.** Only a person decides, in Swift with Touch ID (`AUTHORITY.md`, `memory.lifecycle`). An unpromoted hypothesis expires and is never presented as fact.
+
+**Engineering lessons about the Supervisor.** A pitfall found while building it belongs in engineering memory. The coding agent proposes it with `butler-intel propose`, or `--agent <specialist>` for specialist-only detail, under human review. The Supervisor runtime never writes those lessons itself.
