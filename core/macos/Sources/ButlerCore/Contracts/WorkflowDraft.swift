@@ -1,6 +1,6 @@
 import Foundation
 
-/// Swift mirror of `shared/schemas/WorkflowDraft.schema.json`: the `workflow_draft` payload
+/// Swift mirror of `shared/bridge/payloads/WorkflowDraft.schema.json`: the `workflow_draft` payload
 /// Chrome sends when the user saves a Building-mode recording. Decoding is strict so it
 /// matches the schema: unknown keys are rejected and `path` must be present (it may be null).
 public struct WorkflowDraft: Codable, Equatable, Identifiable, Sendable {
@@ -110,7 +110,7 @@ public struct BrowserStep: Codable, Equatable, Sendable {
     }
 }
 
-/// Swift mirror of `shared/schemas/WorkflowDraftAck.schema.json`.
+/// Swift mirror of `shared/bridge/payloads/WorkflowDraftAck.schema.json`.
 public struct WorkflowDraftAck: Codable, Equatable, Sendable {
     public enum Status: String, Codable, Sendable { case accepted, rejected }
 

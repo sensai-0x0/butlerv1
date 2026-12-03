@@ -55,12 +55,12 @@ describe('toDraftPayload', () => {
 });
 
 describe('MacSync outbox', () => {
-  function harness() {
+  function harness(drafts: readonly Draft[] = [draft]) {
     const sent: string[] = [];
     const store = {
       markDraftSynced: vi.fn(),
       markDraftRejected: vi.fn(),
-      unsyncedDrafts: () => [draft],
+      unsyncedDrafts: () => drafts,
     } as unknown as Store;
     const bridge = {
       status: 'connected',
@@ -92,6 +92,14 @@ describe('MacSync outbox', () => {
     expect(store.markDraftRejected).not.toHaveBeenCalled();
     sync.handleAck({ draftId: 'd1', status: 'rejected', reason: 'invalid_payload' });
     expect(store.markDraftRejected).toHaveBeenCalledWith('d1');
+  });
+
+  it('retires a draft that can never satisfy the contract instead of resending it forever', () => {
+    const broken: Draft = { ...draft, id: 'd2', name: '' };
+    const { sync, store, sent } = harness([broken, draft]);
+    sync.onConnected();
+    expect(store.markDraftRejected).toHaveBeenCalledWith('d2');
+    expect(sent).toEqual(['workflow_draft', 'activity_sync']);
   });
 
   it('ignores a malformed acknowledgement', () => {
