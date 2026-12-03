@@ -20,6 +20,7 @@ from __future__ import annotations
 from typing import Any
 
 from butler_supervisor.application.budget import ModelBudget
+from butler_supervisor.application.bundles import baseline
 from butler_supervisor.application.reflect import HostCallError
 from butler_supervisor.domain.amendments import (
     EDIT_SCHEMA,
@@ -28,13 +29,13 @@ from butler_supervisor.domain.amendments import (
     AmendmentStatus,
     JudgeVerdict,
     MemoryAmendment,
+    amendment_content_id,
     parse_edit,
     parse_verdicts,
 )
 from butler_supervisor.domain.lifecycle import MemoryLifecycle
 from butler_supervisor.domain.links import LinkRelation, MemoryLink, NodeType
 from butler_supervisor.domain.memory import MemoryType, SupervisorMemoryRecord
-from butler_supervisor.domain.primitives import sha256_hex
 from butler_supervisor.domain.proposals import ChangeOp
 from butler_supervisor.maintenance.maintain import LoopContext
 from butler_supervisor.maintenance.phase import GONE, Row, _draft, _set, amendment_proposal_id
@@ -44,7 +45,12 @@ from butler_supervisor.storage.clock import from_us, to_us
 
 JUDGE_PROFILE = "supervise.memory_judge"  # deep tier: Opus 5.5, high effort
 EDIT_PROFILE = "supervise.memory_edit"  # pinned: Sonnet 5.5
-PROMPT_VERSION = "supervise-v1"
+def prompt_version() -> str:
+    """The judge and editor prompts in the shipped bundle, e.g. "memoryjudge-v1+memoryedit-v1"."""
+    versions = baseline().prompt_versions
+    return f"{versions['memoryjudge']}+{versions['memoryedit']}"
+
+
 MAX_REVIEW = 20  # memories per judge call
 MAX_EDITS = 3  # editor calls per epoch
 PERMISSIONS = ("model_call", "write_supervisor_memory", "create_proposals")
@@ -146,8 +152,17 @@ class _Agent:
                              correlation_id=self.ctx.run_id)
         self.counts["withdrawn"] += 1
 
+    def _amended_this_epoch(self, memory_id: str) -> bool:
+        """A live amendment made since the last completed phase run: a rerun after a crash must not stack."""
+        live = (AmendmentStatus.PROPOSED, AmendmentStatus.APPLIED)
+        return any(a.status in live and (self.ctx.since_us is None or to_us(a.created_at) > self.ctx.since_us)
+                   for a in self.amendments.for_memory(memory_id))
+
     def _amend(self, row: Row, verdict: JudgeVerdict, judge_model: str) -> None:
         record, revision = row
+        if self._amended_this_epoch(record.memory_id):
+            self.counts["already_amended"] = self.counts.get("already_amended", 0) + 1
+            return
         evidence = {"memory": _view(record, self.amendments, self.ctx),
                     "judgement": {"value": verdict.value, "reason": verdict.reason}}
         edited = self.call(EDIT_PROFILE, evidence, EDIT_SCHEMA)
@@ -157,13 +172,14 @@ class _Agent:
             return
         approved = _approved(record, self.ctx)
         amendment = MemoryAmendment(
-            amendment_id="amd-" + sha256_hex(f"{record.memory_id}|{revision}|{self.ctx.run_id}")[:32],
+            amendment_id="amd-pending",  # replaced below by the hash of the content
             workspace_id=self.ctx.store.workspace_id, memory_id=record.memory_id, base_revision=revision,
             title=edit.title, summary=edit.summary, reason=edit.reason, value_before=verdict.value,
             value_after=edit.expected_value,
-            author=AmendmentAuthor(judge_model=judge_model, editor_model=edited[1], prompt_version=PROMPT_VERSION),
+            author=AmendmentAuthor(judge_model=judge_model, editor_model=edited[1], prompt_version=prompt_version()),
             status=AmendmentStatus.PROPOSED if approved else AmendmentStatus.APPLIED,
             created_at=from_us(self.ctx.clock()))
+        amendment = amendment.model_copy(update={"amendment_id": amendment_content_id(amendment)})
         self.amendments.save(amendment, correlation_id=self.ctx.run_id)
         self.ctx.links.add(MemoryLink(relation=LinkRelation.AMENDS, source_type=NodeType.AMENDMENT,
                                       source_id=amendment.amendment_id, target_type=NodeType.MEMORY,

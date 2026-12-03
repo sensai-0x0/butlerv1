@@ -53,7 +53,7 @@ from butler_supervisor.application.proposals import TransitionError
 from butler_supervisor.application.reflect import HostCallError, Reflector
 from butler_supervisor.application.triggers import due_sessions
 from butler_supervisor.domain.reflections import Finding
-from butler_supervisor.maintenance.apply import apply_approved
+from butler_supervisor.maintenance.apply import MEMORY_CLASS, apply_approved
 from butler_supervisor.maintenance.maintain import MemAgentHost, maintain
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.clock import Clock, system_clock
@@ -346,7 +346,8 @@ class SupervisorServer:
     def _memory_apply(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._require()
         request = self._params("supervisor.memory.apply", params)
-        outcome = apply_approved(session.store, request.proposal_id, session.approval_key, clock=self.clock)
+        outcome = apply_approved(session.store, request.proposal_id, session.approval_key, clock=self.clock,
+                                 ttl_hours=self.policy.approval_ttl_hours(MEMORY_CLASS))
         if outcome.applied:
             governance = self._governance()
             proposal = governance.proposals.latest(request.proposal_id)

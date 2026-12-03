@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import select
 
+from butler_supervisor.application.governance import Governance
 from butler_supervisor.application.policy import SupervisorPolicy
 from butler_supervisor.domain.governance import ApprovalDecision, signing_key_id
 from butler_supervisor.domain.links import LinkRelation, NodeType
@@ -172,7 +173,9 @@ class _Scenario:
                   "signing_key_id": signing_key_id(self.public), "signature": "A" * 86 + "=="}
         payload = ApprovalDecision.model_validate(fields).signing_payload()
         fields["signature"] = base64.b64encode(self.private.sign(payload)).decode()
-        self.records.add_approval(ApprovalDecision.model_validate(fields))
+        # as Butler.app does: record the verified decision (the proposal moves to approved), then apply
+        Governance(self.store, SupervisorPolicy(), self.public, self.clock).record_approval(
+            ApprovalDecision.model_validate(fields))
         apply_approved(self.store, proposal.proposal_id, self.public, clock=self.clock)
 
     # --- observations ----------------------------------------------------------------------------------------
