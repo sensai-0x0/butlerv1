@@ -77,6 +77,7 @@ class SupervisorMemoryRecord(StrictModel):
             raise ValueError("verified needs independent evidence")
         if self.lifecycle is not None and self.lifecycle not in allowed_states(kind):
             raise ValueError(f"lifecycle {self.lifecycle.value} is not valid for {kind.value} memory")
-        if self.expires_at is not None and self.expires_at <= self.created_at:
+        expiry_record = self.lifecycle is MemoryLifecycle.EXPIRED  # written after the row's expires_at
+        if self.expires_at is not None and self.expires_at <= self.created_at and not expiry_record:
             raise ValueError("expires_at must be after created_at")
         return self

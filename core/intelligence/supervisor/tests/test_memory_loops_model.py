@@ -78,6 +78,8 @@ def test_lifecycle_moves_and_governance() -> None:
     assert can_move(MemoryType.HYPOTHESIS, L.SUPPORTED, L.PROMOTED)
     assert not can_move(MemoryType.SEMANTIC, L.ACTIVE, L.SUPPORTED)  # hypothesis states are for hypotheses
     assert can_move(MemoryType.SEMANTIC, L.ACTIVE, L.RETIRED)
+    assert can_move(MemoryType.HYPOTHESIS, L.SUPPORTED, L.RETIRED)  # its finding was resolved; governed
+    assert can_move(MemoryType.HYPOTHESIS, L.SUPPORTED, L.INVESTIGATING)  # a resolved pattern fired again
     assert {L.PROMOTED, L.REJECTED, L.RETIRED} <= GOVERNED
     assert {L.REFUTED, L.REJECTED, L.EXPIRED, L.RETIRED, L.SUPERSEDED} <= SEARCH_EXCLUDED
 

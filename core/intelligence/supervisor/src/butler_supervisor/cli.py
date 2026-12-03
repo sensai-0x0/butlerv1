@@ -13,6 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from butler_supervisor.maintenance.maintain import loop_overview, maintain
 from butler_supervisor.ops import backup, doctor, restore
 from butler_supervisor.processlog.export import export_ocel
 from butler_supervisor.storage import migrator
@@ -28,7 +29,7 @@ STORES = {
     "app": (Path.home() / "Library" / "Application Support" / "Butler" / "Supervisor",
             "com.metacogna.butler", "butler.supervisor.store"),
 }
-WRITE_COMMANDS = frozenset({"ingest", "restore", "backup"})  # backup rotates files in Butler's directory
+WRITE_COMMANDS = frozenset({"ingest", "restore", "backup", "maintain"})  # backup rotates files in Butler's directory
 
 
 def read_key(source: str, store: str = "dev") -> bytes:
@@ -65,6 +66,9 @@ def _parser() -> argparse.ArgumentParser:
     ingest.add_argument("file", type=Path)
     export = sub.add_parser("export-ocel", help="write the process log as an OCEL 2.0 SQLite file")
     export.add_argument("destination", type=Path)
+    maintain_cmd = sub.add_parser("maintain", help="prune: governed retention, then the memory loops that are due")
+    maintain_cmd.add_argument("--milestone", action="store_true", help="a milestone was reached: run the phase loop")
+    sub.add_parser("loops", help="recent memory-loop runs and when each loop is next due")
     return parser
 
 
@@ -127,6 +131,10 @@ def _run(args: argparse.Namespace, store, key: bytes) -> int:
             _emit(result.__dict__)
         case "export-ocel":
             _emit({"tables": export_ocel(store.engine, args.destination)})
+        case "maintain":
+            _emit(maintain(store, milestone=args.milestone).summary())
+        case "loops":
+            _emit(loop_overview(store))
     return 0
 
 

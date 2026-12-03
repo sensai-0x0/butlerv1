@@ -62,6 +62,10 @@ class LoopRuns:
         with self._store.engine.connect() as connection:
             return {MemoryLoop(loop): started for loop, started in connection.execute(query)}
 
+    def first_started(self) -> int | None:
+        with self._store.engine.connect() as connection:
+            return connection.execute(select(func.min(TABLE.c.started_at_us))).scalar()
+
     def recent(self, limit: int = RECENT) -> list[LoopRunRecord]:
         query = select(TABLE).order_by(TABLE.c.started_at_us.desc(), TABLE.c.run_id).limit(limit)
         with self._store.engine.connect() as connection:

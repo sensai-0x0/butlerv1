@@ -26,7 +26,7 @@ class MemoryLifecycle(StrEnum):
 
 
 L = MemoryLifecycle
-_ENDINGS = frozenset({L.SUPERSEDED, L.EXPIRED})
+_ENDINGS = frozenset({L.SUPERSEDED, L.EXPIRED, L.RETIRED})  # retired: governed (e.g. its finding was resolved)
 HYPOTHESIS_MOVES: dict[MemoryLifecycle, frozenset[MemoryLifecycle]] = {
     L.OPEN: frozenset({L.INVESTIGATING, L.SUPPORTED, L.REFUTED}) | _ENDINGS,
     L.INVESTIGATING: frozenset({L.SUPPORTED, L.REFUTED}) | _ENDINGS,
