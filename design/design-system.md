@@ -14,6 +14,7 @@ The reference for how Butler looks, moves and speaks on every surface: the Mac p
 | Mac components | `core/macos/Sources/ButlerMacHost/UI/Glass/` | Build new Mac UI from these. |
 | Chrome components | `core/chrome/workflow-mirror/src/popup/glass.css`, `GlassParts.tsx`, `EnsoMark.tsx`, `Switch.tsx`, `ModeDial.tsx` | Build new popup UI from these. |
 | Toolbar icon | `core/chrome/workflow-mirror/scripts/enso-icons.swift` | Regenerates `public/icon/*.png`. |
+| Approved design boards | `design/prototypes/` | The visual source the code was built from. Read-only reference. |
 
 ## Colour
 

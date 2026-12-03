@@ -1,0 +1,18 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-03T10:40:00Z" },
+  "title": "Butler — Glass & Enso prototype",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1280, "h": 800, "title": "Mac: menu-bar panel, live prototype", "is_interactive": true, "radius": 12 },
+    "Chrome.dc.html": { "x": 1360, "y": 0, "w": 760, "h": 640, "title": "Chrome: popup on the same system", "is_interactive": true, "radius": 12 },
+    "System.dc.html": { "x": 0, "y": 920, "w": 1280, "h": 820, "title": "Glass & Enso: tokens, presence, motion" },
+    "QuickBar.dc.html": { "x": 1360, "y": 920, "w": 1280, "h": 640, "title": "Butler bar: Control twice or ⌘⇧Space", "is_interactive": true, "radius": 12 }
+  },
+  "order": ["Main.dc.html", "Chrome.dc.html", "System.dc.html", "QuickBar.dc.html"],
+  "notes": {
+    "title": { "x": 0, "y": -300, "text": "Butler, Glass & Enso", "kind": "title1", "maxW": 2120 },
+    "howto": { "x": 2200, "y": 0, "w": 340, "fill": "green", "size": "m", "text": "Press Play on the Mac board.\n\n1. Click Save in the editor and watch the mark in the menu bar notice.\n2. Ask Why? to slide the reasons out.\n3. Open Routines, Goals, From Chrome, and Privacy. A goal widens the panel.\n4. In Routines, Teach a routine widens the panel and records.\n5. The expand button switches to Focus, which fills the screen.\n\nOn the Chrome board, Building slides out a recording panel.\n\nTweaks: light or dark, fixture or first-run data, Reduce Motion." }
+  }
+}

@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Butler menu-bar panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#4A6656}a:hover{color:#2F4437}
+.proto{--spring:linear(0, .0787, .2456, .4313, .6, .7369, .8394, .911, .9578, .9861, 1.0016, 1.0088, 1.011, 1.0106, 1.0088, 1.0068, 1.0048, 1.0032, 1.002, 1.0011, 1.0006, 1.0002, 1);--pop:linear(0, .0936, .2996, .5325, .7406, .8995, 1.0043, 1.0613, 1.0823, 1.0799, 1.0649, 1.0456, 1.0272, 1.0124, 1.0022, .9961, .9935, .9931, .9941, .9956, .9972, .9986, .9996, 1);position:relative;width:1280px;height:800px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;font-size:13px;-webkit-font-smoothing:antialiased;color:var(--ink)}
+.light{--record:#B5412F;--record-tint:rgba(181,65,47,.08);--glass:rgba(246,248,247,.72);--glass-hi:rgba(255,255,255,.55);--ink:#1C231F;--ink2:#56615A;--line:rgba(28,35,31,.10);--rim:rgba(255,255,255,.6);--enso:#4A6656;--enso-tint:rgba(74,102,86,.13);--amber:#A35A00;--danger:#B3261E;--on-enso:#FFFFFF;--hover:rgba(28,35,31,.06);--idle:rgba(28,35,31,.42);--wall:#9FAFA5;--win:#FBFCFB;--win-ink:#2A322D;--code:#F4F6F5;--scrim:rgba(28,35,31,.18)}
+.dark{--record:#E2705B;--record-tint:rgba(226,112,91,.11);--glass:rgba(30,37,33,.64);--glass-hi:rgba(255,255,255,.06);--ink:#E9EEEA;--ink2:#A3AFA7;--line:rgba(233,238,234,.10);--rim:rgba(255,255,255,.12);--enso:#8FB09B;--enso-tint:rgba(143,176,155,.17);--amber:#F0A44B;--danger:#F2786C;--on-enso:#17201B;--hover:rgba(233,238,234,.07);--idle:rgba(233,238,234,.5);--wall:#1C2420;--win:#232A26;--win-ink:#DCE3DE;--code:#1B211E;--scrim:rgba(0,0,0,.35)}
+.wall{position:absolute;inset:0;background:radial-gradient(60% 70% at 18% 92%,rgba(46,72,58,.55),transparent 70%),radial-gradient(50% 60% at 86% 8%,rgba(200,214,205,.55),transparent 70%),radial-gradient(40% 50% at 70% 70%,rgba(110,138,121,.6),transparent 70%),var(--wall)}
+.dark .wall{background:radial-gradient(60% 70% at 18% 92%,rgba(74,102,86,.45),transparent 70%),radial-gradient(50% 60% at 86% 8%,rgba(60,78,68,.55),transparent 70%),radial-gradient(40% 50% at 70% 70%,rgba(40,56,48,.7),transparent 70%),var(--wall)}
+.menubar{position:absolute;top:0;left:0;right:0;height:28px;display:flex;align-items:center;gap:16px;padding:0 14px;background:rgba(255,255,255,.32);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);font-size:13px;color:#1C231F;z-index:5}
+.dark .menubar{background:rgba(20,26,23,.45);color:#E9EEEA}
+.mb-app{font-weight:600}
+.mb-sp{flex:1}
+.mb-btn{all:unset;display:flex;align-items:center;justify-content:center;width:28px;height:22px;border-radius:5px;cursor:default}
+.mb-btn:hover,.mb-btn.on{background:rgba(0,0,0,.10)}
+.dark .mb-btn:hover,.dark .mb-btn.on{background:rgba(255,255,255,.14)}
+.mb-btn:focus-visible,.ib:focus-visible,.row:focus-visible,.btn:focus-visible,.sw:focus-visible,.link:focus-visible,.tab:focus-visible{outline:2px solid var(--enso);outline-offset:2px}
+.win{position:absolute;border-radius:10px;background:var(--win);color:var(--win-ink);box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 18px 50px rgba(0,0,0,.22);overflow:hidden}
+.wtitle{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line);font-size:12px}
+.light-dot{width:12px;height:12px;border-radius:50%;background:#D8DDD9}
+.dark .light-dot{background:#3A433E}
+.tabs{display:flex;gap:2px;margin-left:10px;flex:1}
+.tab{all:unset;display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:6px;font-size:12px;color:var(--ink2);cursor:default}
+.tab.cur{background:var(--code);color:var(--win-ink)}
+.dirty{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7}
+.code{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12px;line-height:20px;padding:14px 0;background:var(--code);height:100%}
+.ln{display:flex;white-space:pre}
+.ln-n{width:44px;text-align:right;padding-right:16px;color:var(--ink2);opacity:.6;flex:none}
+.notes-l{height:9px;border-radius:5px;background:var(--win-ink);opacity:.14;margin:0 0 12px}
+.panel{position:absolute;top:34px;right:12px;border-radius:13px;background:var(--glass);backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);box-shadow:inset 0 0 0 .5px var(--rim),0 0 0 .5px rgba(0,0,0,.16),0 22px 60px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden;transform-origin:100% 0;transition:width .52s var(--spring),height .52s var(--spring),opacity .2s ease,transform .36s var(--pop);z-index:4}
+.phead{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;border-bottom:1px solid var(--line)}
+.ptitle{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ptitle b{font-size:13px;font-weight:600}
+.ptitle span{font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{all:unset;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--ink2);cursor:default}
+.ib:hover{background:var(--hover);color:var(--ink)}
+.ib.on{background:var(--hover);color:var(--amber)}
+.pbody{flex:1;display:flex;min-height:0;position:relative}
+.side{width:220px;flex:none;border-right:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:2px}
+.stack{flex:1;position:relative;overflow:hidden;min-width:0}
+.view{position:absolute;inset:0;display:flex;flex-direction:column;transition-property:transform,opacity,visibility;transition-duration:.48s,.26s,0s;transition-timing-function:var(--spring),ease,linear;overflow:auto}
+.vhead{height:44px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 0 6px}
+.vhead h2{margin:0;font-size:13px;font-weight:600;flex:1}
+.back{all:unset;display:flex;align-items:center;gap:2px;height:28px;padding:0 8px 0 4px;border-radius:7px;color:var(--enso);font-size:12px;cursor:default}
+.back:hover{background:var(--hover)}
+.back:focus-visible{outline:2px solid var(--enso);outline-offset:2px}
+.rows{display:flex;flex-direction:column;gap:1px;padding:6px 6px}
+.row{all:unset;display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:8px;cursor:default}
+.row:hover{background:var(--hover)}
+.row.cur{background:var(--enso-tint)}
+.row .lbl{flex:1;font-size:13px}
+.row .cnt{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.chev{color:var(--ink2);opacity:.7}
+.hair{height:1px;background:var(--line);margin:0 14px}
+.reveal{display:grid;transition:grid-template-rows .5s var(--spring),opacity .3s ease}
+.reveal>div{overflow:hidden;min-height:0}
+.cue{background:var(--enso-tint);padding:14px 16px 14px;display:flex;flex-direction:column;gap:6px}
+.cue-t{font-size:14px;font-weight:600;letter-spacing:-.005em}
+.cue-r{font-size:12px;color:var(--ink2);line-height:1.45}
+.cue-a{display:flex;gap:6px;margin-top:6px}
+.quiet{padding:16px;font-size:12px;color:var(--ink2);line-height:1.5}
+.ok{padding:16px;font-size:12px;color:var(--enso);font-weight:500}
+.btn{all:unset;display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 12px;border-radius:7px;font-size:12px;font-weight:500;cursor:default;transition:transform .2s var(--pop),background .15s}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:var(--enso);color:var(--on-enso)}
+.btn.gh{color:var(--ink)}
+.btn.gh:hover{background:var(--hover)}
+.btn.dan{background:var(--danger);color:#fff}
+.dark .btn.dan{color:#1B0F0D}
+.btn.dtext{color:var(--danger)}
+.btn.dtext:hover{background:var(--hover)}
+.link{all:unset;color:var(--enso);font-weight:500;cursor:default;border-radius:4px}
+.link:hover{text-decoration:underline}
+.trow{display:flex;align-items:center;gap:12px;padding:10px 16px}
+.trow .tx{flex:1;display:flex;flex-direction:column;gap:2px}
+.trow .tx b{font-size:13px;font-weight:500}
+.trow .tx span{font-size:11px;color:var(--ink2);line-height:1.4}
+.trow.dim{opacity:.45}
+.sw{all:unset;flex:none;width:32px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:default;transition:background .2s ease}
+.sw.on{background:var(--enso)}
+.knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .42s var(--pop)}
+.sw.on .knob{transform:translateX(12px)}
+.empty{padding:28px 22px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.empty b{font-size:13px;font-weight:600}
+.empty span{font-size:12px;color:var(--ink2);line-height:1.5}
+.sec{font-size:11px;color:var(--ink2);padding:14px 16px 4px;font-weight:500}
+.insp{flex:none;overflow:hidden;border-left:1px solid var(--line);transition:width .52s var(--spring)}
+.insp-in{width:280px;height:100%;display:flex;flex-direction:column;gap:12px;padding:14px 16px;box-sizing:border-box}
+.ih{display:flex;align-items:center;justify-content:space-between}
+.ih b{font-size:13px;font-weight:600}
+.p{font-size:12px;line-height:1.55;color:var(--ink);margin:0}
+.p2{font-size:11px;line-height:1.5;color:var(--ink2);margin:0}
+.dots{display:flex;gap:10px;align-items:flex-end;padding:4px 0}
+.dcol{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:var(--ink2)}
+.d{width:12px;height:12px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--enso)}
+.d.f{background:var(--enso)}
+.d.o{border-color:var(--idle)}
+.stat{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-top:1px solid var(--line)}
+.stat span{color:var(--ink2)}
+.stat b{font-weight:500;font-variant-numeric:tabular-nums}
+.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:11px;background:var(--hover);padding:6px 8px;border-radius:6px;color:var(--ink)}
+.goal{display:flex;flex:1;min-height:0}
+.stages{width:200px;flex:none;padding:6px 6px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}
+.stg{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:12px}
+.stg.cur{background:var(--enso-tint);font-weight:600}
+.stg.todo{color:var(--ink2)}
+.si{width:14px;height:14px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--idle);flex:none;display:flex;align-items:center;justify-content:center}
+.stg.done .si{background:var(--enso);border-color:var(--enso);color:var(--on-enso)}
+.stg.cur .si{border-color:var(--enso);border-width:4px}
+.doc{flex:1;min-width:0;display:flex;flex-direction:column}
+.doc-b{flex:1;overflow:auto;padding:16px 22px;display:flex;flex-direction:column;gap:10px}
+.doc-b h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.doc-b h4{margin:6px 0 0;font-size:12px;font-weight:600}
+.doc-b p,.doc-b li{margin:0;font-size:12px;line-height:1.6;max-width:56ch}
+.doc-b ul{margin:0;padding-left:18px}
+.doc-f{flex:none;display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.doc-f span{flex:1;font-size:11px;color:var(--ink2)}
+.bar{height:3px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--enso);transition:width .6s var(--spring)}
+.grow{all:unset;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:8px;cursor:default}
+.grow:hover{background:var(--hover)}
+.grow:focus-visible{outline:2px solid var(--enso);outline-offset:2px}
+.grow b{font-size:13px;font-weight:500}
+.grow span{font-size:11px;color:var(--ink2)}
+.drow{padding:10px 16px;display:flex;flex-direction:column;gap:6px}
+.drow .h{display:flex;align-items:center;gap:10px}
+.drow .h .tx{flex:1;display:flex;flex-direction:column;gap:2px}
+.drow .h b{font-size:13px;font-weight:500}
+.drow .h span{font-size:11px;color:var(--ink2)}
+.res{font-size:11px;color:var(--enso);font-weight:500}
+.live{display:flex;align-items:center;gap:8px;padding:12px 16px;font-size:12px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--enso)}
+.live span{color:var(--ink2)}
+.scrim{position:absolute;left:0;right:0;bottom:0;top:52px;background:var(--scrim);transition:opacity .25s ease,visibility 0s linear;z-index:6}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;border-radius:12px;background:var(--glass);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);box-shadow:inset 0 0 0 .5px var(--rim),0 -8px 40px rgba(0,0,0,.2);padding:16px;display:flex;flex-direction:column;gap:8px;z-index:7;max-width:420px;margin-left:auto;transition-property:transform,opacity,visibility;transition-duration:.5s,.2s,0s;transition-timing-function:var(--spring),ease,linear}
+.sheet b{font-size:14px;font-weight:600}
+.sheet .acts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.toast{position:absolute;left:50%;bottom:12px;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:10px;background:var(--ink);color:var(--wall);font-size:12px;z-index:8;transition:transform .5s var(--pop),opacity .2s ease;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.light .toast{color:#F1F4F2}
+.dark .toast{color:#17201B}
+.toast .link{color:inherit;text-decoration:underline}
+.mark{display:block;overflow:visible}
+.mark .arc{fill:none;stroke-width:2.3;stroke-linecap:round;transition:stroke-dasharray .9s var(--spring),stroke .4s ease;transform-origin:center;transform-box:fill-box}
+.mark .pulse{fill:none;stroke-width:1.5;opacity:0;transform-origin:center;transform-box:fill-box}
+.mark .dot{transform-origin:center;transform-box:fill-box;transform:scale(0);transition:transform .5s var(--pop)}
+.st-dormant .arc{stroke:var(--idle);stroke-dasharray:74 100}
+.st-aware .arc{stroke:var(--ink2);stroke-dasharray:90 100;animation:turn 1.6s linear infinite}
+.st-offering .arc{stroke:var(--enso);stroke-dasharray:100 100}
+.st-offering .pulse{stroke:var(--enso);animation:pulse 1.4s ease-out 1}
+.st-offering .dot{fill:var(--enso);transform:scale(1)}
+.st-paused .arc{stroke:var(--amber);stroke-dasharray:58 100}
+.st-recording .arc{stroke:var(--record);stroke-dasharray:100 100;animation:breathe 2.4s ease-in-out infinite}
+.st-recording .dot{fill:var(--record);transform:scale(1)}
+@keyframes breathe{50%{opacity:.5}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.btn.rec{background:var(--record);color:#fff}
+.dark .btn.rec{color:#1B0F0D}
+.btn.rect{color:var(--record)}
+.btn.rect:hover{background:var(--hover)}
+.teach{display:flex;flex:1;min-height:0;border-top:1px solid var(--line)}
+.tcol{width:250px;flex:none;border-right:1px solid var(--line);padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--record-tint);box-sizing:border-box}
+.tcol b{font-size:13px;font-weight:600}
+.recdot{width:8px;height:8px;border-radius:50%;background:var(--record);flex:none}
+.tsteps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.tsteps li{display:flex;gap:8px;align-items:center;font-size:12px;animation:rise .5s var(--spring)}
+.tsteps em{font-style:normal;width:16px;height:16px;border-radius:50%;background:var(--record);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none;font-variant-numeric:tabular-nums}
+.dark .tsteps em{color:#1B0F0D}
+.tread{flex:1;min-width:0;padding:16px 22px;display:flex;flex-direction:column;gap:10px}
+.readback{margin:0;font-size:16px;line-height:1.5;font-weight:500;letter-spacing:-.01em;max-width:34ch}
+.rm .tsteps li,.rm .st-recording .arc{animation:none !important}
+.menubar .st-dormant .arc{stroke:currentColor;opacity:.75}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes pulse{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
+.rm .panel,.rm .view,.rm .insp,.rm .sheet,.rm .toast,.rm .knob,.rm .reveal,.rm .bar i,.rm .arc,.rm .dot{transition-duration:.12s !important;transition-timing-function:ease !important}
+.rm .mark .arc,.rm .mark .pulse{animation:none !important}
+</style>
+</helmet>
+<div class="proto {{theme}} {{rmClass}}">
+  <div class="wall" aria-hidden="true"></div>
+
+  <div class="menubar">
+    <span class="mb-app">Editor</span>
+    <span>File</span><span>Edit</span><span>View</span>
+    <span class="mb-sp"></span>
+    <button class="mb-btn {{mbOn}}" aria-label="Butler" aria-expanded="{{open}}" onClick="{{togglePanel}}">
+      <svg class="mark st-{{presence}}" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle class="pulse" cx="12" cy="12" r="8.5"></circle><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" transform="rotate(-110 12 12)"></circle><circle class="dot" cx="12" cy="12" r="2.6"></circle></svg>
+    </button>
+    <span style="font-variant-numeric: tabular-nums">Thu 3 Dec 10:42</span>
+  </div>
+
+  <div class="win" style="left: 56px; top: 82px; width: 690px; height: 520px" aria-label="Code editor">
+    <div class="wtitle">
+      <i class="light-dot"></i><i class="light-dot"></i><i class="light-dot"></i>
+      <div class="tabs">
+        <button class="tab {{tabA}}" onClick="{{showOrders}}">orders.ts<sc-if value="{{dirtyA}}" hint-placeholder-val="{{ true }}"><i class="dirty"></i></sc-if></button>
+        <sc-if value="{{hasTabB}}" hint-placeholder-val="{{ false }}">
+          <button class="tab {{tabB}}" onClick="{{showB}}">{{tabBName}}</button>
+        </sc-if>
+      </div>
+      <button class="btn pri" onClick="{{save}}">Save</button>
+    </div>
+    <div class="code">
+      <sc-for list="{{codeLines}}" as="l" hint-placeholder-count="12">
+        <div class="ln"><span class="ln-n">{{l.n}}</span><span>{{l.t}}</span></div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div class="win" style="left: 690px; top: 330px; width: 380px; height: 300px; padding: 52px 26px 0; box-sizing: border-box" aria-hidden="true">
+    <div style="font-size: 15px; font-weight: 600; margin-bottom: 16px">Pilot notes</div>
+    <div class="notes-l" style="width: 92%"></div><div class="notes-l" style="width: 80%"></div><div class="notes-l" style="width: 86%"></div><div class="notes-l" style="width: 54%"></div><div class="notes-l" style="width: 74%; margin-top: 22px"></div><div class="notes-l" style="width: 66%"></div>
+  </div>
+
+  <section class="panel" aria-label="Butler" style="width: {{pw}}px; height: {{ph}}px; opacity: {{po}}; transform: scale({{ps}}); pointer-events: {{pe}}">
+    <header class="phead">
+      <svg class="mark st-{{presence}}" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle class="pulse" cx="12" cy="12" r="8.5"></circle><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" transform="rotate(-110 12 12)"></circle><circle class="dot" cx="12" cy="12" r="2.6"></circle></svg>
+      <div class="ptitle"><b>Butler</b><span aria-live="polite">{{statusText}}</span></div>
+      <button class="ib {{pauseOn}}" aria-label="{{pauseLabel}}" onClick="{{togglePause}}">
+        <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor"></path></svg></sc-if>
+        <sc-if value="{{notPaused}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+      </button>
+      <button class="ib" aria-label="{{focusLabel}}" onClick="{{toggleFocus}}">
+        <sc-if value="{{focus}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 2.5v4h-4M9.5 13.5v-4h4M6.5 6.5 2 2M9.5 9.5 14 14"></path></svg></sc-if>
+        <sc-if value="{{notFocus}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"></path></svg></sc-if>
+      </button>
+    </header>
+
+    <div class="pbody">
+      <sc-if value="{{focus}}" hint-placeholder-val="{{ false }}">
+        <nav class="side" aria-label="Sections">
+          <sc-for list="{{sideItems}}" as="s" hint-placeholder-count="5">
+            <button class="row {{s.cls}}" style="margin: 0 6px" onClick="{{s.go}}"><span class="lbl">{{s.label}}</span><span class="cnt">{{s.count}}</span></button>
+          </sc-for>
+        </nav>
+      </sc-if>
+
+      <div class="stack">
+        <div class="view" aria-hidden="{{v.home.hid}}" style="transform: translateX({{v.home.x}}%); opacity: {{v.home.o}}; visibility: {{v.home.vis}}; transition-delay: 0s, 0s, {{v.home.d}}">
+          <div class="reveal" style="grid-template-rows: {{rQuiet}}; opacity: {{oQuiet}}"><div><p class="quiet" style="margin: 0">{{quietText}}</p></div></div>
+          <div class="reveal" style="grid-template-rows: {{rCue}}; opacity: {{oCue}}"><div>
+            <div class="cue">
+              <div class="cue-t">{{cue.title}}</div>
+              <div class="cue-r">{{cue.reason}} <button class="link" aria-expanded="{{inspector}}" onClick="{{toggleWhy}}">Why?</button></div>
+              <div class="cue-a"><button class="btn pri" onClick="{{acceptCue}}">Open</button><button class="btn gh" onClick="{{dismissCue}}">Not now</button></div>
+            </div>
+          </div></div>
+          <div class="reveal" style="grid-template-rows: {{rOk}}; opacity: {{oOk}}"><div><div class="ok">{{okText}}</div></div></div>
+          <div class="hair"></div>
+          <div class="rows">
+            <sc-for list="{{homeRows}}" as="r" hint-placeholder-count="4">
+              <button class="row" onClick="{{r.go}}"><span class="lbl">{{r.label}}</span><span class="cnt">{{r.count}}</span><svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"></path></svg></button>
+            </sc-for>
+          </div>
+          <div style="flex: 1"></div>
+          <div class="hair"></div>
+          <div class="trow">
+            <div class="tx"><b>Learn my usual next file</b><span>Stays on this Mac</span></div>
+            <button class="sw {{learnCls}}" role="switch" aria-checked="{{learning}}" aria-label="Learn my usual next file" onClick="{{toggleLearning}}"><i class="knob"></i></button>
+          </div>
+        </div>
+
+        <div class="view" aria-hidden="{{v.routines.hid}}" style="transform: translateX({{v.routines.x}}%); opacity: {{v.routines.o}}; visibility: {{v.routines.vis}}; transition-delay: 0s, 0s, {{v.routines.d}}">
+          <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Butler</button><h2>Routines</h2></div>
+          <sc-if value="{{hasRoutines}}" hint-placeholder-val="{{ true }}">
+            <div class="rows">
+              <sc-for list="{{routines}}" as="r" hint-placeholder-count="3">
+                <div class="trow {{r.dim}}" style="padding: 8px 10px">
+                  <button class="grow" style="flex: 1; padding: 6px 8px" onClick="{{r.open}}"><b>{{r.title}}</b><span>{{r.meta}}</span></button>
+                  <button class="sw {{r.cls}}" role="switch" aria-checked="{{r.on}}" aria-label="Offer this routine" onClick="{{r.toggle}}"><i class="knob"></i></button>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{noRoutines}}" hint-placeholder-val="{{ false }}">
+            <div class="empty"><b>Nothing learned yet</b><span>{{routinesEmpty}}</span></div>
+          </sc-if>
+          <div class="hair"></div>
+          <div style="padding: 8px 10px"><button class="btn rect" onClick="{{startTeach}}"><i class="recdot" style="margin-right: 8px"></i>Teach a routine</button></div>
+        </div>
+
+        <div class="view" aria-hidden="{{v.teach.hid}}" style="transform: translateX({{v.teach.x}}%); opacity: {{v.teach.o}}; visibility: {{v.teach.vis}}; transition-delay: 0s, 0s, {{v.teach.d}}">
+          <div class="vhead"><button class="back" onClick="{{discardTeach}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Routines</button><h2>Teach a routine</h2></div>
+          <div class="teach">
+            <div class="tcol">
+              <div style="display: flex; align-items: center; gap: 8px"><i class="recdot"></i><b>{{teachHead}}</b></div>
+              <p class="p2">{{teachSub}}</p>
+              <ol class="tsteps" aria-live="polite">
+                <sc-for list="{{teachSteps}}" as="st" hint-placeholder-count="2"><li><em>{{st.n}}</em>{{st.t}}</li></sc-for>
+              </ol>
+              <div style="flex: 1"></div>
+              <sc-if value="{{teachRecording}}" hint-placeholder-val="{{ true }}"><button class="btn rec" style="align-self: flex-start" onClick="{{stopTeach}}">Stop recording</button></sc-if>
+            </div>
+            <div class="tread">
+              <b style="font-size: 12px; color: var(--ink2); font-weight: 500">How Butler will read it back</b>
+              <p class="readback">{{teachReadback}}</p>
+              <p class="p2">{{teachNote}}</p>
+              <div style="flex: 1"></div>
+              <sc-if value="{{teachReview}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; justify-content: flex-end"><button class="btn gh" onClick="{{discardTeach}}">Discard</button><button class="btn pri" onClick="{{saveTeach}}">Save routine</button></div></sc-if>
+            </div>
+          </div>
+        </div>
+
+        <div class="view" aria-hidden="{{v.routine.hid}}" style="transform: translateX({{v.routine.x}}%); opacity: {{v.routine.o}}; visibility: {{v.routine.vis}}; transition-delay: 0s, 0s, {{v.routine.d}}">
+          <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Routines</button></div>
+          <div style="padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+            <div style="font-size: 15px; font-weight: 600; line-height: 1.35">{{sel.title}}</div>
+            <p class="p">{{sel.readback}}</p>
+            <sc-if value="{{sel.hasDots}}" hint-placeholder-val="{{ true }}">
+              <div class="dots" aria-label="{{sel.dotsLabel}}">
+                <sc-for list="{{sel.dots}}" as="d" hint-placeholder-count="6"><div class="dcol"><i class="d {{d.cls}}"></i>{{d.day}}</div></sc-for>
+              </div>
+              <p class="p2">Filled: you went there next. Open: you went somewhere else.</p>
+            </sc-if>
+          </div>
+          <div class="hair"></div>
+          <div class="trow"><div class="tx"><b>Offer this</b><span>{{sel.offerHint}}</span></div><button class="sw {{sel.cls}}" role="switch" aria-checked="{{sel.on}}" aria-label="Offer this" onClick="{{sel.toggle}}"><i class="knob"></i></button></div>
+          <sc-if value="{{sel.forgettable}}" hint-placeholder-val="{{ true }}">
+            <div style="padding: 4px 10px"><button class="btn dtext" onClick="{{askForget}}">Forget this routine</button></div>
+          </sc-if>
+        </div>
+
+        <div class="view" aria-hidden="{{v.goals.hid}}" style="transform: translateX({{v.goals.x}}%); opacity: {{v.goals.o}}; visibility: {{v.goals.vis}}; transition-delay: 0s, 0s, {{v.goals.d}}">
+          <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Butler</button><h2>Goals</h2></div>
+          <sc-if value="{{hasGoal}}" hint-placeholder-val="{{ true }}">
+            <div class="rows">
+              <button class="grow" onClick="{{openGoal}}"><b>Pilot plan for the design team</b><span>{{goalProgress}}</span><div class="bar"><i style="width: {{goalPct}}%"></i></div></button>
+            </div>
+          </sc-if>
+          <sc-if value="{{noGoal}}" hint-placeholder-val="{{ false }}">
+            <div class="empty"><b>No goals yet</b><span>A goal walks you through a document in stages: understand, outline, draft, review, export. Butler drafts on this Mac and asks before each step.</span><button class="btn pri" style="margin-top: 6px" onClick="{{startBlueprint}}">Start from a blueprint</button></div>
+          </sc-if>
+        </div>
+
+        <div class="view" aria-hidden="{{v.goal.hid}}" style="transform: translateX({{v.goal.x}}%); opacity: {{v.goal.o}}; visibility: {{v.goal.vis}}; transition-delay: 0s, 0s, {{v.goal.d}}">
+          <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Goals</button><h2>Pilot plan for the design team</h2></div>
+          <div class="goal" style="border-top: 1px solid var(--line)">
+            <ol class="stages" style="margin: 0; list-style: none">
+              <sc-for list="{{stages}}" as="s" hint-placeholder-count="5">
+                <li class="stg {{s.cls}}" aria-current="{{s.cur}}"><i class="si"><sc-if value="{{s.done}}" hint-placeholder-val="{{ false }}"><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 5.2 2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></i>{{s.label}}</li>
+              </sc-for>
+            </ol>
+            <div class="doc">
+              <article class="doc-b">
+                <h3>Pilot plan: Butler for the design team</h3>
+                <h4>Why now</h4>
+                <p>After every critique the team repeats the same three steps: update the file, log the decisions, and tell engineering. Butler can offer each next step at the moment it's needed, and do nothing without a yes.</p>
+                <h4>What we'll measure</h4>
+                <ul><li>How often an offer is accepted</li><li>How often offers are dismissed or ignored</li><li>Time from critique to handoff</li></ul>
+                <h4>Who takes part</h4>
+                <p>Six designers for four weeks. Learning on, cloud models off. Everyone can pause Butler or delete what it learned at any time.</p>
+              </article>
+              <div class="doc-f"><span>{{stageHint}}</span><button class="btn pri" onClick="{{advance}}">{{advanceLabel}}</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="view" aria-hidden="{{v.chrome.hid}}" style="transform: translateX({{v.chrome.x}}%); opacity: {{v.chrome.o}}; visibility: {{v.chrome.vis}}; transition-delay: 0s, 0s, {{v.chrome.d}}">
+          <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Butler</button><h2>From Chrome</h2></div>
+          <sc-if value="{{chromeOn}}" hint-placeholder-val="{{ true }}">
+            <div class="live"><i></i>Chrome is connected<span>Synced 2 minutes ago</span></div>
+            <div class="hair"></div>
+            <div class="sec">Workflows Chrome noticed</div>
+            <sc-for list="{{drafts}}" as="d" hint-placeholder-count="2">
+              <div class="drow">
+                <div class="h"><div class="tx"><b>{{d.title}}</b><span>{{d.meta}}</span></div>
+                  <sc-if value="{{d.pending}}" hint-placeholder-val="{{ true }}"><button class="btn gh" onClick="{{d.discard}}">Discard</button><button class="btn pri" onClick="{{d.keep}}">Keep</button></sc-if>
+                  <sc-if value="{{d.done}}" hint-placeholder-val="{{ false }}"><span class="res">{{d.result}}</span></sc-if>
+                </div>
+              </div>
+            </sc-for>
+            <div class="sec">Recent activity</div>
+            <div class="trow" style="padding-top: 4px"><div class="tx"><b>Weekly report</b><span>docs.google.com, 2 runs today</span></div></div>
+            <div class="trow" style="padding-top: 0"><div class="tx"><b>Triage inbox</b><span>linear.app, 5 runs this week</span></div></div>
+          </sc-if>
+          <sc-if value="{{chromeOff}}" hint-placeholder-val="{{ false }}">
+            <div class="empty"><b>Chrome isn't connected yet</b><span>Install the Butler extension in Chrome, then grant a site. Chrome sends site and workflow names only, never page content or addresses.</span><button class="btn pri" style="margin-top: 6px" onClick="{{howConnect}}">Show me how</button></div>
+          </sc-if>
+        </div>
+
+        <div class="view" aria-hidden="{{v.privacy.hid}}" style="transform: translateX({{v.privacy.x}}%); opacity: {{v.privacy.o}}; visibility: {{v.privacy.vis}}; transition-delay: 0s, 0s, {{v.privacy.d}}">
+          <div class="vhead"><button class="back" onClick="{{back}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"></path></svg>Butler</button><h2>Privacy &amp; sites</h2></div>
+          <div class="trow"><div class="tx"><b>Learn my usual next file</b><span>Learns which file you open after a save. Never reads file contents.</span></div><button class="sw {{learnCls}}" role="switch" aria-checked="{{learning}}" aria-label="Learn my usual next file" onClick="{{toggleLearning}}"><i class="knob"></i></button></div>
+          <div class="trow"><div class="tx"><b>Use cloud models</b><span>Off by default. Sends only a request you make.</span></div><button class="sw {{cloudCls}}" role="switch" aria-checked="{{cloud}}" aria-label="Use cloud models" onClick="{{toggleCloud}}"><i class="knob"></i></button></div>
+          <div class="trow {{supDim}}"><div class="tx"><b>Supervisor</b><span>{{supHint}}</span></div><button class="sw {{supCls}}" role="switch" aria-checked="{{supervisor}}" aria-disabled="{{supDisabled}}" aria-label="Supervisor" onClick="{{toggleSup}}"><i class="knob"></i></button></div>
+          <div class="hair" style="margin-top: 4px"></div>
+          <div class="sec">Sites Chrome can watch</div>
+          <sc-if value="{{hasSites}}" hint-placeholder-val="{{ true }}">
+            <sc-for list="{{sites}}" as="s" hint-placeholder-count="3">
+              <div class="trow" style="padding-top: 6px; padding-bottom: 6px"><div class="tx"><b>{{s.host}}</b></div><button class="btn gh" onClick="{{s.remove}}">Remove</button></div>
+            </sc-for>
+          </sc-if>
+          <sc-if value="{{noSites}}" hint-placeholder-val="{{ false }}"><p class="p2" style="padding: 4px 16px 8px">No sites yet. You grant them from the Chrome extension.</p></sc-if>
+          <div class="hair" style="margin-top: 4px"></div>
+          <div style="padding: 8px 10px"><button class="btn dtext" onClick="{{askWipe}}">Delete everything Butler learned</button></div>
+        </div>
+
+        <div class="toast" role="status" style="transform: translate(-50%, {{toastY}}%); opacity: {{toastO}}">
+          <span>{{toastText}}</span>
+          <sc-if value="{{toastUndo}}" hint-placeholder-val="{{ false }}"><button class="btn gh" style="color: inherit; height: 22px" onClick="{{undo}}">Undo</button></sc-if>
+        </div>
+      </div>
+
+      <aside class="insp" aria-label="Why this suggestion" aria-hidden="{{inspHidden}}" style="width: {{iw}}px">
+        <div class="insp-in">
+          <div class="ih"><b>Why this suggestion</b><button class="ib" aria-label="Close" onClick="{{toggleWhy}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div>
+          <sc-if value="{{fixtures}}" hint-placeholder-val="{{ true }}">
+            <p class="p">After you save orders.ts, you usually open client.ts next.</p>
+            <div class="dots" aria-label="5 of your last 6 moves went to client.ts">
+              <div class="dcol"><i class="d f"></i>Mon</div><div class="dcol"><i class="d f"></i>Mon</div><div class="dcol"><i class="d o"></i>Tue</div><div class="dcol"><i class="d f"></i>Tue</div><div class="dcol"><i class="d f"></i>Wed</div><div class="dcol"><i class="d f"></i>Thu</div>
+            </div>
+            <div>
+              <div class="stat"><span>Went to client.ts</span><b>5 of 6</b></div>
+              <div class="stat"><span>Days seen</span><b>4</b></div>
+              <div class="stat"><span>Needed to suggest</span><b>75%, 2 days</b></div>
+            </div>
+            <p class="p2">Learned on this Mac from which file you opened next. Butler never reads what's inside your files.</p>
+          </sc-if>
+          <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+            <p class="p">orders.ts has exactly one test file:</p>
+            <div class="mono">tests/routes/orders.test.ts</div>
+            <p class="p2">Butler checks tests/ and the folder next to the file. One match, it offers it. None or two, it stays quiet. No history needed.</p>
+          </sc-if>
+          <div style="flex: 1"></div>
+          <button class="btn gh" style="align-self: flex-start" onClick="{{stopOffering}}">Stop offering this</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="scrim" aria-hidden="true" onClick="{{closeSheet}}" style="opacity: {{scrimO}}; visibility: {{sheetVis}}; transition-delay: 0s, {{sheetD}}"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-hidden="{{sheetHidden}}" aria-label="{{sh.title}}" style="transform: translateY({{sheetY}}%); opacity: {{sheetO}}; visibility: {{sheetVis}}; transition-delay: 0s, 0s, {{sheetD}}">
+      <b>{{sh.title}}</b>
+      <p class="p" style="color: var(--ink2)">{{sh.body}}</p>
+      <div class="acts"><button class="btn gh" onClick="{{closeSheet}}">{{sh.cancel}}</button><button class="btn {{sh.cls}}" onClick="{{confirmSheet}}">{{sh.ok}}</button></div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Prototype"},"data":{"editor":"enum","options":["fixtures","first run"],"default":"fixtures","section":"Prototype"},"reduceMotion":{"editor":"boolean","default":false,"section":"Prototype"},"$preview":{"width":1280,"height":800}}'>
+const ORDERS = [
+  "import { Router } from \"./router\";",
+  "import { listOrders, createOrder } from \"../db/orders\";",
+  "",
+  "export const orders = new Router(\"/orders\");",
+  "",
+  "orders.get(\"/\", async (req) => {",
+  "  const page = Number(req.query.page ?? 1);",
+  "  return listOrders({ page, limit: 25 });",
+  "});",
+  "",
+  "orders.post(\"/\", async (req) => {",
+  "  const body = await req.json();",
+  "  return createOrder(body);",
+  "});"
+];
+const CLIENT = [
+  "import type { Order } from \"../types\";",
+  "",
+  "export async function fetchOrders(page = 1): Promise<Order[]> {",
+  "  const res = await fetch(`/orders?page=${page}`);",
+  "  if (!res.ok) throw new Error(\"Could not load orders\");",
+  "  return res.json();",
+  "}"
+];
+const TEST = [
+  "import { describe, it, expect } from \"vitest\";",
+  "import { orders } from \"../../src/routes/orders\";",
+  "",
+  "describe(\"GET /orders\", () => {",
+  "  it(\"returns the first page by default\", async () => {",
+  "    const res = await orders.handle(new Request(\"http://x/orders\"));",
+  "    expect(res.status).toBe(200);",
+  "  });",
+  "});"
+];
+const ROUTINES = [
+  { id: "r1", title: "After saving orders.ts, open client.ts", meta: "Learned: 5 of your last 6 moves, over 4 days", learned: true,
+    readback: "When you save routes/orders.ts, Butler offers api/client.ts. It learned this from which file you opened next, not from what's in them.",
+    dots: [["f","Mon"],["f","Mon"],["o","Tue"],["f","Tue"],["f","Wed"],["f","Thu"]] },
+  { id: "r2", title: "After saving a source file, open its test", meta: "Built in. Works without any history", learned: false,
+    readback: "When you save a file under src/, Butler looks for exactly one matching test. If it finds one, it offers it. If it finds none or two, it stays quiet.", dots: [] },
+  { id: "r3", title: "After saving checkout.tsx, open checkout.css", meta: "Learned: 4 of your last 5 moves, over 2 days", learned: true,
+    readback: "When you save checkout.tsx, Butler offers checkout.css. It learned this from which file you opened next, not from what's in them.",
+    dots: [["f","Tue"],["f","Tue"],["o","Wed"],["f","Thu"],["f","Thu"]] }
+];
+const CUSTOM = { id: "r4", title: "After saving orders.ts, open client.ts, then its test", meta: "Taught by you, today", learned: false, taught: true,
+  readback: "When you save orders.ts, Butler offers client.ts, then its test. You taught this once, so Butler doesn't need any history.", dots: [] };
+const ALL_ROUTINES = ROUTINES.concat([CUSTOM]);
+const TEACH = ["Saved src/routes/orders.ts", "Opened src/api/client.ts", "Opened tests/api/client.test.ts"];
+const TEACH_READ = [
+  "Do it once the usual way. Butler writes each step down in plain words.",
+  "When you save orders.ts…",
+  "When you save orders.ts, open client.ts…",
+  "When you save orders.ts, open client.ts, then its test."
+];
+const STAGES = ["Understand the goal", "Outline", "Draft", "Review", "Export"];
+const SHEETS = {
+  forget: { title: "Forget this routine?", body: "Butler stops offering this and deletes what it learned about this pair of files. You can undo for a few seconds.", ok: "Forget routine", cancel: "Cancel", cls: "dan" },
+  export: { title: "Export Pilot plan.md?", body: "Saves a Markdown file to your Documents folder. Nothing else leaves this Mac.", ok: "Export", cancel: "Cancel", cls: "pri" },
+  cloud: { title: "Use cloud models?", body: "Butler sends only the text of a request you make, and forgets the key after each call. Learning and your files stay on this Mac. You can turn this off at any time.", ok: "Turn on", cancel: "Keep off", cls: "pri" },
+  wipe: { title: "Delete everything Butler learned?", body: "Removes every learned routine and its history from this Mac. Built-in suggestions keep working. This can't be undone.", ok: "Delete everything", cancel: "Cancel", cls: "dan" }
+};
+const WIDTH = { compact: 380, wide: 640, insp: 280, focusW: 1256, focusH: 754, h: 560 };
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      open: true, path: ["home"], inspector: false, focus: false,
+      presence: "dormant", cue: "none", quiet: "", ok: "",
+      file: "orders", hasB: false, dirtyA: true,
+      learning: true, cloud: false, supervisor: false,
+      off: {}, removed: {}, selId: "r1",
+      stage: 2, drafts: { d1: "pending", d2: "pending" }, sites: { "github.com": true, "docs.google.com": true, "linear.app": true },
+      sheetOpen: false, sheetKind: "forget", wiped: false, goalStarted: false,
+      teachN: 0, teachPhase: "idle", custom: false,
+      toast: { show: false, text: "", undo: null, id: 0 }
+    };
+    this.timers = [];
+  }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); clearInterval(this.iv); }
+  startTeach() {
+    clearInterval(this.iv);
+    this.setState({ path: ["home", "routines", "teach"], teachPhase: "rec", teachN: 0, presence: "recording", cue: "none", inspector: false });
+    this.iv = setInterval(() => {
+      if (this.state.teachPhase !== "rec" || this.state.teachN >= TEACH.length) { clearInterval(this.iv); return; }
+      this.setState({ teachN: this.state.teachN + 1 });
+    }, 1400);
+  }
+  endTeach(phase, path) { clearInterval(this.iv); this.setState({ teachPhase: phase, presence: "dormant", ...(path ? { path } : {}) }); }
+  later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
+  isEmpty() { return (this.props.data ?? "fixtures") !== "fixtures"; }
+  showToast(text, undo) {
+    const id = this.state.toast.id + 1;
+    this.setState({ toast: { show: true, text, undo: undo || null, id } });
+    this.later(() => { if (this.state.toast.id === id) this.setState({ toast: { ...this.state.toast, show: false } }); }, 4200);
+  }
+  go(view) {
+    const depth1 = ["routines", "goals", "chrome", "privacy"];
+    const path = depth1.includes(view) ? ["home", view] : view === "home" ? ["home"] : [...this.state.path, view];
+    this.setState({ path, inspector: view === "home" ? this.state.inspector : false });
+  }
+  back() { const p = this.state.path; if (p.length > 1) this.setState({ path: p.slice(0, -1) }); }
+  cueTarget() { return this.isEmpty() ? { file: "test", name: "orders.test.ts", title: "Open orders.test.ts", reason: "It's the test for the file you just saved." } : { file: "client", name: "client.ts", title: "Open client.ts", reason: "You usually go there after saving orders.ts." }; }
+  save() {
+    const s = this.state;
+    if (s.presence === "paused") { this.setState({ quiet: "Paused. Butler didn't look at this save.", cue: "none" }); return; }
+    if (s.teachPhase === "rec") return;
+    const fromOrders = s.file === "orders";
+    const r1Off = !this.isEmpty() && (s.off.r1 || s.removed.r1 || !s.learning || s.wiped);
+    this.setState({ dirtyA: fromOrders ? false : s.dirtyA, presence: "aware", cue: "none", ok: "", quiet: fromOrders ? "Checking what you usually open after orders.ts…" : "Checking what usually comes next…" });
+    this.later(() => {
+      if (this.state.presence !== "aware") return;
+      if (fromOrders && !r1Off) this.setState({ presence: "offering", cue: "offer", open: true });
+      else this.setState({ presence: "dormant", quiet: fromOrders ? "Nothing to offer after this save. Butler stays quiet." : "Nothing usual after this file yet. Butler stays quiet." });
+    }, 1100);
+  }
+  renderVals() {
+    const s = this.state;
+    const empty = this.isEmpty();
+    const rm = !!this.props.reduceMotion;
+    const top = s.path[s.path.length - 1];
+    const pos = (v) => {
+      const i = s.path.indexOf(v), last = s.path.length - 1;
+      if (i === last) return { x: 0, o: 1, vis: "visible", d: "0s", hid: false };
+      if (i >= 0) return { x: rm ? 0 : -24, o: 0, vis: "hidden", d: ".48s", hid: true };
+      return { x: rm ? 0 : 100, o: rm ? 0 : 1, vis: "hidden", d: ".48s", hid: true };
+    };
+    const v = {}; ["home", "routines", "routine", "teach", "goals", "goal", "chrome", "privacy"].forEach((k) => { v[k] = pos(k); });
+
+    const wideNow = top === "goal" || top === "teach";
+    const pw = s.focus ? WIDTH.focusW : (wideNow ? WIDTH.wide : WIDTH.compact) + (s.inspector ? WIDTH.insp : 0);
+    const ph = s.focus ? WIDTH.focusH : WIDTH.h;
+
+    const routinesAll = (empty || s.wiped ? ROUTINES.filter((r) => !r.learned) : ROUTINES).concat(s.custom ? [CUSTOM] : []);
+    const routinesVis = routinesAll.filter((r) => !s.removed[r.id]);
+    const routines = routinesVis.map((r) => {
+      const on = !s.off[r.id] && (r.learned ? s.learning : true);
+      return { ...r, on, cls: on ? "on" : "", dim: on ? "" : "",
+        open: () => this.setState({ selId: r.id, path: ["home", "routines", "routine"] }),
+        toggle: () => this.setState({ off: { ...s.off, [r.id]: on } }) };
+    });
+    const selBase = ALL_ROUTINES.find((r) => r.id === s.selId) || ROUTINES[0];
+    const selOn = !s.off[selBase.id] && (selBase.learned ? s.learning : true);
+    const sel = { ...selBase, on: selOn, cls: selOn ? "on" : "", hasDots: selBase.dots.length > 0, forgettable: !!(selBase.learned || selBase.taught),
+      offerHint: selBase.learned && !s.learning ? "Turn on learning to use this" : "Butler shows this as a quiet suggestion",
+      dots: selBase.dots.map(([c, day]) => ({ cls: c, day })),
+      dotsLabel: selBase.dots.filter((d) => d[0] === "f").length + " of your last " + selBase.dots.length + " moves",
+      toggle: () => this.setState({ off: { ...s.off, [selBase.id]: selOn } }) };
+
+    const target = this.cueTarget();
+    const counts = { routines: String(routines.length || ""), goals: empty && !s.goalStarted ? "" : "1", chrome: empty ? "" : String(Object.values(s.drafts).filter((x) => x === "pending").length || "") };
+    const homeRows = [
+      { label: "Routines", count: counts.routines, go: () => this.go("routines") },
+      { label: "Goals", count: counts.goals, go: () => this.go("goals") },
+      { label: "From Chrome", count: counts.chrome, go: () => this.go("chrome") },
+      { label: "Privacy & sites", count: "", go: () => this.go("privacy") }
+    ];
+    const sideKey = s.path[1] || "home";
+    const sideItems = [{ k: "home", label: "Now", count: s.cue === "offer" ? "1" : "" }, { k: "routines", label: "Routines", count: counts.routines }, { k: "goals", label: "Goals", count: counts.goals }, { k: "chrome", label: "From Chrome", count: counts.chrome }, { k: "privacy", label: "Privacy & sites", count: "" }]
+      .map((it) => ({ ...it, cls: it.k === sideKey ? "cur" : "", go: () => this.go(it.k) }));
+
+    const statusText = { dormant: "Listening", aware: "Noticed a save", offering: "1 suggestion", paused: "Paused. Nothing is observed.", recording: "Recording a routine" }[s.presence];
+    const teachRec = s.teachPhase === "rec";
+    const teach = {
+      teachHead: teachRec ? "Recording" : "Recorded " + s.teachN + " steps",
+      teachSub: teachRec ? "Work as usual in your editor. Butler notes which files you save and open, nothing inside them." : "Check the sentence on the right. Save it, or discard and try again.",
+      teachSteps: TEACH.slice(0, s.teachN).map((t, i) => ({ n: i + 1, t })),
+      teachRecording: teachRec, teachReview: s.teachPhase === "review",
+      teachReadback: TEACH_READ[Math.min(s.teachN, 3)],
+      teachNote: teachRec ? "The sentence fills in as you go." : "Butler will offer this as one quiet suggestion after you save orders.ts. It never runs it for you."
+    };
+    const quietText = s.quiet || (s.presence === "paused" ? "Butler is paused. Resume when you want suggestions again." : "Nothing to offer yet. Butler suggests a next step after you save.");
+    const showCue = s.cue === "offer", showOk = s.cue === "opened";
+
+    const codeSrc = s.file === "orders" ? ORDERS : s.file === "client" ? CLIENT : TEST;
+    const codeLines = codeSrc.map((t, i) => ({ n: i + 1, t: t || " " }));
+
+    const stages = STAGES.map((label, i) => ({ label, done: i < s.stage, cur: i === s.stage ? "step" : "false", cls: i < s.stage ? "done" : i === s.stage ? "cur" : "todo" }));
+    const stageCopy = [
+      ["Answer two questions to begin", "Continue"], ["Outline ready", "Write the draft"],
+      ["Draft written on this Mac. Read it, then mark it ready.", "Mark draft ready"],
+      ["Checked against the pilot rubric: 5 of 5 met", "Approve review"],
+      ["Ready to export as Markdown", "Export document"], ["Exported to Documents", "Export again"]
+    ][s.stage];
+
+    const drafts = [{ id: "d1", title: "Triage a new issue", meta: "github.com, 4 steps, yesterday" }, { id: "d2", title: "Weekly status report", meta: "docs.google.com, 6 steps, Monday" }]
+      .map((d) => { const st = s.drafts[d.id]; return { ...d, pending: st === "pending", done: st !== "pending", result: st === "kept" ? "Kept in Routines" : "Discarded",
+        keep: () => { this.setState({ drafts: { ...this.state.drafts, [d.id]: "kept" } }); this.showToast("Kept “" + d.title + "” in Routines", () => this.setState({ drafts: { ...this.state.drafts, [d.id]: "pending" } })); },
+        discard: () => { this.setState({ drafts: { ...this.state.drafts, [d.id]: "discarded" } }); this.showToast("Discarded “" + d.title + "”", () => this.setState({ drafts: { ...this.state.drafts, [d.id]: "pending" } })); } }; });
+
+    const siteList = empty ? [] : Object.keys(s.sites).filter((h) => s.sites[h]).map((host) => ({ host,
+      remove: () => { this.setState({ sites: { ...this.state.sites, [host]: false } }); this.showToast("Removed " + host, () => this.setState({ sites: { ...this.state.sites, [host]: true } })); } }));
+
+    const sh = SHEETS[s.sheetKind];
+    const goalPct = Math.round((Math.min(s.stage, 5) / 5) * 100);
+
+    return {
+      ...teach,
+      startTeach: () => this.startTeach(),
+      stopTeach: () => this.endTeach("review"),
+      discardTeach: () => this.endTeach("idle", ["home", "routines"]),
+      saveTeach: () => {
+        this.endTeach("idle", ["home", "routines"]);
+        this.setState({ custom: true, removed: { ...this.state.removed, r4: false }, off: { ...this.state.off, r4: false } });
+        this.showToast("Saved your routine", () => this.setState({ custom: false }));
+      },
+      theme: (this.props.theme ?? "light") === "dark" ? "dark" : "light",
+      rmClass: rm ? "rm" : "",
+      open: s.open, mbOn: s.open ? "on" : "",
+      pw, ph, po: s.open ? 1 : 0, ps: s.open ? 1 : (rm ? 1 : 0.94), pe: s.open ? "auto" : "none",
+      presence: s.presence, statusText, paused: s.presence === "paused", notPaused: s.presence !== "paused",
+      pauseOn: s.presence === "paused" ? "on" : "", pauseLabel: s.presence === "paused" ? "Resume Butler" : "Pause Butler",
+      focus: s.focus, notFocus: !s.focus, focusLabel: s.focus ? "Leave Focus" : "Focus: fill the screen",
+      v, sideItems, homeRows,
+      quietText, rQuiet: showCue || showOk ? "0fr" : "1fr", oQuiet: showCue || showOk ? 0 : 1,
+      rCue: showCue ? "1fr" : "0fr", oCue: showCue ? 1 : 0, cue: target,
+      rOk: showOk ? "1fr" : "0fr", oOk: showOk ? 1 : 0, okText: s.ok,
+      inspector: s.inspector, iw: s.inspector && !wideNow ? WIDTH.insp : 0, inspHidden: !s.inspector,
+      fixtures: !empty, empty,
+      learning: s.learning, learnCls: s.learning ? "on" : "",
+      cloud: s.cloud, cloudCls: s.cloud ? "on" : "",
+      supervisor: s.supervisor, supCls: s.supervisor ? "on" : "", supDim: s.cloud ? "" : "dim", supDisabled: !s.cloud,
+      supHint: s.cloud ? "Reviews how Butler behaves and proposes changes. You approve each one with Touch ID." : "Needs cloud models first.",
+      routines, hasRoutines: routines.length > 0, noRoutines: routines.length === 0,
+      routinesEmpty: s.learning ? "Keep working. After a few days Butler reads back what it noticed here, and you choose what it offers." : "Turn on learning and Butler will notice which file you open after a save.",
+      sel,
+      hasGoal: !empty || s.goalStarted, noGoal: empty && !s.goalStarted, goalPct,
+      goalProgress: s.stage >= 5 ? "Exported" : STAGES[s.stage] + ", stage " + (s.stage + 1) + " of 5",
+      stages, stageHint: stageCopy[0], advanceLabel: stageCopy[1],
+      chromeOn: !empty, chromeOff: empty, drafts,
+      sites: siteList, hasSites: siteList.length > 0, noSites: siteList.length === 0,
+      sh, sheetY: s.sheetOpen ? 0 : (rm ? 0 : 110), sheetO: s.sheetOpen ? 1 : 0, scrimO: s.sheetOpen ? 1 : 0,
+      sheetVis: s.sheetOpen ? "visible" : "hidden", sheetD: s.sheetOpen ? "0s" : ".5s", sheetHidden: !s.sheetOpen,
+      toastText: s.toast.text, toastUndo: !!s.toast.undo, toastY: s.toast.show ? 0 : (rm ? 0 : 160), toastO: s.toast.show ? 1 : 0,
+      codeLines, tabA: s.file === "orders" ? "cur" : "", tabB: s.file !== "orders" ? "cur" : "", hasTabB: s.hasB, tabBName: empty ? "orders.test.ts" : "client.ts", dirtyA: s.dirtyA,
+
+      togglePanel: () => this.setState({ open: !s.open }),
+      togglePause: () => this.setState({ presence: s.presence === "paused" ? "dormant" : "paused", cue: "none", quiet: "", inspector: false }),
+      toggleFocus: () => this.setState({ focus: !s.focus }),
+      back: () => this.back(),
+      save: () => this.save(),
+      showOrders: () => this.setState({ file: "orders" }),
+      showB: () => this.setState({ file: empty ? "test" : "client" }),
+      toggleWhy: () => this.setState({ inspector: !s.inspector }),
+      acceptCue: () => {
+        this.setState({ cue: "opened", ok: "Opened " + target.name, presence: "dormant", inspector: false, file: target.file, hasB: true, quiet: "" });
+        this.later(() => { if (this.state.cue === "opened") this.setState({ cue: "none" }); }, 2600);
+      },
+      dismissCue: () => this.setState({ cue: "none", presence: "dormant", inspector: false, quiet: "Okay. Nothing more for this save." }),
+      stopOffering: () => {
+        this.setState({ cue: "none", presence: "dormant", inspector: false, off: { ...s.off, [empty ? "r2" : "r1"]: true }, quiet: "Butler won't offer this again. Turn it back on in Routines." });
+        this.showToast("Stopped offering " + target.name, () => this.setState({ off: { ...this.state.off, [empty ? "r2" : "r1"]: false } }));
+      },
+      toggleLearning: () => this.setState({ learning: !s.learning }),
+      toggleCloud: () => { if (s.cloud) { this.setState({ cloud: false, supervisor: false }); this.showToast("Cloud models off"); } else this.setState({ sheetOpen: true, sheetKind: "cloud" }); },
+      toggleSup: () => { if (s.cloud) this.setState({ supervisor: !s.supervisor }); },
+      askForget: () => this.setState({ sheetOpen: true, sheetKind: "forget" }),
+      askWipe: () => this.setState({ sheetOpen: true, sheetKind: "wipe" }),
+      closeSheet: () => this.setState({ sheetOpen: false }),
+      confirmSheet: () => {
+        const k = s.sheetKind;
+        if (k === "forget") {
+          const id = s.selId, title = selBase.title;
+          this.setState({ sheetOpen: false, removed: { ...s.removed, [id]: true }, path: ["home", "routines"] });
+          this.showToast("Forgot “" + title + "”", () => this.setState({ removed: { ...this.state.removed, [id]: false } }));
+        } else if (k === "export") {
+          this.setState({ sheetOpen: false, stage: 5 }); this.showToast("Exported Pilot plan.md");
+        } else if (k === "cloud") {
+          this.setState({ sheetOpen: false, cloud: true }); this.showToast("Cloud models on");
+        } else {
+          this.setState({ sheetOpen: false, wiped: true, path: ["home", "privacy"] }); this.showToast("Deleted everything Butler learned");
+        }
+      },
+      undo: () => { const u = s.toast.undo; this.setState({ toast: { ...s.toast, show: false, undo: null } }); if (u) u(); },
+      openGoal: () => this.setState({ path: ["home", "goals", "goal"], inspector: false }),
+      advance: () => { if (s.stage >= 4) this.setState({ sheetOpen: true, sheetKind: "export" }); else this.setState({ stage: s.stage + 1 }); },
+      startBlueprint: () => { this.setState({ goalStarted: true, stage: 0, path: ["home", "goals", "goal"], inspector: false }); this.showToast("Started “Pilot plan” from a blueprint"); },
+      howConnect: () => this.showToast("Opens the Chrome setup guide")
+    };
+  }
+}
+</script>
+</body>
+</html>

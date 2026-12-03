@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Butler bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#4A6656}a:hover{color:#2F4437}
+.qb{--spring:linear(0, .0816, .2533, .4426, .6127, .7491, .8499, .9192, .9636, .9898, 1.0037, 1.0097, 1.0111, 1.0102, 1.0082, 1.0061, 1.0043, 1.0028, 1.0016, 1.0009, 1.0004, 1.0001, 1);--pop:linear(0, .0861, .2788, .5014, .706, .8682, .9808, 1.0477, 1.078, 1.083, 1.0727, 1.0554, 1.0369, 1.0206, 1.0082, .9998, .9951, .9932, .9932, .9943, .9958, .9973, .9986, .9995, 1);position:relative;width:1280px;height:640px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink)}
+.light{--glass:rgba(246,248,247,.74);--ink:#1C231F;--ink2:#56615A;--line:rgba(28,35,31,.11);--rim:rgba(255,255,255,.55);--enso:#4A6656;--on-enso:#FFFFFF;--amber:#A35A00;--wall:#9FAFA5;--win:#FBFCFB}
+.dark{--glass:rgba(30,37,33,.66);--ink:#E9EEEA;--ink2:#A3AFA7;--line:rgba(233,238,234,.12);--rim:rgba(255,255,255,.12);--enso:#8FB09B;--on-enso:#17201B;--amber:#F0A44B;--wall:#1C2420;--win:#232A26}
+.wall{position:absolute;inset:0;background:radial-gradient(60% 70% at 18% 92%,rgba(46,72,58,.55),transparent 70%),radial-gradient(50% 60% at 86% 8%,rgba(200,214,205,.55),transparent 70%),radial-gradient(40% 50% at 70% 70%,rgba(110,138,121,.6),transparent 70%),var(--wall)}
+.dark .wall{background:radial-gradient(60% 70% at 18% 92%,rgba(74,102,86,.45),transparent 70%),radial-gradient(50% 60% at 86% 8%,rgba(60,78,68,.55),transparent 70%),var(--wall)}
+.win{position:absolute;left:120px;top:120px;width:760px;height:440px;border-radius:10px;background:var(--win);box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 18px 50px rgba(0,0,0,.2);padding:56px 40px;box-sizing:border-box}
+.ln{height:10px;border-radius:5px;background:var(--ink);opacity:.1;margin-bottom:14px}
+.bar{position:absolute;left:280px;top:118px;width:720px;border-radius:14px;background:var(--glass);backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);box-shadow:inset 0 0 0 .5px var(--rim),0 0 0 .5px rgba(0,0,0,.16),0 14px 44px rgba(0,0,0,.28);transform-origin:50% 0;transition:opacity .2s ease,transform .52s var(--pop)}
+.in{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px}
+.field{all:unset;flex:1;font-size:17px;color:var(--ink)}
+.field::placeholder{color:var(--ink2)}
+.ib{all:unset;position:relative;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--line);color:var(--ink2);cursor:default;transition:transform .3s var(--pop),background .2s}
+.ib:active{transform:scale(.94)}
+.ib.go{background:var(--enso);color:var(--on-enso)}
+.ib:focus-visible,.btn:focus-visible,.field:focus-visible{outline:2px solid var(--enso);outline-offset:2px}
+.tip{position:absolute;top:36px;left:50%;transform:translateX(-50%) translateY(-4px);white-space:nowrap;font-size:11px;padding:5px 8px;border-radius:6px;background:var(--ink);color:var(--wall);opacity:0;pointer-events:none;transition:opacity .15s ease,transform .3s var(--pop)}
+.light .tip{color:#F1F4F2}
+.ib:hover .tip,.ib:focus-visible .tip{opacity:1;transform:translateX(-50%) translateY(0)}
+.rowwrap{display:grid;transition:grid-template-rows .55s var(--spring),opacity .25s ease}
+.rowwrap>div{overflow:hidden;min-height:0}
+.row{height:60px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 16px;box-sizing:border-box}
+.lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;animation:rise .45s var(--spring)}
+.lbl b{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbl span{font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pos{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.btn{all:unset;height:28px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:500;display:inline-flex;align-items:center;cursor:default;transition:transform .3s var(--pop),background .2s}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:var(--enso);color:var(--on-enso)}
+.btn.sec{box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.btn.sec.on{background:var(--line)}
+.mark .arc{fill:none;stroke-width:2.3;stroke-linecap:round;transition:stroke-dasharray .9s var(--spring),stroke .4s}
+.mark .dot{transform-origin:center;transform-box:fill-box;transition:transform .5s var(--pop)}
+.st-idle .arc{stroke:var(--ink2);stroke-dasharray:74 100}.st-idle .dot{transform:scale(0)}
+.st-offering .arc{stroke:var(--enso);stroke-dasharray:100 100}.st-offering .dot{fill:var(--enso);transform:scale(1)}
+.st-paused .arc{stroke:var(--amber);stroke-dasharray:58 100}.st-paused .dot{transform:scale(0)}
+.keys{position:absolute;left:280px;top:330px;width:720px;display:flex;gap:18px;flex-wrap:wrap;font-size:11px;color:var(--ink)}
+.keys span{display:flex;gap:6px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--glass);backdrop-filter:blur(20px)}
+.keys kbd{font-family:inherit;font-weight:600}
+.reopen{position:absolute;left:560px;top:250px;opacity:0;transition:opacity .3s}
+.toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);padding:8px 14px;border-radius:10px;background:var(--ink);color:var(--wall);font-size:12px;transition:opacity .2s,transform .5s var(--pop)}
+.light .toast{color:#F1F4F2}
+.rm .bar,.rm .rowwrap,.rm .btn,.rm .ib,.rm .arc,.rm .dot,.rm .toast{transition-duration:.12s !important;transition-timing-function:ease !important}
+.rm .lbl{animation:none}
+</style>
+</helmet>
+<div class="qb {{theme}} {{rmClass}}">
+  <div class="wall" aria-hidden="true"></div>
+  <div class="win" aria-hidden="true"><div class="ln" style="width: 40%; height: 16px; opacity: .16"></div><div class="ln" style="width: 82%"></div><div class="ln" style="width: 76%"></div><div class="ln" style="width: 88%"></div><div class="ln" style="width: 58%"></div><div class="ln" style="width: 70%; margin-top: 26px"></div><div class="ln" style="width: 64%"></div></div>
+
+  <section class="bar" aria-label="Butler bar" style="opacity: {{barO}}; transform: scale({{barS}}); pointer-events: {{barPE}}">
+    <div class="in">
+      <svg class="mark st-{{presence}}" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100" transform="rotate(-110 12 12)"></circle><circle class="dot" cx="12" cy="12" r="2.6"></circle></svg>
+      <input class="field" aria-label="Ask Butler, or pick a next step" placeholder="Ask Butler, or pick a next step" value="{{query}}" onInput="{{type}}" onKeyDown="{{key}}">
+      <button class="ib" aria-label="Open Butler" title="Open the full Butler app (⌘O)" onClick="{{openApp}}">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"></rect><path d="M1.75 5.75h12.5"></path></svg>
+        <span class="tip" role="tooltip">Open the full Butler app (⌘O)</span>
+      </button>
+      <button class="ib {{goCls}}" aria-label="{{goLabel}}" onClick="{{submit}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"></path></svg></button>
+    </div>
+    <div class="rowwrap" style="grid-template-rows: {{rowRows}}; opacity: {{rowO}}"><div>
+      <div class="row">
+        <sc-if value="{{typing}}" hint-placeholder-val="{{ false }}">
+          <div class="lbl" key="{{res.id}}"><b>{{res.title}}</b><span>{{res.detail}}</span></div>
+          <sc-if value="{{many}}" hint-placeholder-val="{{ true }}"><span class="pos">{{posText}}</span></sc-if>
+          <button class="btn pri" onClick="{{submit}}">{{res.action}}</button>
+        </sc-if>
+        <sc-if value="{{showItem}}" hint-placeholder-val="{{ true }}">
+          <div class="lbl" key="{{item.id}}"><b>{{item.title}}</b><span>{{itemText}}</span></div>
+          <sc-if value="{{item.hasWhy}}" hint-placeholder-val="{{ true }}"><button class="btn sec {{whyCls}}" aria-pressed="{{why}}" onClick="{{toggleWhy}}">Why?</button></sc-if>
+          <sc-if value="{{item.canDismiss}}" hint-placeholder-val="{{ true }}"><button class="btn sec" onClick="{{notNow}}">Not now</button></sc-if>
+          <button class="btn pri" onClick="{{primary}}">{{item.primary}}</button>
+        </sc-if>
+      </div>
+    </div></div>
+  </section>
+
+  <button class="btn pri reopen" style="opacity: {{reopenO}}; pointer-events: {{reopenPE}}" onClick="{{reopen}}">Press Control twice</button>
+
+  <div class="keys" aria-label="Keyboard">
+    <span><kbd>↩</kbd> run</span><span><kbd>↑↓</kbd> step through matches</span><span><kbd>Tab</kbd> why</span><span><kbd>⌘.</kbd> not now</span><span><kbd>⌘O</kbd> open Butler</span><span><kbd>Esc</kbd> close, nothing changes</span>
+  </div>
+
+  <div class="toast" role="status" style="opacity: {{toastO}}; transform: translateX(-50%) translateY({{toastY}}px)">{{toast}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Prototype"},"reduceMotion":{"editor":"boolean","default":false,"section":"Prototype"},"$preview":{"width":1280,"height":640}}'>
+const ITEMS = [
+  { id: "candidate", kind: "offering", title: "Open client.ts", detail: "Butler's next step. Opens in Butler for you to review.", reason: "After you save orders.ts you open client.ts next: 5 of the last 6 times, over 4 days.", primary: "Open", hasWhy: true, canDismiss: true },
+  { id: "goal", kind: "idle", title: "Continue a goal", detail: "Pilot plan, 2 decisions waiting", reason: "", primary: "Continue", hasWhy: false, canDismiss: true },
+  { id: "learning", kind: "idle", title: "Let Butler learn your usual next step", detail: "Stays on this Mac. Nothing is learned until you turn this on.", reason: "Butler notes which file or step you go to next, never what's inside it. Turning it off later deletes what it learned.", primary: "Turn on", hasWhy: true, canDismiss: true }
+];
+const COMMANDS = [
+  { id: "pause", title: "Pause Butler", detail: "Stop watching until you resume", keys: ["pause", "stop", "quiet", "off", "mute"] },
+  { id: "routines", title: "Show routines", detail: "Saved routines and recent runs", keys: ["routines", "history", "runs"] },
+  { id: "goals", title: "Show goals", detail: "Guided goals in progress", keys: ["goals", "plan", "document", "blueprint"] },
+  { id: "privacy", title: "Learning and privacy", detail: "What Butler learns and where it stays", keys: ["privacy", "learning", "consent", "delete", "forget"] },
+  { id: "settings", title: "Butler settings", detail: "Shortcuts, placement and apps", keys: ["settings", "preferences", "shortcut", "hotkey"] },
+  { id: "open", title: "Open Butler", detail: "The full Butler window", keys: ["open", "app", "window", "studio"] }
+];
+function score(c, q) {
+  const t = c.title.toLowerCase();
+  if (t.startsWith(q)) return 3;
+  if (t.split(" ").concat(c.keys).some((w) => w.startsWith(q))) return 2;
+  return t.includes(q) ? 1 : 0;
+}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: true, query: "", sel: 0, itemIdx: 0, why: false, toast: "", toastOn: false, tid: 0 };
+  }
+  results() {
+    const q = this.state.query.trim().toLowerCase();
+    if (!q) return [];
+    const ranked = COMMANDS.map((c, i) => ({ c, s: score(c, q), i })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i)
+      .map(({ c }) => ({ id: c.id, title: c.title, detail: c.detail, action: "Run" }));
+    return ranked.concat([{ id: "ask", title: "Ask in Butler: " + this.state.query.trim(), detail: "Opens Ask with this text. Nothing is sent until you press Send there.", action: "Ask" }]);
+  }
+  say(text) { const tid = this.state.tid + 1; this.setState({ toast: text, toastOn: true, tid }); setTimeout(() => { if (this.state.tid === tid) this.setState({ toastOn: false }); }, 2400); }
+  close(text) { this.setState({ open: false, query: "", why: false }); if (text) this.say(text); }
+  run() {
+    const res = this.results();
+    if (res.length) { const r = res[this.state.sel]; this.close(r.id === "ask" ? "Opened Ask with your text" : "Ran: " + r.title); return; }
+    const item = ITEMS[this.state.itemIdx];
+    if (item) this.close(item.primary + ": " + item.title);
+  }
+  renderVals() {
+    const s = this.state;
+    const rm = !!this.props.reduceMotion;
+    const res = this.results();
+    const typing = res.length > 0;
+    const item = ITEMS[s.itemIdx] || null;
+    const rowVisible = typing || !!item;
+    const r = res[s.sel] || res[0] || { id: "", title: "", detail: "", action: "" };
+    return {
+      theme: (this.props.theme ?? "light") === "dark" ? "dark" : "light", rmClass: rm ? "rm" : "",
+      barO: s.open ? 1 : 0, barS: s.open || rm ? 1 : 0.97, barPE: s.open ? "auto" : "none",
+      reopenO: s.open ? 0 : 1, reopenPE: s.open ? "none" : "auto",
+      presence: !typing && item && item.kind === "offering" ? "offering" : "idle",
+      query: s.query, typing, showItem: !typing && !!item, many: res.length > 1,
+      res: r, posText: (s.sel + 1) + " of " + res.length,
+      item: item || ITEMS[0], why: s.why, whyCls: s.why ? "on" : "",
+      itemText: item ? (s.why && item.reason ? item.reason : item.detail) : "",
+      rowRows: rowVisible ? "1fr" : "0fr", rowO: rowVisible ? 1 : 0,
+      goCls: typing ? "go" : "", goLabel: typing ? r.action : (item ? item.primary : "Run"),
+      toast: s.toast, toastO: s.toastOn ? 1 : 0, toastY: s.toastOn || rm ? 0 : 16,
+      type: (e) => this.setState({ query: e.target.value, sel: 0, why: false }),
+      key: (e) => {
+        const n = res.length;
+        if (e.key === "Enter") { e.preventDefault(); this.run(); }
+        else if (e.key === "Escape") { e.preventDefault(); this.close(""); }
+        else if (e.key === "ArrowDown" && n) { e.preventDefault(); this.setState({ sel: (s.sel + 1) % n }); }
+        else if (e.key === "ArrowUp" && n) { e.preventDefault(); this.setState({ sel: (s.sel - 1 + n) % n }); }
+        else if (e.key === "Tab" && !typing && item && item.hasWhy) { e.preventDefault(); this.setState({ why: !s.why }); }
+        else if (e.key === "." && e.metaKey && item && !typing) { e.preventDefault(); this.setState({ itemIdx: s.itemIdx + 1, why: false }); }
+        else if (e.key === "o" && e.metaKey) { e.preventDefault(); this.close("Opened the full Butler app"); }
+      },
+      submit: () => this.run(),
+      primary: () => this.run(),
+      toggleWhy: () => this.setState({ why: !s.why }),
+      notNow: () => this.setState({ itemIdx: s.itemIdx + 1, why: false }),
+      openApp: () => this.close("Opened the full Butler app"),
+      reopen: () => this.setState({ open: true, itemIdx: s.itemIdx >= ITEMS.length ? 0 : s.itemIdx })
+    };
+  }
+}
+</script>
+</body>
+</html>
