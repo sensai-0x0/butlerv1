@@ -6,6 +6,7 @@ The server calls this for runtime.generate and runtime.stream; nothing else talk
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
 from typing import Protocol
@@ -91,13 +92,21 @@ class IntelligenceService:
     async def prepare(self, request: ModelRequest, host: HostServices) -> PreparedCall:
         route = self.router.resolve(request.model_profile, host.credentials, request.max_output_tokens, request)
         context = await assemble(request, host.memory_search)
+        metadata = request.metadata or RequestMetadata()
+        metadata_updates: dict[str, object] = {}
+        if metadata.transaction_id is None:
+            metadata_updates["transaction_id"] = uuid.uuid4()
         if request.instructions is None:
             prompt = prompt_for_profile(request.model_profile)
-            metadata = (request.metadata or RequestMetadata()).model_copy(update={"prompt_version": prompt.version_id})
-            request = request.model_copy(update={"instructions": prompt.text, "metadata": metadata})
+            metadata_updates["prompt_version"] = prompt.version_id
+            request = request.model_copy(update={"instructions": prompt.text})
             prompt_version = prompt.version_id
         else:
-            prompt_version = (request.metadata.prompt_version if request.metadata else None) or "caller"
+            prompt_version = metadata.prompt_version or "caller"
+        if metadata_updates:
+            metadata = metadata.model_copy(update=metadata_updates)
+        if request.metadata is not metadata:
+            request = request.model_copy(update={"metadata": metadata})
         if context.block:
             request = request.model_copy(update={"instructions": f"{request.instructions}\n\n{context.block}"})
         caps = route.provider.capabilities(route.context.model)

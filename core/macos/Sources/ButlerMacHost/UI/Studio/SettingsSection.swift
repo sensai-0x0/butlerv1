@@ -88,26 +88,32 @@ struct SettingsSection: View {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
                             Text(viewModel.hasGeminiCredential ? "Gemini credential saved" : "On-device fixture model active")
                                 .font(ButlerStyle.title)
-                            Text("Credentials are stored in your non-synced macOS Keychain.")
+                            Text(viewModel.usesDevelopmentDotenv
+                                 ? "Development credentials are loaded from .env or .env.development."
+                                 : "Credentials are stored in your non-synced macOS Keychain.")
                                 .font(ButlerStyle.caption)
                                 .foregroundStyle(ButlerStyle.textSecondary)
                         }
                         Spacer()
                         ButlerStatusPill(
-                            title: viewModel.hasGeminiCredential ? "Keychain" : "Local",
+                            title: viewModel.hasGeminiCredential
+                                ? (viewModel.usesDevelopmentDotenv ? "dotenv" : "Keychain")
+                                : "Local",
                             systemName: "lock",
                             tone: .success
                         )
                     }
-                    HStack {
-                        SecureField("Add a Gemini API key", text: $viewModel.geminiInput)
-                            .textFieldStyle(.roundedBorder)
-                            .font(ButlerStyle.body)
-                            .accessibilityLabel("Gemini API key")
-                        ButlerAsyncButton(title: "Save in Keychain", systemName: "key", variant: .secondary) {
-                            await viewModel.saveGeminiCredential()
+                    if !viewModel.usesDevelopmentDotenv {
+                        HStack {
+                            SecureField("Add a Gemini API key", text: $viewModel.geminiInput)
+                                .textFieldStyle(.roundedBorder)
+                                .font(ButlerStyle.body)
+                                .accessibilityLabel("Gemini API key")
+                            ButlerAsyncButton(title: "Save in Keychain", systemName: "key", variant: .secondary) {
+                                await viewModel.saveGeminiCredential()
+                            }
+                            .disabled(viewModel.geminiInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
-                        .disabled(viewModel.geminiInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }

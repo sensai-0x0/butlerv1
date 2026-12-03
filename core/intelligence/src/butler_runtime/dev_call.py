@@ -11,7 +11,7 @@ makes every read ask you first:
 Then:
 
     uv run python -m butler_runtime.dev_call "Say hello"
-    BUTLER_RUNTIME_LANGSMITH_PROJECT=butler-runtime-dev \
+    LANGSMITH_PROJECT=butler-runtime-dev \
         [BUTLER_RUNTIME_LANGSMITH_WORKSPACE_ID=<uuid>] [BUTLER_RUNTIME_LANGSMITH_ENDPOINT=https://...] \
         uv run --extra tracing python -m butler_runtime.dev_call "Say hello"
 """
@@ -35,6 +35,13 @@ from butler_runtime.runtime.intelligence import CredentialsOnlyHost, Intelligenc
 from butler_runtime.runtime.model_router import DEFAULT_PROFILES, DEFAULT_TIERS, ModelRouter, prefer_fast_provider
 
 TRACE_PROJECT_ENV = "BUTLER_RUNTIME_LANGSMITH_PROJECT"
+# Names shared with Butler for Mac's development dotenv (ADR-0024). The BUTLER_RUNTIME_ prefix wins
+# so an explicit dev_call override beats a project inherited from a shared developer shell.
+LANGSMITH_ENV_ALIASES: dict[str, tuple[str, ...]] = {
+    "project": (TRACE_PROJECT_ENV, "LANGSMITH_PROJECT"),
+    "endpoint": ("BUTLER_RUNTIME_LANGSMITH_ENDPOINT", "LANGSMITH_ENDPOINT"),
+    "workspace_id": ("BUTLER_RUNTIME_LANGSMITH_WORKSPACE_ID", "LANGSMITH_WORKSPACE_ID"),
+}
 PROVIDERS_ENV = "BUTLER_RUNTIME_PROVIDERS"  # e.g. "anthropic,gemini"
 FAST_PROVIDER_ENV = "BUTLER_RUNTIME_FAST_PROVIDER"  # anthropic (Haiku) or gemini (Flash)
 PROFILE_ENV = "BUTLER_RUNTIME_PROFILE"  # e.g. summarize.fast, reason.deep
@@ -42,19 +49,23 @@ PROFILE_ENV = "BUTLER_RUNTIME_PROFILE"  # e.g. summarize.fast, reason.deep
 
 def tracing_sink_from_env(environ: dict[str, str], credentials: CredentialSupplier = keychain_credentials
                           ) -> TraceSink | None:
-    project = environ.get(TRACE_PROJECT_ENV)
+    project = _first_set(environ, "project")
     if not project:
         return None
     settings = LangSmithSettings.create(
         project,
-        endpoint=environ.get("BUTLER_RUNTIME_LANGSMITH_ENDPOINT"),
-        workspace_id=environ.get("BUTLER_RUNTIME_LANGSMITH_WORKSPACE_ID"),
+        endpoint=_first_set(environ, "endpoint"),
+        workspace_id=_first_set(environ, "workspace_id"),
     )
     from butler_runtime.observability.langsmith_sink import LangSmithSink
 
     sink = LangSmithSink(settings)
     sink.attach_credentials(credentials)
     return sink
+
+
+def _first_set(environ: dict[str, str], setting: str) -> str | None:
+    return next((environ[name] for name in LANGSMITH_ENV_ALIASES[setting] if environ.get(name)), None)
 
 
 async def call(prompt: str, sink: TraceSink | None = None,

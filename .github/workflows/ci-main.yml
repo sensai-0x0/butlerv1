@@ -360,6 +360,16 @@ jobs:
           python3 shared/design/build_tokens.py --check
           python3 shared/copy/build_copy.py --check
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify layered environment config is valid and generated
+        run: |
+          uv run --with pyyaml --with jsonschema python3 shared/config/build_config.py --check
+          uv run --with pyyaml --with jsonschema --with pytest pytest -q shared/config/tests
+
       - name: Run Chrome lint, typecheck, unit tests & production build
         if: steps.detect.outputs.dir != ''
         working-directory: ${{ steps.detect.outputs.dir }}

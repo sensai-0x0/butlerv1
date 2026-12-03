@@ -21,18 +21,25 @@ Product evals live in `core/intelligence/evals/`. They are separate from `engine
 
 `providers/traced.py` wraps each provider and opens one LangSmith `llm` run per `generate` or `stream` call. The run carries:
 
-- metadata: `ls_provider`, `ls_model_name`, `profile`, `request_id`, `prompt_version`, `session_id`, `context_ref_ids`, `effort`, `runtime_version`
+- `schema_version: 1`, a stable `tx_id` (the LangSmith trace id), and `occurred_at` for the span
+- model routing: `provider`, `model`, `ls_provider`, `ls_model_name`, `profile`, `tier`, `effort`, `max_output_tokens`, `route_reasons`, `prompt_version`
+- transaction identity: `request_id`, `session_id`, `context_ref_ids`, `runtime_version`
+- `content_included`: false means no prompt, completion, tool argument, or context text is present
 - `latency_ms`, plus `first_token_ms` and `deltas` for streams
 - an error label: a `RuntimeError` code, `cancelled`, or an exception class name
 
-Outputs carry `usage_metadata`, so LangSmith shows token counts. Inputs and outputs are shape-only unless `--langsmith-include-content` is passed.
+The metadata contract is [shared/schemas/runtime/ModelTraceMetadata.schema.json](../../shared/schemas/runtime/ModelTraceMetadata.schema.json), mirrored by `observability/trace_contract.py`. The runtime stamps one `transactionId` per logical request and reuses it for every tool round, so all spans in a transaction share a LangSmith trace. A caller may supply `metadata.transactionId`; otherwise the runtime generates a UUID. Outputs carry `usage_metadata`, so LangSmith shows token counts. Inputs and outputs are shape-only unless content tracing is explicitly enabled.
 
 ```sh
-# store the keys once, in your own terminal (macOS Keychain, never plaintext)
-# Butler for Mac's own items (production service). Prefer Settings → Cloud model for the Anthropic key.
-# -T "" trusts no app, so Butler asks you once ("Always Allow") and other processes can't read it silently.
+# Debug app: copy the example and fill in your own keys. This file is gitignored and read directly
+# by the app; values are served to the runtime over host.credentials.get, never via its environment.
+cp .env.development.example .env.development
+
+# Staging/production app: store the tracing key in that environment's Keychain service
+# (`com.metacogna.butler`, `.staging`, or `.development`). Prefer Settings → Cloud model for provider keys.
 security add-generic-password -U -T "" -s com.metacogna.butler -a butler.dev.langsmith.key -w
-# The CLI harness uses its own service, so dev keys never share the production items.
+
+# The CLI harness uses its own developer service, so dev keys never share app items.
 security add-generic-password -U -T "" -s com.metacogna.butler.dev -a butler.provider.anthropic.key -w
 security add-generic-password -U -T "" -s com.metacogna.butler.dev -a butler.dev.langsmith.key -w
 
@@ -45,6 +52,8 @@ uv run --project core/intelligence --extra tracing python -m butler_runtime --pr
 BUTLER_RUNTIME_LANGSMITH_PROJECT=butler-runtime-dev \
   uv run --project core/intelligence --extra tracing python -m butler_runtime.dev_call "Say hello"
 ```
+
+For the debug app, a LangSmith key in the dotenv file turns tracing on and the project defaults to `butler-runtime-dev`; set `LANGSMITH_PROJECT` to override it. The person must also have enabled cloud-inference consent. `LANGSMITH_INCLUDE_CONTENT=true` opts into prompt and completion content for that launch.
 
 `tests/test_tracing.py` verifies the configuration without any network:
 

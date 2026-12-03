@@ -37,3 +37,4 @@ Agents create ADRs as **Proposed**; only a person moves one to Accepted, Rejecte
 | [0021](0021-per-turn-supervision-reasoning-card-product-memory-tiers-and.md) | Per-turn supervision, reasoning card, product memory tiers and person-approved lessons | Proposed |
 | [0022](0022-behaviour-bundles-with-touch-id-approval-signed-promotion-an.md) | Behaviour bundles with Touch ID approval, signed promotion and pre-authorised rollback | Proposed |
 | [0023](0023-supervisor-memory-hierarchy-with-epistemic-labels-separate-f.md) | Supervisor memory hierarchy with epistemic labels, separate from product memory | Proposed |
+| [0024](0024-environment-scoped-credentials-and-transaction-correlated-mo.md) | Environment-scoped credentials and transaction-correlated model traces | Proposed |

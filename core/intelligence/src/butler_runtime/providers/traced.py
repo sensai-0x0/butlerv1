@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -17,6 +18,7 @@ from butler_runtime import __version__
 from butler_runtime.api.errors import ErrorCode, RuntimeFault
 from butler_runtime.api.events import DoneEvent, ModelEvent, StructuredDelta, TextDelta, ToolCallDelta
 from butler_runtime.api.messages import ModelCapabilities, ModelRequest, ModelResponse
+from butler_runtime.observability.trace_contract import ModelTraceMetadata
 from butler_runtime.observability.tracing import TraceSink, TraceSpan, request_inputs, response_outputs
 from butler_runtime.providers.base import CallContext, ModelProvider
 
@@ -58,26 +60,36 @@ class TracedProvider:
 
     def _open(self, request: ModelRequest, ctx: CallContext, method: str, clock: _Clock) -> TraceSpan:
         meta = request.metadata
-        metadata: dict[str, Any] = {
-            "ls_provider": self._inner.name,
-            "ls_model_name": ctx.model,
-            "method": method,
-            "profile": request.model_profile,
-            "request_id": request.request_id,
-            "effort": ctx.effort,
-            "max_output_tokens": ctx.max_output_tokens,
-            "runtime_version": __version__,
-            "prompt_version": (meta.prompt_version if meta else None) or ctx.prompt_version,
-            "tier": ctx.tier,
-            "route_reasons": list(ctx.route_reasons) or None,
-            "session_id": meta.session_id if meta else None,
-            "context_ref_ids": list(meta.context_ref_ids or ()) if meta else [],
-        }
+        tx_id = meta.transaction_id if meta and meta.transaction_id is not None else uuid.uuid4()
+        metadata = ModelTraceMetadata(
+            tx_id=tx_id,
+            occurred_at=clock.started_at,
+            request_id=request.request_id,
+            session_id=meta.session_id if meta else None,
+            method=method,  # type: ignore[arg-type]
+            profile=request.model_profile,
+            provider=self._inner.name,
+            model=ctx.model,
+            tier=ctx.tier,  # type: ignore[arg-type]
+            effort=ctx.effort,
+            max_output_tokens=ctx.max_output_tokens,
+            route_reasons=ctx.route_reasons or None,
+            prompt_version=(meta.prompt_version if meta else None) or ctx.prompt_version,
+            context_ref_ids=meta.context_ref_ids if meta else None,
+            runtime_version=__version__,
+            content_included=self._sink.include_content,
+            ls_provider=self._inner.name,
+            ls_model_name=ctx.model,
+        ).to_langsmith()
+        tags = ["butler-runtime", f"profile:{request.model_profile}", f"provider:{self._inner.name}",
+                f"model:{ctx.model}"]
+        if ctx.tier is not None:
+            tags.append(f"tier:{ctx.tier}")
         return self._sink.start_llm_span(
             name=f"{self._inner.name}.{method}",
             inputs=request_inputs(request, include_content=self._sink.include_content),
-            metadata={k: v for k, v in metadata.items() if v is not None},
-            tags=["butler-runtime", f"profile:{request.model_profile}", f"provider:{self._inner.name}"],
+            metadata=metadata,
+            tags=tags,
             start_time=clock.started_at,
         )
 

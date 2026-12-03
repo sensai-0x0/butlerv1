@@ -1,0 +1,42 @@
+# Non-secret configuration shared by every environment. Environment files override keys here.
+# Secrets never go in config/: development keys live in .env.development (read in-process by
+# Butler.app), staging and production keys in the macOS Keychain. See:
+#   python3 shared/config/butler_env.py instructions --env <environment>
+# After editing, regenerate the Swift/TS/JSON outputs:
+#   uv run --with pyyaml --with jsonschema python3 shared/config/build_config.py
+schemaVersion: 1
+
+storage:
+  appSupportDirectoryName: Butler
+
+keychain:
+  service: com.metacogna.butler
+
+credentials:
+  source: keychain
+  providers:
+    anthropic:
+      required: false
+      envKeys: [ANTHROPIC_API_KEY, CLAUDE_API_KEY]
+      keychainAccount: butler.provider.anthropic.key
+      setupUrl: https://console.anthropic.com/settings/keys
+    gemini:
+      required: false
+      envKeys: [GEMINI_API_KEY]
+      keychainAccount: butler.gemini.secret
+      setupUrl: https://aistudio.google.com/app/apikey
+    langsmith:
+      required: false
+      envKeys: [LANGSMITH_API_KEY, LANGSMITH_TRACING_KEY]
+      keychainAccount: butler.dev.langsmith.key
+      setupUrl: https://smith.langchain.com/settings
+
+logging:
+  runtime: info
+  chrome: warning
+
+tracing:
+  langsmith:
+    enabled: false
+    project: butler-runtime
+    includeContent: false

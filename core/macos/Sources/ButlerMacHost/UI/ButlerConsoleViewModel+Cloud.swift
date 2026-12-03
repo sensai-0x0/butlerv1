@@ -11,7 +11,17 @@ extension ButlerConsoleViewModel {
         let consent = await keychain.cloudInferenceConsent()
         cloudInferenceEnabled = consent.enabled
         cloudConsentGeneration = consent.generation
-        hasAnthropicCredential = await keychain.hasProviderSecret(provider: Self.cloudProvider)
+        hasAnthropicCredential = await providerCredentials.hasProviderSecret(provider: Self.cloudProvider)
+    }
+
+    /// Development credentials come from `.env`/`.env.development` and are intentionally read-only
+    /// in the UI; editing a Keychain item would not affect the active runtime process.
+    public var usesDevelopmentDotenv: Bool { environment == .development }
+
+    /// LangSmith configuration from the same dotenv file that supplies development credentials.
+    /// Deployment builds return nil; tracing stays a developer-only capability (ADR-0018).
+    public var developmentTracingOptions: LangSmithTracingOptions? {
+        (providerCredentials as? DotenvCredentialStore)?.tracingOptions
     }
 
     public func setCloudInferenceEnabled(_ enabled: Bool) async {
@@ -31,6 +41,11 @@ extension ButlerConsoleViewModel {
     }
 
     public func saveAnthropicCredential() async {
+        guard !usesDevelopmentDotenv else {
+            statusBanner = "Development credentials are loaded from .env"
+            anthropicKeyInput = ""
+            return
+        }
         let candidate = anthropicKeyInput
         anthropicKeyInput = ""  // never keep the key in view state, even on failure
         do {
@@ -45,6 +60,10 @@ extension ButlerConsoleViewModel {
     }
 
     public func removeAnthropicCredential() async {
+        guard !usesDevelopmentDotenv else {
+            statusBanner = "Development credentials are controlled by .env"
+            return
+        }
         do {
             try await keychain.deleteProviderSecret(provider: Self.cloudProvider)
             hasAnthropicCredential = false

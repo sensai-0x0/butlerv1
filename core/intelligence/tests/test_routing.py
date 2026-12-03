@@ -217,6 +217,7 @@ async def test_service_applies_prompt_route_and_budget() -> None:
     host = CredentialsOnlyHost(creds)
     prepared = await service.prepare(req("summarize this", "summarize.fast"), host)
     assert prepared.route.context.model == "fake-fast"
+    assert prepared.request.metadata.transaction_id is not None
     assert prepared.request.instructions == prompt_for_profile("summarize.fast").text
     assert prepared.request.metadata.prompt_version == "summarize-v1"
     assert prepared.route.context.prompt_version == "summarize-v1"

@@ -1,0 +1,10 @@
+# Debug builds launched with BUTLER_ENV=staging, and `bun run build:staging`.
+storage:
+  appSupportDirectoryName: Butler Staging
+
+keychain:
+  service: com.metacogna.butler.staging
+
+logging:
+  runtime: info
+  chrome: info
