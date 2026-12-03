@@ -16,6 +16,8 @@ public struct RuntimeLaunchConfiguration: Sendable {
     public var restart: RestartPolicy
     /// Developer-only tracing this launch enables. `CredentialBroker` derives its tracing grant from it.
     public private(set) var tracing: LangSmithTracingOptions?
+    /// Unified-logging category for this sidecar's validated stderr diagnostics (`runtime`, `supervisor`).
+    public var logCategory = "runtime"
 
     public init(
         executableURL: URL,
@@ -144,8 +146,8 @@ public protocol RuntimeLauncher: Sendable {
     func launch(_ configuration: RuntimeLaunchConfiguration) throws -> RuntimeProcessHandle
 }
 
-/// Launches the runtime with Foundation `Process` and stdio pipes. Stderr is drained and
-/// discarded here (it carries shape-only diagnostics; Butler never logs runtime content).
+/// Launches the runtime with Foundation `Process` and stdio pipes. Stderr carries shape-only diagnostics:
+/// `RuntimeLogForwarder` sends the lines that pass validation to unified logging and drops the rest unlogged.
 public struct FoundationRuntimeLauncher: RuntimeLauncher {
     public init() {}
 
@@ -174,8 +176,14 @@ public struct FoundationRuntimeLauncher: RuntimeLauncher {
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = stderr
+        let diagnostics = RuntimeLogForwarder(category: configuration.logCategory)
         stderr.fileHandleForReading.readabilityHandler = { handle in
-            if handle.availableData.isEmpty { handle.readabilityHandler = nil }
+            let chunk = handle.availableData
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+            } else {
+                diagnostics.ingest(chunk)
+            }
         }
         let exit = ExitSignal()
         process.terminationHandler = { finished in Task { await exit.fire(finished.terminationStatus) } }

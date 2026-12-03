@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import logging
 import subprocess
 import sys
 from pathlib import Path
@@ -84,10 +85,21 @@ def serve(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     import os
 
+    from butler_supervisor import diagnostics
     from butler_supervisor.api.server import SupervisorServer
 
     os.umask(0o077)
-    return SupervisorServer(args.dir, args.policy).serve(sys.stdin.buffer, sys.stdout.buffer)
+    diagnostics.configure()
+    diagnostics.log("serve_start")
+    code = 1
+    try:
+        code = SupervisorServer(args.dir, args.policy).serve(sys.stdin.buffer, sys.stdout.buffer)
+        return code
+    except Exception as error:
+        diagnostics.log("serve_crash", level=logging.ERROR, error_class=type(error).__name__)
+        raise
+    finally:
+        diagnostics.log("serve_exit", code=str(code))
 
 
 def _emit(payload: dict) -> None:

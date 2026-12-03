@@ -28,7 +28,7 @@ updated: 2026-12-02
 
 ## Logging
 
-The runtime and supervisor log shape only: request id, method, model profile, provider and model, token counts, latency, and error class. They never log prompts, completions, context snippets, tool arguments, or keys. The Python logger writes to stderr, and a test asserts that a secret given to the runtime never appears in stderr.
+The runtime and supervisor log shape only: request id, method, model profile, provider and model, token counts, latency, and error class. They never log prompts, completions, context snippets, tool arguments, or keys. The Python logger writes to stderr, and a test asserts that a secret given to the runtime never appears in stderr. Butler.app forwards stderr to unified logging (category `runtime`, or `supervisor` for the Supervisor) only after `RuntimeLogForwarder` re-checks each line against the same allow-list; anything else is counted and dropped unlogged (docs/observability.md, O1).
 
 ## Developer tracing (ADR-0018)
 

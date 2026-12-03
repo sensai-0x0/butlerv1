@@ -1,6 +1,6 @@
 ---
 title: Observability, logging and monitoring across Butler
-status: Proposal (no code changed yet). Decisions marked ADR need one before they ship.
+status: Proposal. Phase O1 is implemented (2026-12-03); O2 to O6 are proposed. Decisions marked ADR need one before they ship.
 date: 2026-12-03
 ---
 
@@ -37,10 +37,10 @@ These come from the repo's rules and ADRs, not preference.
 | Process | Language | Logs | Telemetry and traces | Audit | Gap |
 |---|---|---|---|---|---|
 | **Butler.app** | Swift | `os.Logger`, subsystem `com.metacogna.butler`, 11 categories (`app`, `assist`, `accessibility`, `bridge`, `store`, `runtime`, `runtime-supervisor`, `routines`, `launcher`, `intelligence-runtime`, `connectors`) | `TelemetryEvent` (category, metric, value ms, count, tags), sealed in the encrypted store. `RuntimeTraceRecorder` writes a shape-only `runtime.call` per model call. | `AuditEvent` (type, actor, summary) in the encrypted store | No shared event names; privacy annotations are used in only 9 places; nothing a user can export. |
-| **butler-bridge-host** | Swift CLI | None | None | None | Silent. A failed handshake or bad frame leaves no trace. |
+| **butler-bridge-host** | Swift CLI | `os.Logger` category `bridge-host` (O1): start, socket failure, Mac not running, rejected frame size, relay totals | None | None | ~~Silent~~ Fixed in O1. |
 | **Chrome extension** | TypeScript | `log.warn` and `log.error` to the service-worker console (`src/lib/log.ts`) | Activity sync to the Mac (site and workflow names only) | None | No levels below warn, no structure, no correlation id. |
-| **butler_runtime** | Python | Shape-only logger on stderr (`diagnostics.py`), with a test that a secret never reaches stderr | Calls are reported back to Swift as `RuntimeCallTrace`. LangSmith tracing is dev-only (ADR-0018, Proposed). | n/a | **Butler.app discards its stderr** (`RuntimeProcess.swift` drains the pipe without reading it), so production diagnostics are lost. |
-| **butler_supervisor** | Python | None (no `logging` module) | Its whole job: an OCEL 2.0 object-centric process log in `supervisor.sqlite` ([PROCESS-LOG.md](supervisor/PROCESS-LOG.md)), fed from Butler's outbox (bounded at 10,000, at least once, deduplicated). | Hash-chained audit | Its own failures have nowhere to go. |
+| **butler_runtime** | Python | Shape-only logger on stderr (`diagnostics.py`), with a test that a secret never reaches stderr | Calls are reported back to Swift as `RuntimeCallTrace`. LangSmith tracing is dev-only (ADR-0018, Proposed). | n/a | ~~Butler.app discarded its stderr~~ Fixed in O1: `RuntimeLogForwarder` validates each line and forwards it to category `runtime`. |
+| **butler_supervisor** | Python | `butler_supervisor.diagnostics` (O1), same format and allow-list as the runtime; forwarded to category `supervisor` | Its whole job: an OCEL 2.0 object-centric process log in `supervisor.sqlite` ([PROCESS-LOG.md](supervisor/PROCESS-LOG.md)), fed from Butler's outbox (bounded at 10,000, at least once, deduplicated). | Hash-chained audit | ~~No logger~~ Fixed in O1: `serve_start`, `serve_exit` and `serve_crash`. |
 | **engineering-intelligence** | Python | Hooks write to stderr and fail open | Episode journal in PostgreSQL, plus OCEL episodes (Phase 6) | Governance decisions | Dev-time only; must stay separate. |
 | **mlOps** | Python | Console | Optional MLflow runs in `./mlruns` | n/a | Fine for its purpose. |
 
@@ -169,12 +169,14 @@ If the pilot shows that exports are too slow to diagnose issues across many user
 
 | Phase | Work | Risk |
 |---|---|---|
-| **O1** | Give `butler-bridge-host` an `os.Logger`. Forward runtime stderr into unified logging instead of dropping it. Add MetricKit. | Low; fixes today's blind spots |
+| **O1** ✅ | Give `butler-bridge-host` an `os.Logger`. Forward runtime and Supervisor stderr into unified logging instead of dropping it. Add MetricKit. | Done 2026-12-03 (see below) |
 | **O2** | Event catalogue, `LogRecord` schema, generator and lint. Generated emitters in all three languages. | Low; additive |
 | **O3** | `cue.latency`, `picker.latency` and `cue.outcome` telemetry, plus the Diagnostics view | Low |
 | **O4** | *Export diagnostics* bundle with a preview, including the Chrome ring buffer | Medium; needs a bridge message to pull the buffer (contract change) |
 | **O5** | Optional: consented crash reporting (ADR first) | Medium; data leaves the Mac |
 | **O6** | Optional: OpenTelemetry export in dev and CI for the runtime | Low; dev only |
+
+**What O1 shipped.** `RuntimeLogForwarder` (`ButlerIntelligenceHost`) splits a sidecar's stderr into lines and accepts a line only if it matches `YYYY-MM-DD HH:MM:SS,mmm LEVEL {json}`, its `event` is a lowercase name, and every other key is in the runtime's allow-list with a scalar value (strings up to 64 characters). It re-serialises what it checked and logs it publicly; everything else, including tracebacks, is counted and dropped, never logged. A test keeps the Swift allow-list equal to `ALLOWED_KEYS` in `diagnostics.py`. `butler_supervisor.diagnostics` reuses that allow-list. `MetricKitCollector` saves MetricKit diagnostic payloads through `DiagnosticPayloadStore` to `~/Library/Application Support/Butler/Diagnostics` (directory `0700`, files `0600`, newest 20, refuses a symlink). Read everything with `/usr/bin/log stream --predicate 'subsystem == "com.metacogna.butler"'` (in zsh, plain `log` is a shell builtin).
 
 Decisions to record before shipping: O4's bridge message (contract change), O5 (new consent, data leaves the Mac), and any `traceparent` in the envelope.
 

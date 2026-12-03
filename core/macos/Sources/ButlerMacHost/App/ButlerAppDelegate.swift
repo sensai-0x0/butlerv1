@@ -44,6 +44,8 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private var enabledWatch: AnyCancellable?
     private var goalCueUpdates: AnyCancellable?
     var quickBarUpdates: AnyCancellable?
+    /// On-device crash and hang diagnostics (docs/observability.md, O1). Never leaves the Mac on its own.
+    private let metricKit = MetricKitCollector()
     let quickBarPreferences = QuickBarPreferences()
     lazy var quickBar = QuickBarCoordinator(
         preferences: quickBarPreferences, permission: permission,
@@ -156,6 +158,7 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         setupQuickBar()
+        metricKit.start()
         // AXIsProcessTrusted() never prompts, so starting here keeps launch free of TCC prompts.
         assist.start()
         assist.onApplied = { [weak self] app in

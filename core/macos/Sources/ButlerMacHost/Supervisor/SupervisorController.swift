@@ -254,13 +254,15 @@ public final class SupervisorController: ObservableObject {
         guard FileManager.default.fileExists(atPath: package.appendingPathComponent("pyproject.toml").path) else { return nil }
         let storeDir = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Butler/Supervisor")
-        return RuntimeLaunchConfiguration(
+        var configuration = RuntimeLaunchConfiguration(
             executableURL: uv,
             arguments: ["run", "--project", package.path, "--locked", "--quiet", "butler-supervisor-serve",
                         "--dir", storeDir.path, "--policy", policy.path],
             workingDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("butler-supervisor-\(getuid())"),
             hostVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev",
             helloTimeout: .seconds(120))
+        configuration.logCategory = "supervisor"
+        return configuration
         #else
         return nil  // packaging inside the signed app is decision D2
         #endif
