@@ -59,7 +59,7 @@ decided: 2026-12-03
 | Phase | Status | Commit |
 |---|---|---|
 | 1 | done: `domain/loops.py` (fast every prune; session per ended session; phase every 7 days or at a milestone; `due_loops` gives due, reason, next due) and `domain/lifecycle.py` (hypothesis and record states, legal moves, governed states, search exclusions, the agreed finding mapping). | see git log |
-| 2 | pending | |
+| 2 | done: Alembic 0002 + frozen `schema_v2` (v1 untouched): `supervisor_memory.lifecycle` (NULL on pre-v2 rows = type default), `memory_links` + `memory_link_pairs` (pairs enforced by trigger, parity-tested with the domain), permanent `loop_runs`. Lifecycle is part of the sealed record (`SupervisorMemoryRecord.lifecycle`, schema regenerated). `search()` signature unchanged; excludes refuted, rejected, expired, retired, superseded. | see git log |
 | 3 | pending | |
 | 4 | pending | |
 | 5 | pending | |

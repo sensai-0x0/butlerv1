@@ -67,7 +67,7 @@ def test_handshake_ingest_status_shutdown(server: SupervisorServer) -> None:
                         request("after", "supervisor.status"))
     assert code == 0
     by = {r["in_reply_to"]: r for r in replies}
-    assert by["h"]["result"]["store_revision"] == "0001"
+    assert by["h"]["result"]["store_revision"] == "0002"
     assert by["i1"]["result"] == {"accepted": 3, "duplicates": 0, "dead_lettered": 2}
     assert by["i2"]["result"] == {"accepted": 0, "duplicates": 1, "dead_lettered": 0}
     status = by["s"]["result"]

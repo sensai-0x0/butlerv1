@@ -1,4 +1,8 @@
-"""Search the Supervisor's own memory (ADR-0023): FTS5 + recency, latest revision only, unexpired, typed."""
+"""Search the Supervisor's own memory (ADR-0023): FTS5 + recency, latest revision only, unexpired, typed.
+
+Rows whose latest lifecycle is refuted, rejected, expired, retired or superseded are never returned. Rows written
+before schema v2 have no lifecycle and count as their type's default (open or active).
+"""
 
 from __future__ import annotations
 
@@ -8,11 +12,13 @@ from dataclasses import dataclass
 
 from sqlalchemy import text
 
+from butler_supervisor.domain.lifecycle import SEARCH_EXCLUDED
 from butler_supervisor.domain.memory import MemoryType
 from butler_supervisor.storage.clock import Clock, system_clock
 from butler_supervisor.storage.database import Store
 
 MAX_RESULTS = 8
+_EXCLUDED = ", ".join(f"'{state.value}'" for state in sorted(SEARCH_EXCLUDED))  # fixed enum values
 _TERM = re.compile(r"[A-Za-z0-9]{2,}")
 
 
@@ -52,6 +58,7 @@ def search(store: Store, query: str, *, types: Sequence[MemoryType] = (), limit:
         WHERE supervisor_memory_fts MATCH :q
           AND m.revision = (SELECT MAX(revision) FROM supervisor_memory WHERE memory_id = m.memory_id)
           AND (m.expires_at_us IS NULL OR m.expires_at_us > :now) {type_filter}
+          AND (m.lifecycle IS NULL OR m.lifecycle NOT IN ({_EXCLUDED}))
         ORDER BY rank, m.created_at_us DESC LIMIT :limit
     """
     with store.engine.connect() as connection:

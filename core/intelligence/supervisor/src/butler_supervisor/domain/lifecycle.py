@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from butler_supervisor.domain.memory import MemoryType
+HYPOTHESIS_TYPE = "hypothesis"  # MemoryType.HYPOTHESIS; compared by value so memory.py can import this module
 
 
 class MemoryLifecycle(StrEnum):
@@ -61,16 +61,16 @@ def lifecycle_for_finding(status: str) -> MemoryLifecycle | None:
     return FINDING_TO_LIFECYCLE[status]
 
 
-def default_lifecycle(memory_type: MemoryType) -> MemoryLifecycle:
-    return L.OPEN if memory_type is MemoryType.HYPOTHESIS else L.ACTIVE
+def default_lifecycle(memory_type: str) -> MemoryLifecycle:
+    return L.OPEN if memory_type == HYPOTHESIS_TYPE else L.ACTIVE
 
 
-def allowed_states(memory_type: MemoryType) -> frozenset[MemoryLifecycle]:
-    return HYPOTHESIS_STATES if memory_type is MemoryType.HYPOTHESIS else RECORD_STATES
+def allowed_states(memory_type: str) -> frozenset[MemoryLifecycle]:
+    return HYPOTHESIS_STATES if memory_type == HYPOTHESIS_TYPE else RECORD_STATES
 
 
-def can_move(memory_type: MemoryType, current: MemoryLifecycle, target: MemoryLifecycle) -> bool:
-    moves = HYPOTHESIS_MOVES if memory_type is MemoryType.HYPOTHESIS else RECORD_MOVES
+def can_move(memory_type: str, current: MemoryLifecycle, target: MemoryLifecycle) -> bool:
+    moves = HYPOTHESIS_MOVES if memory_type == HYPOTHESIS_TYPE else RECORD_MOVES
     return target in moves.get(current, frozenset())
 
 
