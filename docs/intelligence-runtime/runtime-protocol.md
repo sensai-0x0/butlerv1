@@ -31,7 +31,7 @@ Every frame has `protocolVersion: 1` and a unique `id`, plus exactly one of:
 
 | Method | Direction | Params → result |
 |---|---|---|
-| `runtime.hello` | host → runtime | `HelloParams` → `HelloResult`. This must be the first request. Other methods fail with `invalid_request` until it succeeds. If there is no common version, the reply is `unsupported_version`. |
+| `runtime.hello` | host → runtime | `HelloParams` → `HelloResult` (with `bundleVersion`, the behaviour bundle it runs; Butler's only trusted baseline for promotions). This must be the first request. Other methods fail with `invalid_request` until it succeeds. If there is no common version, the reply is `unsupported_version`. |
 | `runtime.ping` | host → runtime | `{}` → `{ok: true}` (health check) |
 | `runtime.generate` | host → runtime | `{request: ModelRequest}` → `{response: ModelResponse}` |
 | `runtime.stream` | host → runtime | Same params. It emits `event` frames (`text_delta`, `tool_call_delta`, `structured_delta`, `usage`), then a terminal response or error envelope. |

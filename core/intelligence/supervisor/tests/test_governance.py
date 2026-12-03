@@ -324,3 +324,27 @@ def test_governance_over_the_wire(store_dir: Path, key: bytes) -> None:
     assert by["m"]["result"] == {"proposal_id": proposal.proposal_id, "applied": False,
                                  "reason": "not a memory.lifecycle proposal"}
     assert by["x"]["error"]["code"] == "not_found" and by["f"]["error"]["code"] == "not_allowed"
+
+
+def test_a_lost_rollback_request_is_retried_until_accepted(store: Store, waiting: ImprovementProposal) -> None:
+    """A rollback request that fails (Butler busy or restarting) is asked again on the next check, then never again."""
+    from butler_supervisor.application.reflect import HostCallError
+
+    deploy(store, waiting)
+    deployed = NOW + timedelta(minutes=5)
+    EventStore(store).ingest([call(n, deployed - timedelta(minutes=60 - n)) for n in range(50)])
+    EventStore(store).ingest([call(100 + n, deployed + timedelta(seconds=n + 1), "timeout" if n % 10 == 0 else "ok")
+                              for n in range(50)])
+    answers: list[Any] = [HostCallError("busy"), {"status": "refused"}, {"status": "accepted"}]
+    asked: list[str] = []
+
+    def host(method: str, params: dict[str, Any]) -> dict[str, Any]:
+        asked.append(method)
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monitor = Monitor(store, POLICY, "governed_improvement", host, Clock(deployed + timedelta(hours=2)))
+    assert [monitor.check().rollback_requested for _ in range(4)] == [False, False, True, False]
+    assert asked == ["host.rollback.request"] * 3  # retried twice, then accepted and not asked again

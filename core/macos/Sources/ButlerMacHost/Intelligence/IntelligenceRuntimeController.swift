@@ -47,6 +47,8 @@ public final class IntelligenceRuntimeController: ObservableObject {
     /// The approved behaviour bundle the runtime runs (`--bundle`, ADR-0022); nil runs the built-in default.
     /// Only `SupervisorGovernor` sets it, after Touch ID approval or for a pre-authorised rollback.
     public private(set) var bundlePath: URL?
+    /// The bundle version the running runtime reported at hello: what Butler actually runs (S9 governance).
+    public private(set) var activeBundleVersion: String?
     /// Shape-only host-call observations for the Supervisor (S4); applies from the next runtime start.
     public var supervisorObserver: SupervisorObserver?
 
@@ -131,11 +133,13 @@ public final class IntelligenceRuntimeController: ObservableObject {
         do {
             try await next.start()
             running = (providers, fast, bundlePath)
+            activeBundleVersion = await next.bundleVersion
             status = .ready(providers: providers)
         } catch {
             runtimeLogger.error("intelligence runtime failed to start")
             supervisor = nil
             running = nil
+            activeBundleVersion = nil
             status = .failed("The assistant runtime couldn't start.")
         }
     }
@@ -168,6 +172,7 @@ public final class IntelligenceRuntimeController: ObservableObject {
         await current.shutdown()
         supervisor = nil
         running = nil
+        activeBundleVersion = nil
     }
 
     // MARK: - Launch configuration (D2: developer builds run the package from the source tree)

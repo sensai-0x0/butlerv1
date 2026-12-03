@@ -88,6 +88,11 @@
           "minLength": 1,
           "maxLength": 32
         },
+        "bundleVersion": {
+          "description": "sha256 of the behaviour bundle the runtime is running (the built-in default or --bundle). Butler.app uses it as the only trusted baseline for promotions and rollbacks.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "capabilities": {
           "type": "array",
           "maxItems": 16,

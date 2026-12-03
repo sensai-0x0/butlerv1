@@ -241,3 +241,32 @@ def test_server_reflects_through_a_host_model_call(store_dir: Path) -> None:
     assert by["r"]["result"]["reflection_id"].startswith("rfl-")
     assert by["s2"]["result"]["open_findings"] == 3 and by["s2"]["result"]["supervise_calls_today"] == 1
     assert sha256_hex(by["h-1"]["params"]["response_schema"]) == sha256_hex(OUTPUT_SCHEMA)
+
+
+def test_requests_that_could_call_the_host_wait_while_a_host_call_is_open(store_dir: Path) -> None:
+    """While the reflection waits on the model, a prune or a re-hello is refused (retryable), so no nested host call
+    can swallow the outer call's reply; ingest is still served, and the reflection completes."""
+    key = base64.b64encode(os.urandom(32)).decode()
+    params = {"protocol_version": 1, "host_version": "t", "workspace_id": f.WS, "mode": "reflect",
+              "policy_sha256": "0" * 64, "store_key_b64": key,
+              "approval_public_key_b64": base64.b64encode(b"\x02" * 32).decode()}
+    host_reply = {"protocol_version": 1, "id": "b-9", "in_reply_to": "h-1", "result": {
+        "output": {name: [] for name in OUTPUT_SCHEMA["required"]}, "model": "claude-sonnet-5-5",
+        "model_tier": "standard", "input_tokens": 10, "output_tokens": 5}}
+    inbound = b"".join([
+        frame(req("h", "supervisor.hello", params)),
+        frame(req("i", "supervisor.ingest", {"events": failing_session()})),
+        frame(req("r", "supervisor.reflect", {"scope": "session", "scope_id": "sess-a"})),
+        frame(req("m", "supervisor.maintain", {})), frame(req("h2", "supervisor.hello", params)),
+        frame(req("i2", "supervisor.ingest", {"events": [ev(9, "model.call", "sess-z", "turn-z")]})),
+        frame(host_reply), frame(req("m2", "supervisor.maintain", {}))])
+    writer = io.BytesIO()
+    SupervisorServer(store_dir, clock=Clock(BASE + timedelta(hours=1))).serve(io.BytesIO(inbound), writer)
+    writer.seek(0)
+    frames = [json.loads(b) for b in iter(lambda: read_frame(writer), None)]
+    by = {fr.get("in_reply_to") or fr["id"]: fr for fr in frames}
+    for refused in ("m", "h2"):
+        assert by[refused]["error"]["code"] == "conflict" and by[refused]["error"]["retryable"] is True
+    assert by["i2"]["result"]["accepted"] == 1
+    assert by["r"]["result"]["reflection_id"].startswith("rfl-")
+    assert "result" in by["m2"]  # once the host call is answered, a prune runs

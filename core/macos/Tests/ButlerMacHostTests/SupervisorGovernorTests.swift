@@ -15,7 +15,17 @@ private struct StubAuthenticator: ApprovalAuthenticator {
 @MainActor
 private final class RecordingRuntime: BundleRuntime {
     var bundles: [URL?] = []
-    func useBundle(_ url: URL?) async throws { bundles.append(url) }
+    let defaultVersion: String?
+    var activeBundleVersion: String?
+    init(defaultVersion: String?) {
+        self.defaultVersion = defaultVersion
+        activeBundleVersion = defaultVersion
+    }
+    /// Like the runtime: the default when no file is given, otherwise the file's version.
+    func useBundle(_ url: URL?) async throws {
+        bundles.append(url)
+        activeBundleVersion = url.map { $0.deletingPathExtension().lastPathComponent } ?? defaultVersion
+    }
 }
 
 private final class Box<T>: @unchecked Sendable { var value: T?; init() {} }
@@ -81,17 +91,49 @@ struct SupervisorGovernorTests {
             #expect(try await client.reflect(session: store.supervisorRef("sess", session)) != .deferred("mode"))
         }
 
-        let runtime = RecordingRuntime()
         let defaults = UserDefaults(suiteName: "butler.s7.\(UUID().uuidString)")!
         let bundles = dir.appendingPathComponent("bundles")
-        let governor = SupervisorGovernor(store: store, keychain: keychain, runtime: runtime,
-                                          authenticator: StubAuthenticator(), bundleDirectory: bundles,
-                                          defaults: defaults, client: { client })
-        governorBox.value = governor
-        await governor.refresh()
-        #expect(governor.pending.count == 1)
-        let detail = try await governor.detail(try #require(governor.pending.first).id)
+        func makeGovernor(running: String?) -> (SupervisorGovernor, RecordingRuntime) {
+            let runtime = RecordingRuntime(defaultVersion: running)
+            return (SupervisorGovernor(store: store, keychain: keychain, runtime: runtime,
+                                       authenticator: StubAuthenticator(), bundleDirectory: bundles,
+                                       defaults: defaults, client: { client }), runtime)
+        }
+        let probe = makeGovernor(running: nil).0
+        await probe.refresh()
+        #expect(probe.pending.count == 1)
+        let detail = try await probe.detail(try #require(probe.pending.first).id)
         #expect(detail.isBundle && detail.passedExperiment != nil)
+        let baseline = try #require(detail.baselineBundleVersion)
+
+        // Swift's own checks, before Touch ID: it must know what it runs, the proposal must start from that, and the
+        // candidate must be exactly that bundle with the changes the sheet shows.
+        await #expect(throws: SupervisorGovernor.Failure.runtimeNotReady) {
+            try await probe.decide(detail, decision: "approved")
+        }
+        await #expect(throws: SupervisorGovernor.Failure.draftedForAnotherSetup) {
+            let (elsewhere, held) = makeGovernor(running: String(repeating: "c", count: 64))
+            defer { withExtendedLifetime(held) {} }  // the governor holds its runtime weakly
+            try await elsewhere.decide(detail, decision: "approved")
+        }
+        let (governor, runtime) = makeGovernor(running: baseline)
+        var shown = try await client.call("supervisor.proposal.show", params: ["proposal_id": .string(detail.id)])
+        guard case .object(var proposal)? = shown["proposal"], case .array(let changes)? = proposal["proposed_changes"] else {
+            Issue.record("no changes")
+            return
+        }
+        proposal["proposed_changes"] = .array(changes.map { change in
+            guard case .object(var c) = change else { return change }
+            c["value"] = .int(9)  // the sheet would show 9; the candidate bundle holds something else
+            return .object(c)
+        })
+        shown["proposal"] = .object(proposal)
+        let forged = try #require(SupervisorProposalDetail(shown))
+        await #expect(throws: SupervisorGovernor.Failure.candidateDoesNotMatch) {
+            try await governor.decide(forged, decision: "approved")
+        }
+        #expect(runtime.bundles.isEmpty)  // nothing ran before every check passed
+        governorBox.value = governor
 
         #expect(try await governor.decide(detail, decision: "approved", rationale: "Fewer, better sources.") == "monitoring")
         let candidate = try #require(detail.candidateBundleVersion)
@@ -104,7 +146,8 @@ struct SupervisorGovernorTests {
         #expect(refused == .success(["status": .string("refused")]))
 
         try await governor.rollBack(trigger: "manual")
-        #expect(runtime.bundles.last == bundles.appendingPathComponent("\(try #require(detail.baselineBundleVersion)).json"))
+        #expect(runtime.bundles.last == .some(nil))  // the built-in default it really ran, never Supervisor-named bytes
+        #expect(runtime.activeBundleVersion == baseline)
         #expect(try await client.proposal(id: detail.id).status == "rolled_back" && governor.active == nil)
         await #expect(throws: SupervisorGovernor.Failure.nothingToRollBack) { try await governor.rollBack(trigger: "manual") }
 

@@ -30,6 +30,9 @@ async def test_hello_returns_version_and_capabilities() -> None:
     result = sink.terminal("hello-1")["result"]
     assert result["protocolVersion"] == 1
     assert result["capabilities"][0]["provider"] == "fake"
+    from butler_runtime.runtime.behaviour import default_behaviour
+
+    assert result["bundleVersion"] == default_behaviour().version  # Butler's only trusted promotion baseline
 
 
 async def test_hello_with_no_common_version_is_unsupported() -> None:

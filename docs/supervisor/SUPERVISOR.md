@@ -2,7 +2,7 @@
 
 The Supervisor is Butler's metacognition for its in-app AI: it watches **how** Butler's answers are produced, works out what could be better, and proposes changes that **a person approves**. It never sees what the person asked, what Butler answered, or anything in their memory, and it can never change Butler by itself.
 
-This page describes the function as built (S0–S8) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
+This page describes the function as built (S0–S9) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
 
 ## 1. Three layers and one authority
 
@@ -236,8 +236,12 @@ A test signs in Swift and verifies with the real Python contract. It proves the 
 
 ### Promoting a bundle
 
-Butler fetches the candidate's and the current bundle's canonical bytes (`supervisor.bundle.get`) and re-hashes them. The hash is the identity, and the Supervisor is not trusted. It then:
-1. writes both bundles to `~/Library/Application Support/Butler/Bundles/<version>.json` (owner-only);
+Before Touch ID is even asked for, Butler checks the proposal itself, because the Supervisor is not trusted:
+- **The starting point is what really runs.** The runtime reports its bundle version at hello (`bundleVersion`). A proposal drafted against any other bundle is refused ("prepared for a different setup").
+- **The candidate is exactly what the sheet shows.** Butler fetches the running bundle's and the candidate's canonical bytes (`supervisor.bundle.get`) and re-hashes them. It then rebuilds the candidate itself, applying the shown change operations to the running bundle (`SupervisorCandidateCheck`), and requires an exact match. It also recomputes the diff hash that the signature binds.
+
+Only then does it ask for Touch ID, sign, and:
+1. write the checked candidate to `~/Library/Application Support/Butler/Bundles/<version>.json` (owner-only), and the running bundle too when it came from a file;
 2. restarts the runtime with `--bundle`;
 3. records a `DeploymentRecord` (`supervisor.deployment.record`).
 
@@ -255,7 +259,7 @@ Memory lifecycle proposals need no test. Once approved, `supervisor.memory.apply
 
 After each ingest the Supervisor compares the turns since the promotion with the same number before it, against the guardrails the policy fixes for the approval class. Examples: error rate, p95 time to first token, cost per turn, retry rate. The Supervisor cannot change those guardrails.
 - **No breach** over a full window (50 turns): the promotion is **accepted**.
-- **Breach:** it is audited once. In `governed_improvement` mode the Supervisor asks Butler to roll back (`host.rollback.request`). Rollback was authorised with the approval, so it doesn't ask the person again. Butler restores the previous bundle, restarts the runtime and records the rollback; the proposal is **rolled back**.
+- **Breach:** it is audited once. In `governed_improvement` mode the Supervisor asks Butler to roll back (`host.rollback.request`). Rollback was authorised with the approval, so it doesn't ask the person again. Butler restores the bundle it was running before the promotion (the built-in default, or the file it wrote itself), never a version the Supervisor names, restarts the runtime and records the rollback; the proposal is **rolled back**. A request that fails (Butler busy or restarting) is asked again on later checks until Butler accepts it.
 - **Lower modes:** the breach is recorded, and the person can undo the change from the Supervisor card at any time.
 
 ## 8. The repository review and the command line (S8, shipped)
@@ -294,11 +298,38 @@ It runs in two places, and is advisory in both:
 
 There is deliberately **no approve, promote or roll back** on the command line. Those happen only in Butler.app, after Touch ID (section 7). The memory-loop commands (`maintain`, `loops`, `check`) are described in [MEMORY-LOOPS.md](MEMORY-LOOPS.md).
 
-## 9. What comes next
+## 9. Slice acceptance (S9, shipped)
 
-| Phase | Function |
-|---|---|
-| S9 Acceptance | One end-to-end run from observation to rollback and restore, with no unapproved write anywhere |
+`tests/test_acceptance.py` runs the whole loop through the real `butler-supervisor-serve` process. The test plays Butler.app: it speaks the stdio protocol, answers `host.model.generate` with the real runtime and the fake provider, and signs with a key only it holds. Nothing is seeded into the store directly.
+
+1. **Observe:** two sessions where procedural questions find no memory; a duplicate delivery is ignored.
+2. **Reflect, find:** a reflection per session through the runtime; the second substantiates the finding.
+3. **Propose, experiment:** a `retrieval_update` ("let chat read procedural memory"); its replay improves recall with no regression.
+4. **No approval, no promotion:** a promotion without a recorded approval, and an approval signed with another key, are refused.
+5. **Approve, promote:** a signed approval; the deployment is recorded; the runtime built from the fetched bundle stamps its answers with the new version.
+6. **Monitor, roll back:** errors rise after the promotion; the Supervisor asks for the rollback, Butler records it, and the proposal is rolled back.
+7. **Audit, restore:** the audit chain verifies; a sealed backup restored into a fresh directory has the same rows and the same chain.
+
+The Swift side of the same loop (`SupervisorGovernorTests`) runs against the real Supervisor process too, including Swift's own candidate check.
+
+### What the reviews changed
+
+Security, UX and architecture reviews ran on the slice. Their critical and high findings were fixed before acceptance:
+- Swift checks the candidate and the starting bundle itself, and rolls back only to what it ran (section 7).
+- One host call at a time: while the Supervisor waits on Butler, a reflection, prune or re-hello is refused as retryable, so no reply is lost.
+- A failed rollback request is retried until Butler accepts it.
+- The review sheet stays open through Touch ID and shows any failure in place; a cancelled Touch ID is not an error; every failure has plain words and a next step; benefits, the number of test cases and any regressions are shown; evidence uses plain labels.
+
+### Known gaps, for a later wave
+
+The reviews also found medium issues that are recorded here, not fixed in S9:
+- **Crash recovery.** Multi-record writes (approval, deployment, memory apply, reflection and its findings) are not atomic, so a crash in between can leave a proposal stuck. An unexpected exception ends the server instead of answering `internal`. A store migrated by a newer build fails to open with an unclear error.
+- **Stacked promotions.** Candidates are drafted from the built-in default bundle. While another promotion is active, Swift now refuses them; drafting from the active bundle is the fix.
+- **Bundle scope.** Bundles can still change `supervision_defaults` and the `supervise.*` profiles, and `policy.json`'s `refusedChangeAreas` is not enforced in code. Tier choices are not limited to the shipped models.
+- **Swift-side limits.** The daily model-call budget is enforced only in the Supervisor; Swift has no cap of its own on `host.model.generate`.
+- **Binding.** The proposal version never increases, the signed payload has no workspace, and memory amendments bind their id but not their text. `maintenance/apply.py` repeats the approval check without the TTL cap or the status check.
+- **UX.** A running change cannot be undone once the Supervisor is switched off; the autonomy picker does not explain each mode; `host.approval.request` answers "shown" without a visible cue.
+- **Docs.** ADR-0020 to ADR-0023 describe some writers (normative mirrors, task state, procedural bundles) that are not built yet, and ADR-0022 says guardrails are fixed at approval while the monitor reads the current policy.
 
 New prompt text, agents and skills are never promoted in the app; they become repository proposals that a person reviews.
 

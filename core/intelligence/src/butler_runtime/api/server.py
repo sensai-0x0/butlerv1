@@ -141,6 +141,7 @@ class RuntimeServer:
             protocol_version=max(common),
             runtime_version=__version__,
             capabilities=self._router.capabilities(),
+            bundle_version=self._router.active_behaviour().version,
         )
         log("hello", version=request.params.host.version)
         await self._send_result(request.id, result.to_wire())

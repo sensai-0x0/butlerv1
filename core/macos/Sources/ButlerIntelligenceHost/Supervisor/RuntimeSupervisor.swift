@@ -39,6 +39,8 @@ public actor RuntimeSupervisor {
     private let sleep: Sleep
     public private(set) var state: RuntimeSupervisorState = .idle
     public private(set) var capabilities: [RuntimeModelCapabilities] = []
+    /// The behaviour bundle the runtime reported at hello (nil from an older runtime).
+    public private(set) var bundleVersion: String?
     public private(set) var launchCount = 0
     private var process: RuntimeProcessHandle?
     private var connection: RuntimeConnection?
@@ -150,6 +152,7 @@ public actor RuntimeSupervisor {
                                                    features: hostFeatures)
             guard launchID == currentLaunch, !stopping else { return }
             capabilities = hello.capabilities
+            bundleVersion = hello.bundleVersion
             state = .ready(runtimeVersion: hello.runtimeVersion)
         } catch RuntimeHostError.runtime(let payload) where payload.code == .unsupportedVersion {
             state = .failed(.incompatibleVersion)
