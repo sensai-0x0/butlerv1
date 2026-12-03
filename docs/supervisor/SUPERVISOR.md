@@ -2,7 +2,7 @@
 
 The Supervisor is Butler's metacognition for its in-app AI: it watches **how** Butler's answers are produced, works out what could be better, and proposes changes that **a person approves**. It never sees what the person asked, what Butler answered, or anything in their memory, and it can never change Butler by itself.
 
-This page describes the function as built and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
+This page describes the function as built (S0–S5) and as planned. Rationale lives in the ADRs (0020–0023), rules in `.agents/rules/supervisor.md`, the constitution in [CHARTER.md](CHARTER.md) and [AUTHORITY.md](AUTHORITY.md), and the tables in [PROCESS-LOG.md](PROCESS-LOG.md).
 
 ## 1. Three layers and one authority
 
@@ -87,11 +87,62 @@ Only then is the store opened. A store created for another workspace or with ano
 
 The Supervisor is **off by default**. It runs only while the person has turned it on in Settings → Supervisor **and** cloud inference is on; turning either off stops the process and stops recording. Refreshes are serialised, so toggling quickly never launches two processes.
 
-## 5. What comes next
+## 5. Session reflection and the Supervisor's memory (S5, shipped)
+
+Once a session ends, the Supervisor looks back at how it went and writes down what it learned **about Butler**.
+
+### When it reflects
+
+Never per event. Butler.app asks for a reflection (`supervisor.reflect`) when:
+- a conversation is forgotten (`sessionEnded`);
+- a session has been quiet for 30 minutes;
+- ingest reports the session **due**: three or more failure signals since its last reflection (`reflect_due` on the ingest result).
+
+The Supervisor then applies its own gates, from the pinned policy, and answers with a reason when it declines:
+- `mode`: reflection needs the `reflect` mode, which Butler asks for only when it can serve model calls;
+- `interval`: at least 30 minutes since this session's last reflection;
+- `no_events`: nothing new since then;
+- `budget`: at most 20 Supervisor model calls a day, each counted in the audit log before it is made.
+
+### How it reflects
+
+1. **Evidence.** It selects the session's events, including memory searches and tool proposals joined to the session's turns, and builds a bounded bundle: up to 56 recent events and 8 checks, each with the evidence id a claim must cite.
+2. **Deterministic checks.** Eight detectors count known failure patterns: memory returned but not cited, procedural memory unused, retries or larger-model requests, stopped answers, failed reasoning cards, failed or timed-out calls, empty memory searches, and refused tools. A check that reaches its threshold *fires* and becomes independent evidence. The model never decides what fired.
+3. **Prior knowledge.** It searches its **own** memory (semantic, hypothesis and procedural rows about the fired patterns). It never reads product memory.
+4. **One model call.** It asks Butler.app for `host.model.generate` with profile `supervise.reflect` (standard tier, prompt `supervise-v1`). Butler runs it through the runtime under the same consent, routing and output validation as any other call. The runtime gives `supervise.*` calls no product-memory context, whatever the caller asks. The Supervisor never sees a key. While it waits, it keeps answering Butler's other requests; a second reflection is refused as a conflict.
+5. **Grounding.** The model's claims are untrusted and are relabelled:
+   - citations the bundle did not contain are dropped;
+   - an observed or inferred claim left without evidence becomes a hypothesis;
+   - "verified" becomes "observed", because the model can never verify;
+   - "decision" becomes a hypothesis, because decisions belong to governance;
+   - candidate lessons are always hypotheses.
+
+   Fired checks are added as observed claims cited to the check itself. If the model is unavailable, the reflection is written from the checks alone (`deterministic-v1`).
+
+### What it writes
+
+| Record | Rule |
+|---|---|
+| **Reflection** | One per session reflection, accepted, with its evidence (≤64) and the versions it inspected (detectors, prompt, model) |
+| **Finding** | One per failure pattern, deduplicated by a signature over category, component and pattern. `identified` the first time; `substantiated` once a second session supports it; a `resolved` finding that fires again goes back to `investigating`; `disputed` and `superseded` are never reopened. Every change is a new revision with evidence links |
+| **Episodic memory** | One row per reflection, summarising its grounded claims, for later retrieval |
+
+Converting findings into hypothesis memory, the hypothesis lifecycle and pruning are the Supervisor's memory loops (`butler_supervisor.maintenance`, built separately). Nothing here can approve, promote or change Butler.
+
+### How it is checked
+
+`butler-supervisor-eval` runs the labelled `supervisor_reflection` suite: sessions with a scripted model, scored on four gates.
+- detection: the checks fire exactly as labelled;
+- grounding: every factual claim cites held evidence;
+- labels: fabricated citations, "verified", "decision" and lessons are downgraded as labelled;
+- privacy: free text is dead-lettered and never reaches the model or the store.
+
+All four must score 1.0, and the verify gate runs the suite. A real-process test runs the whole loop: Swift → Supervisor → Swift → runtime (fake provider) → Supervisor.
+
+## 6. What comes next
 
 | Phase | Function |
 |---|---|
-| S5 Reflection | Session-level reflection over evidence bundles through `host.model.generate` (the Supervisor never holds provider keys), with retrieval over its own memory, epistemic downgrade of uncited claims, and a finding lifecycle |
 | S6 Proposals and experiments | Improvement proposals with a legal state machine; behaviour bundles (profiles, routing, retrieval plan, prompt-version choice) identified by SHA-256; replay experiments of baseline against candidate with the fake provider |
 | S7 Governance | A review sheet, Touch ID or Mac password, an Ed25519 signature bound to the proposal version and diff hash; promotion restarts the runtime on the new bundle; guardrail breaches roll back automatically |
 | S8 Repo review | `butler-supervisor` CLI and a read-only architecture audit on pushes to `main` that writes proposals, never code |
@@ -99,13 +150,14 @@ The Supervisor is **off by default**. It runs only while the person has turned i
 
 New prompt text, agents and skills are never promoted in the app; they become repository proposals that a person reviews.
 
-## 6. Running it
+## 7. Running it
 
 ```sh
 cd core/intelligence/supervisor
 uv run --group dev pytest --cov            # package tests (80% gate)
+uv run butler-supervisor-eval              # supervisor_reflection: detection, grounding, labels, privacy = 1.0
 uv run butler-supervisor status             # and doctor, audit-verify, backup, restore, ingest, export-ocel
-cd core/macos && swift test --filter "Supervisor"   # factory, client, outbox, controller, real-process round trip
+cd core/macos && swift test --filter "Supervisor"   # factory, client, outbox, controller, reflection, real-process loops
 ```
 
 The `butler-supervisor` CLI works on a separate **developer** store by default (`~/Library/Application Support/Butler/dev/Supervisor`, key in the Keychain item `com.metacogna.butler.dev` / `butler.supervisor.store.key`). `--store app` inspects the store Butler.app runs (`…/Butler/Supervisor`) **read-only**: the key comes from Butler's own Keychain item (`com.metacogna.butler` / `butler.supervisor.store`), so macOS asks you before the CLI may read it; the store is never created or migrated; its workspace is taken from the store once the key is proven; and `ingest`, `restore` and `backup` (which rotates files in Butler's directory) are refused. `status`, `doctor`, `audit-verify` and `export-ocel` work on both.

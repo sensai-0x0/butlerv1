@@ -360,6 +360,11 @@ jobs:
           python3 shared/design/build_tokens.py --check
           python3 shared/copy/build_copy.py --check
 
+      - name: Validate shared fixtures against their JSON Schemas
+        run: |
+          python3 -m pip install --quiet "jsonschema>=4.18"
+          python3 shared/schemas/validate_fixtures.py
+
       - name: Run Chrome lint, typecheck, unit tests & production build
         if: steps.detect.outputs.dir != ''
         working-directory: ${{ steps.detect.outputs.dir }}

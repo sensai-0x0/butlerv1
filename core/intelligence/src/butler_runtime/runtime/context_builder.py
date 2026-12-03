@@ -22,6 +22,8 @@ from butler_runtime.orchestration.retrieval_plan import RetrievalPlan, plan
 MemorySearch = Callable[[str, int, tuple[SearchableMemoryTier, ...] | None], Awaitable[MemorySearchResult]]
 
 CONTEXT_FAMILIES = frozenset({"chat", "reason"})  # task families that get memory context by default
+# The Supervisor never reads product memory (ADR-0020): no caller setting can give these families context.
+NEVER_CONTEXT_FAMILIES = frozenset({"supervise"})
 MAX_ITEMS = 6
 MAX_CONTEXT_CHARS = 6_000
 MAX_QUERY_CHARS = 500
@@ -43,6 +45,9 @@ class ContextPackage:
 
 
 def wants_context(request: ModelRequest) -> bool:
+    family = request.model_profile.split(".", 1)[0]
+    if family in NEVER_CONTEXT_FAMILIES:
+        return False
     meta = request.metadata
     if meta is not None and meta.use_context is not None:
         return meta.use_context

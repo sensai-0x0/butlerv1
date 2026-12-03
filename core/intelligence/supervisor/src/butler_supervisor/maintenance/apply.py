@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -24,7 +23,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from sqlalchemy import select
 
-from butler_supervisor.domain.governance import ApprovalDecision
+from butler_supervisor.domain.governance import ApprovalDecision, signing_key_id  # shared with Swift (S7)
 from butler_supervisor.domain.lifecycle import MemoryLifecycle, can_move
 from butler_supervisor.domain.links import LinkRelation, MemoryLink, NodeType
 from butler_supervisor.domain.memory import MemoryType, SourceRecord, SupervisorMemoryRecord
@@ -56,14 +55,6 @@ class _Plan:
     target: MemoryLifecycle
     promote_as: MemoryType | None
     superseded_by: str | None
-
-
-def signing_key_id(public_key: bytes) -> str:
-    """SHA-256 of the raw 32-byte Ed25519 key, lowercase hex. Agreed with S7; switch to
-    butler_supervisor.domain.governance.signing_key_id once S5 is on develop."""
-    if len(public_key) != 32:
-        raise ValueError("an Ed25519 public key is 32 bytes")
-    return hashlib.sha256(public_key).hexdigest()
 
 
 def promoted_id(memory_id: str) -> str:

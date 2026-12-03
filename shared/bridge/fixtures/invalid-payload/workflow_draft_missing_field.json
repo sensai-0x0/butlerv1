@@ -1,0 +1,13 @@
+{
+  "protocolVersion": 1,
+  "msgId": "fx_workflow_draft",
+  "sourceClient": "chrome",
+  "generation": 3,
+  "sentAtMs": 1764633600000,
+  "type": "workflow_draft",
+  "payload": {
+    "draftId": "fx_draft_1",
+    "name": "PR review handoff",
+    "createdAtMs": 1764633600000
+  }
+}

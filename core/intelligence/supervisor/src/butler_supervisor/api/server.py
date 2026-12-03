@@ -1,9 +1,12 @@
-"""The Supervisor's stdio server (S4): hello → ingest / status / health → shutdown.
+"""The Supervisor's stdio server: hello → ingest / status / reflect → shutdown (S4, S5).
 
 Butler.app is the only peer. It opens with `supervisor.hello`, which carries the store key, workspace, mode and the
 pinned policy hash; the store is opened only then. Ingest is per event: one bad event is dead-lettered, never the
-batch. Methods of later phases answer `not_allowed` rather than pretending. Every frame is answered or, if the
-stream itself is broken, the server stops (Butler.app restarts it). stdout carries frames only.
+batch. Methods of later phases answer `not_allowed` rather than pretending. stdout carries frames only.
+
+The channel is bidirectional during `supervisor.reflect`: the Supervisor asks Butler.app for one model call
+(`host.model.generate`) and, while it waits, keeps answering Butler's other requests (a second reflection is
+refused as a conflict). If the stream itself breaks, the server stops and Butler.app restarts it.
 """
 
 from __future__ import annotations
@@ -22,14 +25,19 @@ from sqlalchemy import func, select
 from butler_supervisor import __version__
 from butler_supervisor.api.framing import FrameError, read_frame, write_frame
 from butler_supervisor.api.protocol import (
+    METHOD_MODELS,
     PROTOCOL_VERSION,
     HelloParams,
     HelloResult,
     IngestResult,
     ProtocolError,
+    ReflectParams,
     StatusResult,
     SupervisorEnvelope,
 )
+from butler_supervisor.application.policy import SupervisorPolicy
+from butler_supervisor.application.reflect import HostCallError, Reflector
+from butler_supervisor.application.triggers import due_sessions
 from butler_supervisor.storage import migrator
 from butler_supervisor.storage.clock import Clock, system_clock
 from butler_supervisor.storage.database import Store, StoreError, open_store
@@ -37,8 +45,9 @@ from butler_supervisor.storage.events import EventStore
 from butler_supervisor.storage.schema import TABLES
 
 MAX_EVENTS_PER_BATCH = 100
-LATER_PHASES = {"supervisor.reflect", "supervisor.proposals.list", "supervisor.proposal.show",
-                "supervisor.experiment.run", "supervisor.approval.record", "supervisor.deployment.record"}
+LATER_PHASES = {"supervisor.proposals.list", "supervisor.proposal.show", "supervisor.experiment.run",
+                "supervisor.approval.record", "supervisor.deployment.record"}
+OPEN_FINDING_STATUSES = ("identified", "investigating", "substantiated")
 
 
 class MethodError(Exception):
@@ -57,17 +66,24 @@ class SupervisorServer:
     def __init__(self, store_dir: Path, policy_path: Path | None = None, clock: Clock = system_clock) -> None:
         self.store_dir = store_dir
         self.policy_path = policy_path
+        self.policy = SupervisorPolicy.load(policy_path)
         self.clock = clock
         self.session: Session | None = None
         self.running = True
+        self.reflecting = False
+        self._reader: BinaryIO | None = None
+        self._writer: BinaryIO | None = None
+        self._host_calls = 0
         self.handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "supervisor.hello": self._hello, "supervisor.ingest": self._ingest,
-            "supervisor.status": self._status, "supervisor.shutdown": self._shutdown,
+            "supervisor.status": self._status, "supervisor.reflect": self._reflect,
+            "supervisor.shutdown": self._shutdown,
         }
 
     # --- loop ------------------------------------------------------------------------------------------------
 
     def serve(self, reader: BinaryIO, writer: BinaryIO) -> int:
+        self._reader, self._writer = reader, writer
         try:
             while self.running:
                 body = read_frame(reader)
@@ -83,19 +99,28 @@ class SupervisorServer:
         return 0
 
     def handle(self, body: bytes) -> bytes | None:
+        envelope = self._parse(body)
+        if not isinstance(envelope, SupervisorEnvelope):
+            return envelope
+        if envelope.method is None:
+            return None  # a late reply to a host call that already gave up
+        return self._dispatch(envelope)
+
+    def _parse(self, body: bytes) -> SupervisorEnvelope | bytes | None:
         try:
             raw = json.loads(body)
         except json.JSONDecodeError:
             return None  # not JSON: nothing to address a reply to
         try:
-            envelope = SupervisorEnvelope.model_validate(raw)
+            return SupervisorEnvelope.model_validate(raw)
         except ValidationError:
             request_id = raw.get("id") if isinstance(raw, dict) else None
             if not isinstance(request_id, str) or not 0 < len(request_id) <= 128:
                 return None
             return self._reply(request_id, error=ProtocolError(code="invalid_request", message="malformed frame"))
-        if envelope.method is None:
-            return None  # replies to host calls are not used before S5
+
+    def _dispatch(self, envelope: SupervisorEnvelope) -> bytes:
+        assert envelope.method is not None
         try:
             handler = self.handlers.get(envelope.method)
             if handler is None:
@@ -119,6 +144,42 @@ class SupervisorServer:
             self.session.store.close()
             self.session = None
 
+    # --- calls to Butler.app ---------------------------------------------------------------------------------
+
+    def host_call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        """One request to Butler.app; answers Butler's own requests while waiting. Raises HostCallError."""
+        if self._reader is None or self._writer is None:
+            raise HostCallError("no host connection")
+        params_model, result_model = METHOD_MODELS[method]
+        assert params_model is not None
+        checked = params_model.model_validate(params).model_dump(mode="json", exclude_none=True)
+        self._host_calls += 1
+        call_id = f"h-{self._host_calls}"
+        request = SupervisorEnvelope(protocol_version=PROTOCOL_VERSION, id=call_id, method=method, params=checked)
+        write_frame(self._writer, request.model_dump_json(exclude_none=True).encode())
+        while True:
+            body = read_frame(self._reader)
+            if body is None:
+                self.running = False
+                raise HostCallError("Butler.app closed the connection")
+            envelope = self._parse(body)
+            if not isinstance(envelope, SupervisorEnvelope):
+                if envelope is not None:
+                    write_frame(self._writer, envelope)
+                continue
+            if envelope.method is None:
+                if envelope.in_reply_to != call_id:
+                    continue
+                if envelope.error is not None or envelope.result is None:
+                    raise HostCallError(envelope.error.code if envelope.error else "empty result")
+                try:
+                    return result_model.model_validate(envelope.result).model_dump(mode="json")
+                except ValidationError as error:
+                    raise HostCallError("invalid host result") from error
+            write_frame(self._writer, self._dispatch(envelope))
+            if not self.running:
+                raise HostCallError("shutting down")
+
     # --- methods ---------------------------------------------------------------------------------------------
 
     def _require(self) -> Session:
@@ -127,6 +188,8 @@ class SupervisorServer:
         return self.session
 
     def _hello(self, params: dict[str, Any]) -> dict[str, Any]:
+        if self.reflecting:
+            raise MethodError("conflict", "a reflection is running")
         try:
             hello = HelloParams.model_validate(params)
         except ValidationError as error:
@@ -148,20 +211,42 @@ class SupervisorServer:
         if not isinstance(events, list) or not 1 <= len(events) <= MAX_EVENTS_PER_BATCH:
             raise MethodError("invalid_request", f"events must be a list of 1..{MAX_EVENTS_PER_BATCH}")
         outcome = EventStore(session.store, self.clock).ingest(events)
+        due = due_sessions(session.store, events, self.policy, session.mode, self.clock) if outcome.accepted else ()
         return IngestResult(accepted=outcome.accepted, duplicates=outcome.duplicates,
-                            dead_lettered=outcome.dead_lettered).model_dump(mode="json")
+                            dead_lettered=outcome.dead_lettered, reflect_due=due).model_dump(mode="json")
+
+    def _reflect(self, params: dict[str, Any]) -> dict[str, Any]:
+        session = self._require()
+        try:
+            request = ReflectParams.model_validate(params)
+        except ValidationError as error:
+            raise MethodError("invalid_request", "bad reflect params") from error
+        if self.reflecting:
+            raise MethodError("conflict", "a reflection is already running", retryable=True)
+        self.reflecting = True
+        try:
+            reflector = Reflector(session.store, self.policy, session.mode, self.host_call, self.clock)
+            return reflector.reflect(request.scope_id).result.model_dump(mode="json", exclude_none=True)
+        finally:
+            self.reflecting = False
 
     def _status(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._require()
         if params:
             raise MethodError("invalid_request", "supervisor.status takes no params")
-        events = TABLES["supervisor_events"]
+        events, findings = TABLES["supervisor_events"], TABLES["findings"]
+        latest = select(findings.c.finding_id, func.max(findings.c.revision).label("rev")).group_by(
+            findings.c.finding_id).subquery()
         with session.store.engine.connect() as connection:
             count = connection.execute(select(func.count()).select_from(events)).scalar_one()
             dead = connection.execute(select(func.count()).select_from(TABLES["dead_letters"])).scalar_one()
             lag = connection.execute(select(func.max(events.c.ingested_at_us - events.c.recorded_at_us))).scalar()
-        return StatusResult(mode=session.mode, store_ok=True, events=count, open_findings=0, open_proposals=0,
-                            supervise_calls_today=0, dead_letters=dead,
+            open_findings = connection.execute(select(func.count()).select_from(findings.join(
+                latest, (findings.c.finding_id == latest.c.finding_id) & (findings.c.revision == latest.c.rev)))
+                .where(findings.c.status.in_(OPEN_FINDING_STATUSES))).scalar_one()
+        calls = Reflector(session.store, self.policy, session.mode, None, self.clock).calls_today()
+        return StatusResult(mode=session.mode, store_ok=True, events=count, open_findings=open_findings,
+                            open_proposals=0, supervise_calls_today=calls, dead_letters=dead,
                             max_ingest_lag_ms=max(0, (lag or 0) // 1000)).model_dump(mode="json")
 
     def _shutdown(self, params: dict[str, Any]) -> dict[str, Any]:

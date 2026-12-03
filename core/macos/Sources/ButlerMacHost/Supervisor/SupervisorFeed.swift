@@ -18,10 +18,13 @@ public struct SupervisorFeed: Sendable {
     public let store: EncryptedStore
     public let factory: SupervisorEventFactory
     public let toggle: SupervisorSwitch
+    private let onSessionEnd: (@Sendable (String) -> Void)?
 
-    public init(store: EncryptedStore, toggle: SupervisorSwitch, now: @escaping @Sendable () -> Date = Date.init) {
+    public init(store: EncryptedStore, toggle: SupervisorSwitch, now: @escaping @Sendable () -> Date = Date.init,
+                onSessionEnd: (@Sendable (String) -> Void)? = nil) {
         self.store = store
         self.toggle = toggle
+        self.onSessionEnd = onSessionEnd
         let reference: SupervisorEventFactory.Reference = { prefix, raw in store.supervisorRef(prefix, raw) }
         self.factory = SupervisorEventFactory(workspaceID: store.supervisorWorkspaceID, reference: reference, now: now)
     }
@@ -32,6 +35,13 @@ public struct SupervisorFeed: Sendable {
     public func record(_ build: @Sendable (SupervisorEventFactory) throws -> [SupervisorEvent]) async {
         guard enabled, let events = try? build(factory) else { return }
         try? await store.enqueueSupervisorEvents(events, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
+    }
+
+    /// A conversation ended (forgotten or closed): the Supervisor may reflect on it now (S5). Raw id in, keyed
+    /// reference out; nothing happens while the Supervisor is off.
+    public func sessionEnded(_ sessionID: String) {
+        guard enabled else { return }
+        onSessionEnd?(store.supervisorRef("sess", sessionID))
     }
 }
 

@@ -15,6 +15,7 @@ dependencies = [
 butler-supervisor = "butler_supervisor.cli:main"
 butler-supervisor-serve = "butler_supervisor.cli:serve"
 butler-supervisor-schemas = "butler_supervisor.schema_export:main"
+butler-supervisor-eval = "butler_supervisor.evaluation.reflection_eval:main"
 
 [dependency-groups]
 dev = [

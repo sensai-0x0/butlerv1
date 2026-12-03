@@ -135,12 +135,12 @@ struct BridgeContractFixtureTests {
     @Test("Invalid payload fixtures: Swift rejects missing fields, wrong types, and extra fields")
     func invalidPayloadFixturesRejected() throws {
         let files = try BridgeFixtures.files("invalid-payload")
-        // workflow_draft and workflow_draft_ack have their own sets in shared/schemas/fixtures/workflow-draft*.
-        let typesWithOwnFixtures = 2
         // active_reflection_open has no required field, so it has no missing_field case.
+        // workflow_draft and workflow_draft_ack also have deeper payload sets in
+        // shared/bridge/fixtures/workflow-draft*, covered by WorkflowDraftBridgeTests.
         let typesWithoutRequiredFields = 1
         #expect(
-            files.count == (BridgeEnvelope.MessageType.allCases.count - typesWithOwnFixtures) * 3 - typesWithoutRequiredFields,
+            files.count == BridgeEnvelope.MessageType.allCases.count * 3 - typesWithoutRequiredFields,
             "missing_field (when a field is required), wrong_type and extra_field per type"
         )
         for file in files {

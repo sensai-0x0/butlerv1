@@ -60,8 +60,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
     private lazy var memoryIndex = LocalMemoryIndex(store: viewModel.store, notes: viewModel.notesConnector)
     private lazy var goalCenter: SuggestedGoalCenter = makeGoalCenter()
     private lazy var lessonCenter = LessonCenter(store: viewModel.store)
-    private lazy var supervisor = SupervisorController(store: viewModel.store, keychain: viewModel.keychain,
-                                                       consent: viewModel.keychain)
+    private lazy var supervisor = SupervisorController(
+        store: viewModel.store, keychain: viewModel.keychain, consent: viewModel.keychain,
+        hostHandler: makeSupervisorHostHandler())
     private lazy var intelligenceRuntime = IntelligenceRuntimeController(
         keychain: viewModel.keychain, audit: StoreRuntimeAuditSink(store: viewModel.store),
         memory: memoryIndex, goals: goalCenter, toolStore: viewModel.store,
@@ -198,6 +199,17 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             routineSuggester.start()
             refreshStatusBadge()
         }
+    }
+
+    /// The Supervisor's model calls go through the same runtime, consent and routing as everything else (S5).
+    private func makeSupervisorHostHandler() -> SupervisorClient.HostHandler {
+        let handler = SupervisorHostHandler(connection: { [weak self] in
+            guard let runtime = await MainActor.run(body: { self?.intelligenceRuntime }) else {
+                throw RuntimeHostError.protocolViolation("Butler is shutting down")
+            }
+            return try await runtime.connection()
+        })
+        return { method, params in await handler.handle(method: method, params: params) }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {

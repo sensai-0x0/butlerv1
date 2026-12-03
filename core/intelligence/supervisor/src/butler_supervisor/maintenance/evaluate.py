@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import select
 
-from butler_supervisor.domain.governance import ApprovalDecision
+from butler_supervisor.domain.governance import ApprovalDecision, signing_key_id
 from butler_supervisor.domain.links import LinkRelation, NodeType
 from butler_supervisor.domain.loops import DAY_US
 from butler_supervisor.domain.memory import SupervisorMemoryRecord
@@ -157,7 +157,7 @@ class _Scenario:
                   "diff_hash": proposal.proposed_diff_hash, "reviewer_id": "person:local", "reviewer_role": "owner",
                   "decision": "approved", "rationale": "", "decided_at": from_us(now),
                   "expires_at": from_us(now + DAY_US), "authentication_reference": "test_stub",
-                  "signing_key_id": hashlib.sha256(self.public).hexdigest(), "signature": "A" * 86 + "=="}
+                  "signing_key_id": signing_key_id(self.public), "signature": "A" * 86 + "=="}
         payload = ApprovalDecision.model_validate(fields).signing_payload()
         fields["signature"] = base64.b64encode(self.private.sign(payload)).decode()
         self.records.add_approval(ApprovalDecision.model_validate(fields))

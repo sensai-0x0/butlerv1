@@ -109,6 +109,7 @@ public final class ConversationViewModel: ObservableObject {
     public func forget() async {
         task?.cancel()
         let id = transcript.id
+        supervisor?.sessionEnded(id)  // the Supervisor may reflect on how it went (shape only)
         transcript = ConversationTranscript()
         saved = false
         budgetExceeded = false
