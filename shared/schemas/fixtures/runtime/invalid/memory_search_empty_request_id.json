@@ -1,0 +1,10 @@
+{
+  "protocolVersion": 1,
+  "id": "m1",
+  "method": "host.memory.search",
+  "params": {
+    "query": "weekly report",
+    "limit": 5,
+    "requestId": ""
+  }
+}

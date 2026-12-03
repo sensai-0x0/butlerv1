@@ -90,6 +90,27 @@ def open_store(directory: Path, key: bytes, workspace_id: str) -> Store:
     return Store(engine, sealer, workspace_id, path)
 
 
+def open_existing_store(directory: Path, key: bytes) -> Store:
+    """Open a store someone else owns (Butler.app's) for inspection: never create or migrate it, prove the key,
+    and adopt the workspace it is bound to (Butler binds a keyed workspace reference the CLI cannot derive)."""
+    path = directory / DB_NAME
+    if not path.is_file():
+        raise StoreError("no Supervisor store in that directory")
+    engine = make_engine(path)
+    with engine.connect() as connection:
+        if connection.exec_driver_sql("PRAGMA integrity_check").scalar() != "ok":
+            raise StoreError("integrity check failed")
+        rows = {k: v for k, v in connection.execute(select(TABLES["store_meta"].c.key, TABLES["store_meta"].c.value))}
+    sealer = Sealer(key)
+    if "key_check" not in rows or "workspace_id" not in rows:
+        raise StoreError("the store has no identity yet")
+    try:
+        sealer.open(base64.b64decode(rows["key_check"]), KEY_CHECK_PURPOSE)
+    except SealError as error:
+        raise StoreError("store key does not match this store") from error
+    return Store(engine, sealer, rows["workspace_id"], path)
+
+
 def _bind_identity(engine: Engine, sealer: Sealer, workspace_id: str) -> None:
     meta = TABLES["store_meta"]
     with engine.begin() as connection:

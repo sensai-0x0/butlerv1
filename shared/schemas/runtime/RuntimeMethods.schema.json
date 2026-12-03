@@ -206,6 +206,12 @@
           "items": {
             "$ref": "Supervision.schema.json#/$defs/SearchableMemoryTier"
           }
+        },
+        "requestId": {
+          "description": "The model request this call serves, so Butler can join the shape-only observation to its turn.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
         }
       }
     },
@@ -283,6 +289,12 @@
         },
         "arguments": {
           "type": "object"
+        },
+        "requestId": {
+          "description": "The model request this call serves, so Butler can join the shape-only observation to its turn.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
         }
       }
     },

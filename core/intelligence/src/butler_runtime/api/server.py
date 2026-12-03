@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from butler_runtime import __version__
+from butler_runtime.api.call_context import current_request_id
 from butler_runtime.api.envelope import (
     PROTOCOL_VERSION,
     SUPPORTED_VERSIONS,
@@ -171,6 +172,7 @@ class RuntimeServer:
     async def _run_model_call(self, request: Request) -> None:
         assert isinstance(request.params, GenerateParams)
         model_request = request.params.request
+        current_request_id.set(model_request.request_id)  # this task's context only
         started = time.monotonic()
         try:
             timeout_s = request.deadline_ms / 1000 if request.deadline_ms else None

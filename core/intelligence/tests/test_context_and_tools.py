@@ -201,6 +201,8 @@ async def test_host_features_enable_memory_and_tools_over_frames() -> None:
          "title": "Pricing"}]}})
     propose = await frames.wait_for(lambda f: f.get("method") == "host.tool.propose")
     assert propose["params"]["name"] == "memory.search"
+    # Both host calls name the model request they serve, so Butler can join them to the turn (S4).
+    assert search["params"]["requestId"] == propose["params"]["requestId"] == "r-s1"
     await send(server, {"protocolVersion": 1, "id": "h2", "inReplyTo": propose["id"],
                         "result": {"status": "executed", "output": {"hits": 1}}})
     result = await frames.wait_for(lambda f: f.get("inReplyTo") == "s1" and "result" in f)
@@ -208,3 +210,17 @@ async def test_host_features_enable_memory_and_tools_over_frames() -> None:
     assert response["sources"] == [{"id": "m1", "sourceRef": "note:abc", "title": "Pricing", "memoryTier": "semantic"}]
     assert response["toolRounds"] == 1 and response["content"] == "Done."
     assert "We chose annual pricing." in provider.seen[0].instructions
+
+
+async def test_host_calls_outside_a_model_call_carry_no_request_id() -> None:
+    from butler_runtime.api.call_context import current_request_id
+    from butler_runtime.api.methods import MemorySearchParams
+
+    assert current_request_id.get() is None
+    assert "requestId" not in MemorySearchParams(query="q", limit=1).to_wire()
+    token = current_request_id.set("r-9")
+    try:
+        params = MemorySearchParams(query="q", limit=1, request_id=current_request_id.get())
+        assert params.to_wire()["requestId"] == "r-9"
+    finally:
+        current_request_id.reset(token)

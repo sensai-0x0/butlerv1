@@ -52,11 +52,11 @@ Butler.app turns what it already sees into **shape-only events**: enums, counts,
 | `user.correction` | The person retries, stops an answer, or asks for the larger model | `ConversationViewModel` |
 | `lesson.decided` | A lesson is approved, approved after editing, or declined | `LessonCenter` |
 | `goal.decided` | A suggested goal is approved or declined | `SuggestedGoalCenter` |
-| `memory.search` | The runtime searched memory for context or through the tool (tiers requested, hits per tier, sensitive hits) | `MemorySearchBroker`, `ToolProposalBroker` |
-| `tool.proposal` | The runtime proposed a tool and Butler decided (tool name and outcome only) | `ToolProposalBroker` |
+| `memory.search` | The runtime searched memory for context or through the tool (tiers requested, hits per tier, sensitive hits); joined to its turn | `MemorySearchBroker`, `ToolProposalBroker` |
+| `tool.proposal` | The runtime proposed a tool and Butler decided (tool name and outcome only); joined to its turn | `ToolProposalBroker` |
 | `eval.run`, `approval.decided`, `deployment.recorded` | Contracted now; produced from S6 and S7 | — |
 
-Identifiers are never raw. Sessions, turns, lessons and goals become references keyed by the installation's blind-index key (`EncryptedStore.supervisorRef`): equal inputs give equal references, so the process log can follow a case, but nothing about the original id can be recovered without the key. Optional fields that would not satisfy the contract (an unexpected prompt-version string, for example) are left out rather than sent. `SupervisorEventFactory` is pure and unit-tested; the payload hash is canonical JSON, so Swift and Python compute the same value.
+Identifiers are never raw. Sessions, turns, lessons and goals become references keyed by the installation's blind-index key (`EncryptedStore.supervisorRef`): equal inputs give equal references, so the process log can follow a case, but nothing about the original id can be recovered without the key. The runtime names the model request on every host call (`requestId`, set once per call through a context variable), so memory searches and tool proposals carry the same turn reference as that call's `model.call`; a host call that names no request becomes its own case. Optional fields that would not satisfy the contract (an unexpected prompt-version string, for example) are left out rather than sent. `SupervisorEventFactory` is pure and unit-tested; the payload hash is canonical JSON, so Swift and Python compute the same value.
 
 ### How it travels
 
@@ -108,4 +108,4 @@ uv run butler-supervisor status             # and doctor, audit-verify, backup, 
 cd core/macos && swift test --filter "Supervisor"   # factory, client, outbox, controller, real-process round trip
 ```
 
-The `butler-supervisor` CLI works on a separate **developer** store (`~/Library/Application Support/Butler/dev/Supervisor`, key in the Keychain item `com.metacogna.butler.dev` / `butler.supervisor.store.key`). It never opens the store Butler.app runs (`…/Butler/Supervisor`), whose key only Butler.app holds; inspecting that one from the CLI arrives with S8.
+The `butler-supervisor` CLI works on a separate **developer** store by default (`~/Library/Application Support/Butler/dev/Supervisor`, key in the Keychain item `com.metacogna.butler.dev` / `butler.supervisor.store.key`). `--store app` inspects the store Butler.app runs (`…/Butler/Supervisor`) **read-only**: the key comes from Butler's own Keychain item (`com.metacogna.butler` / `butler.supervisor.store`), so macOS asks you before the CLI may read it; the store is never created or migrated; its workspace is taken from the store once the key is proven; and `ingest`, `restore` and `backup` (which rotates files in Butler's directory) are refused. `status`, `doctor`, `audit-verify` and `export-ocel` work on both.

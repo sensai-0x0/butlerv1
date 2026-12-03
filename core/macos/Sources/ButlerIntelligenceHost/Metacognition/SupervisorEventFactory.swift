@@ -52,9 +52,14 @@ public struct SupervisorEventFactory: Sendable {
 
     // MARK: Host calls the runtime made (memory search, tool proposals)
 
-    /// Host calls carry no request id, so they cannot join a turn; each is its own case.
-    public func observation(_ payload: SupervisorEventPayload) throws -> SupervisorEvent {
-        try event(payload, correlation: reference("call", UUID().uuidString), objects: [])
+    /// A host call joins the turn of the model request it served (same keyed reference as that call's
+    /// `model.call`); a call that named no request is its own case.
+    public func observation(_ payload: SupervisorEventPayload, requestID: String? = nil) throws -> SupervisorEvent {
+        guard let requestID else {
+            return try event(payload, correlation: reference("call", UUID().uuidString), objects: [])
+        }
+        let turn = reference("turn", requestID)
+        return try event(payload, correlation: turn, objects: [.init(.turn, turn)])
     }
 
     public static func memorySearch(origin: String, requested: Set<MemoryTier>?, hits: [MemoryHit]) -> SupervisorEventPayload {

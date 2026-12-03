@@ -183,7 +183,9 @@ public final class ButlerAppDelegate: NSObject, NSApplicationDelegate {
             }
             viewModel.intelligenceRuntime = intelligenceRuntime
             let feed = supervisor.feed
-            intelligenceRuntime.supervisorObserver = { payload in await feed.record { [try $0.observation(payload)] } }
+            intelligenceRuntime.supervisorObserver = { payload, requestID in
+                await feed.record { [try $0.observation(payload, requestID: requestID)] }
+            }
             await viewModel.bootstrap()
             await intelligenceRuntime.refresh()
             viewModel.supervisor = supervisor
