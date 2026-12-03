@@ -14,9 +14,11 @@ from datetime import timedelta
 from ..domain.memory import LOOPS, MemoryTier
 from ..domain.task import OPEN
 from ..governance.policy import EXPERIENCE_RETENTION_DAYS
+from ..retrieval.norm_ranking import AUTHORITATIVE
 from ..storage.journal import SessionJournal
 from ..storage.snapshot import write_snapshot
 from . import Workspace
+from .conflicts import annotate
 from .project_tasks import maintain_tasks, project_session_tasks
 from .reflect_session import reflect
 
@@ -37,12 +39,15 @@ class FlushResult:
 
 def export_snapshot(ws: Workspace) -> int:
     """Refresh the hook-readable copy of approved knowledge. Returns the number of items."""
+    active = ws.knowledge.active()
     return write_snapshot(
         ws.config.snapshot_path,
-        ws.knowledge.active(),
+        active,
         pending_candidates=len(ws.candidates.list()),
         generated_at=ws.clock(),
         open_tasks=ws.store.tasks.list(OPEN),
+        norms=[n for n in ws.store.normative.list() if n.status in AUTHORITATIVE],
+        annotations=annotate(ws, active),
     )
 
 

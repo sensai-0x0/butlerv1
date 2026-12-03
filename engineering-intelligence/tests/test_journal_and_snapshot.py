@@ -132,6 +132,18 @@ def test_snapshot_fails_closed(tmp_path: Path) -> None:
     assert load_snapshot(path).error == "snapshot exceeds size limit"
 
 
+def test_long_task_checkpoints_survive_the_snapshot(tmp_path: Path) -> None:
+    """Regression: the annotation limit (200) once shadowed the task checkpoint limit (280)."""
+    from butler_intelligence.domain.task import MAX_NOTE_CHARS, Task, TaskStatus
+
+    task = Task(title="Long checkpoint", session_id="s", status=TaskStatus.INTERRUPTED, checkpoint="c" * MAX_NOTE_CHARS)
+    path = tmp_path / "snap.json"
+    write_snapshot(path, [], 0, T0, open_tasks=[task], annotations={"kn_x": ["n" * 200]})
+    snap = load_snapshot(path)
+    assert snap.ok and snap.open_tasks[0].checkpoint == "c" * MAX_NOTE_CHARS
+    assert snap.annotations == {"kn_x": ("n" * 200,)}
+
+
 def test_context_from_snapshot(tmp_path: Path) -> None:
     config = load_config(env={"CLAUDE_PROJECT_DIR": str(tmp_path)})
     path = tmp_path / "snap.json"

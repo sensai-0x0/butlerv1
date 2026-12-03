@@ -13,6 +13,7 @@ from ..config import Config
 from ..domain.knowledge import KnowledgeItem
 from ..retrieval.context_builder import build_context
 from ..retrieval.lexical import query_terms
+from ..retrieval.norm_ranking import rank_norms
 from ..retrieval.ranking import ScoredItem, rank
 from ..storage.snapshot import KnowledgeSnapshot
 from . import Workspace
@@ -29,8 +30,13 @@ def retrieve(ws: Workspace, query: str, path: str = "", limit: int | None = None
 
 
 def context_for(ws: Workspace, query: str, path: str = "", max_chars: int | None = None) -> str:
+    """Authority first (accepted ADRs, rules in force), then approved memory with any conflicts flagged."""
+    from .conflicts import annotate
+
     scored = retrieve(ws, query, path)
-    return build_context(scored, max_chars or ws.config.max_context_chars)
+    norms = rank_norms(ws.store.normative.list(), _terms(query, path), path)
+    notes = annotate(ws, [s.item for s in scored])
+    return build_context(scored, max_chars or ws.config.max_context_chars, norms, notes)
 
 
 def rank_items(
@@ -51,4 +57,5 @@ def context_from_snapshot(
     if not snapshot.ok or snapshot.is_empty:
         return ""
     budget = config.max_context_chars if max_chars is None else max_chars
-    return build_context(rank_items(snapshot.items, config, query, now, path), budget)
+    norms = rank_norms(snapshot.norms, _terms(query, path), path)
+    return build_context(rank_items(snapshot.items, config, query, now, path), budget, norms, snapshot.annotations)

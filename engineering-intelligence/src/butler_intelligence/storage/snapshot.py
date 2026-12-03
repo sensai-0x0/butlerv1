@@ -12,18 +12,22 @@ import hashlib
 import json
 import os
 import tempfile
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from ..domain._common import iso, parse_iso
 from ..domain.knowledge import KnowledgeItem
+from ..domain.normative import NormKind, NormSource, NormStatus
 from ..domain.task import MAX_NOTE_CHARS, MAX_TITLE_CHARS, OPEN, TASK_ID_RE, Task, TaskStatus
 from .codec import CodecError, knowledge_from_json, knowledge_to_json
 
-FORMAT_VERSION = 2  # 2: adds unfinished tasks, covered by the digest
+FORMAT_VERSION = 3  # 2: unfinished tasks; 3: authoritative norms and conflict annotations
+MAX_NORMS = 400
+MAX_NOTES_PER_ITEM = 5
+MAX_ANNOTATION_CHARS = 200
 MAX_OPEN_TASKS = 20
 MAX_SNAPSHOT_BYTES = 2_000_000
 FILE_MODE = 0o600
@@ -57,10 +61,59 @@ def _task_from_json(d: Any) -> OpenTask:
     return OpenTask(d["id"], d["title"], TaskStatus(d["status"]), str(d.get("checkpoint", "")), str(d.get("owner", "")))
 
 
+def _norm_json(n: NormSource) -> dict[str, Any]:
+    return {
+        "id": n.id,
+        "kind": n.kind.value,
+        "number": n.number,
+        "title": n.title,
+        "path": n.path,
+        "status": n.status.value,
+        "scope": list(n.scope),
+        "content_hash": n.content_hash,
+    }
+
+
+def _norm_from_json(d: Any) -> NormSource:
+    if not isinstance(d, dict) or not all(isinstance(d.get(k), str) for k in ("id", "kind", "title", "path")):
+        raise CodecError("norm must have string id, kind, title and path")
+    number = d.get("number")
+    if number is not None and (not isinstance(number, int) or isinstance(number, bool)):
+        raise CodecError("norm number must be an integer")
+    scope = d.get("scope", [])
+    if not isinstance(scope, list) or not all(isinstance(x, str) for x in scope):
+        raise CodecError("norm scope must be a list of strings")
+    return NormSource(
+        id=d["id"],
+        kind=NormKind(d["kind"]),
+        title=d["title"],
+        path=d["path"],
+        status=NormStatus(d["status"]),
+        content_hash=str(d.get("content_hash", "")),
+        number=number,
+        scope=tuple(scope),
+    )
+
+
+def _notes_from_json(raw: Any) -> dict[str, tuple[str, ...]]:
+    if not isinstance(raw, dict):
+        raise CodecError("annotations must be an object")
+    notes: dict[str, tuple[str, ...]] = {}
+    for key, values in raw.items():
+        if not isinstance(values, list) or not all(
+            isinstance(v, str) and len(v) <= MAX_ANNOTATION_CHARS for v in values
+        ):
+            raise CodecError("annotations must be lists of short strings")
+        notes[str(key)] = tuple(values[:MAX_NOTES_PER_ITEM])
+    return notes
+
+
 @dataclass(frozen=True, slots=True)
 class KnowledgeSnapshot:
     items: tuple[KnowledgeItem, ...] = ()
     open_tasks: tuple[OpenTask, ...] = ()
+    norms: tuple[NormSource, ...] = ()
+    annotations: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     pending_candidates: int = 0
     generated_at: datetime | None = None
     error: str = ""
@@ -71,11 +124,17 @@ class KnowledgeSnapshot:
 
     @property
     def is_empty(self) -> bool:
-        return not self.items
+        return not self.items and not self.norms
 
 
-def _digest(items: list[dict[str, Any]], tasks: list[dict[str, Any]]) -> str:
-    canonical = json.dumps({"items": items, "tasks": tasks}, sort_keys=True, separators=(",", ":"))
+def _digest(
+    items: list[dict[str, Any]],
+    tasks: list[dict[str, Any]],
+    norms: list[dict[str, Any]] | None = None,
+    annotations: dict[str, Any] | None = None,
+) -> str:
+    body = {"items": items, "tasks": tasks, "norms": norms or [], "annotations": annotations or {}}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -85,18 +144,26 @@ def write_snapshot(
     pending_candidates: int,
     generated_at: datetime,
     open_tasks: Sequence[Task] = (),
+    norms: Sequence[NormSource] = (),
+    annotations: Mapping[str, Sequence[str]] | None = None,
 ) -> int:
     """Atomically replace the snapshot with the active items and unfinished tasks. Returns the item count."""
     active = sorted((i for i in items if i.is_active), key=lambda i: i.key)
     encoded = [knowledge_to_json(i) for i in active]
     tasks = [_task_json(t) for t in open_tasks if t.is_open][:MAX_OPEN_TASKS]
+    encoded_norms = [_norm_json(n) for n in norms][:MAX_NORMS]
+    notes = {
+        k: [v[:MAX_ANNOTATION_CHARS] for v in vs][:MAX_NOTES_PER_ITEM] for k, vs in (annotations or {}).items() if vs
+    }
     doc = {
         "format": FORMAT_VERSION,
         "generated_at": iso(generated_at),
         "pending_candidates": int(pending_candidates),
-        "digest": _digest(encoded, tasks),
+        "digest": _digest(encoded, tasks, encoded_norms, notes),
         "items": encoded,
         "tasks": tasks,
+        "norms": encoded_norms,
+        "annotations": notes,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(path.parent, DIR_MODE)
@@ -132,11 +199,16 @@ def load_snapshot(path: Path) -> KnowledgeSnapshot:
     raw_items, raw_tasks = doc.get("items"), doc.get("tasks")
     if not isinstance(raw_items, list) or not isinstance(raw_tasks, list):
         return _fail("snapshot digest mismatch")
-    if _digest(raw_items, raw_tasks) != doc.get("digest"):
+    raw_norms, raw_notes = doc.get("norms", []), doc.get("annotations", {})
+    if _digest(raw_items, raw_tasks, raw_norms, raw_notes) != doc.get("digest"):
         return _fail("snapshot digest mismatch")
     try:
         items = tuple(knowledge_from_json(d) for d in raw_items)
         tasks = tuple(_task_from_json(d) for d in raw_tasks[:MAX_OPEN_TASKS])
+        if not isinstance(raw_norms, list):
+            raise CodecError("norms must be a list")
+        norms = tuple(_norm_from_json(d) for d in raw_norms[:MAX_NORMS])
+        notes = _notes_from_json(raw_notes)
         generated = parse_iso(str(doc.get("generated_at")))
     except (CodecError, ValueError):
         return _fail("snapshot item failed validation")
@@ -144,6 +216,8 @@ def load_snapshot(path: Path) -> KnowledgeSnapshot:
     return KnowledgeSnapshot(
         items=tuple(i for i in items if i.is_active),
         open_tasks=tasks,
+        norms=norms,
+        annotations=notes,
         pending_candidates=pending if isinstance(pending, int) and pending >= 0 else 0,
         generated_at=generated,
     )
