@@ -40,7 +40,8 @@ RECORD_MOVES: dict[MemoryLifecycle, frozenset[MemoryLifecycle]] = {
 HYPOTHESIS_STATES = frozenset({L.OPEN, L.INVESTIGATING, L.SUPPORTED, L.REFUTED, L.PROMOTED, L.REJECTED}) | _ENDINGS
 RECORD_STATES = frozenset({L.ACTIVE, L.SUPERSEDED, L.RETIRED, L.EXPIRED})
 GOVERNED = frozenset({L.PROMOTED, L.REJECTED, L.RETIRED})
-SEARCH_EXCLUDED = frozenset({L.REFUTED, L.REJECTED, L.EXPIRED, L.RETIRED, L.SUPERSEDED})
+# Never retrieved. A promoted hypothesis is excluded because its semantic or procedural copy is what agents read.
+SEARCH_EXCLUDED = frozenset({L.REFUTED, L.REJECTED, L.EXPIRED, L.RETIRED, L.SUPERSEDED, L.PROMOTED})
 
 # Agreed with the S5 session: findings are diagnoses (frozen S1 contract); this maps them onto memory rows.
 FINDING_TO_LIFECYCLE: dict[str, MemoryLifecycle] = {
