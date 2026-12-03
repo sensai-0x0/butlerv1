@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "ButlerCore", targets: ["ButlerCore"]),
         .library(name: "ButlerMacHostKit", targets: ["ButlerMacHostKit"]),
         .library(name: "ButlerIntelligenceHost", targets: ["ButlerIntelligenceHost"]),
+        .library(name: "ButlerQuickBar", targets: ["ButlerQuickBar"]),
         .executable(name: "ButlerMacHost", targets: ["ButlerMacHost"]),
         .executable(name: "butler-bridge-host", targets: ["ButlerBridgeHost"])
     ],
@@ -27,6 +28,7 @@ let package = Package(
             dependencies: [
                 "ButlerCore",
                 "ButlerIntelligenceHost",
+                "ButlerQuickBar",
                 .product(name: "GRDB", package: "GRDB.swift")
             ],
             path: "Sources/ButlerMacHost",
@@ -40,6 +42,12 @@ let package = Package(
             dependencies: ["ButlerCore"],
             path: "Sources/ButlerIntelligenceHost",
             exclude: ["Supervisor/AGENTS.md"]
+        ),
+        // The Butler bar (desktop-popup/AGENTS.md, ADR-0014): a command bar over Butler's own actions.
+        .target(
+            name: "ButlerQuickBar",
+            dependencies: ["ButlerCore"],
+            path: "desktop-popup/Sources/ButlerQuickBar"
         ),
         .executableTarget(
             name: "ButlerMacHost",
@@ -66,8 +74,13 @@ let package = Package(
             path: "Tests/ButlerIntelligenceHostTests"
         ),
         .testTarget(
+            name: "ButlerQuickBarTests",
+            dependencies: ["ButlerQuickBar"],
+            path: "desktop-popup/Tests/ButlerQuickBarTests"
+        ),
+        .testTarget(
             name: "ButlerMacHostTests",
-            dependencies: ["ButlerCore", "ButlerMacHostKit", "ButlerIntelligenceHost"],
+            dependencies: ["ButlerCore", "ButlerMacHostKit", "ButlerIntelligenceHost", "ButlerQuickBar"],
             path: "Tests/ButlerMacHostTests"
         )
     ]

@@ -18,7 +18,15 @@ export const TOKENS = {
     "fast": 0.12,
     "base": 0.16,
     "panel": 0.2,
-    "chipRise": 4
+    "chipRise": 4,
+    "spring": {
+      "response": 0.35,
+      "damping": 0.82
+    },
+    "pop": {
+      "response": 0.3,
+      "damping": 0.62
+    }
   },
   "size": {
     "chipHeight": 30,
@@ -32,7 +40,10 @@ export const TOKENS = {
     "sidebarWidth": 216,
     "contentMaxWidth": 920,
     "consoleMinWidth": 980,
-    "consoleMinHeight": 680
+    "consoleMinHeight": 680,
+    "quickBarWidth": 720,
+    "quickBarInputHeight": 56,
+    "quickBarItemHeight": 60
   },
   "color": {
     "accent": {

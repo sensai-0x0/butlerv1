@@ -66,6 +66,7 @@ struct PanelSettingsView: View {
             if let note = settings.hotkeyNote {
                 Text(note).font(ButlerStyle.caption).foregroundStyle(ButlerStyle.warning)
             }
+            quickBarSettings
             Picker(ButlerCopy.panelPlacement, selection: Binding(get: { placement }, set: { onPlacement($0) })) {
                 ForEach(PanelPlacement.allCases) { Text($0.title).tag($0) }
             }
@@ -81,6 +82,28 @@ struct PanelSettingsView: View {
             }
         }
         .font(ButlerStyle.body)
+    }
+
+    /// Butler bar shortcut and the opt-in double-Control gesture (ADR-0014).
+    private var quickBarSettings: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.s1) {
+            LabeledContent(ButlerCopy.quickbarShortcut, value: settings.quickBarShortcut)
+            Toggle(ButlerCopy.quickbarDoubleControlLabel, isOn: Binding(
+                get: { settings.doubleControlOn },
+                set: { settings.setDoubleControl($0) }
+            ))
+            .toggleStyle(.switch)
+            Text(ButlerCopy.quickbarDoubleControlDetail)
+                .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if settings.doubleControlNeedsAccess {
+                Text(ButlerCopy.quickbarDoubleControlNeedsAccess)
+                    .font(ButlerStyle.caption).foregroundStyle(ButlerStyle.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(ButlerCopy.quickbarDoubleControlOpenSettings) { settings.onOpenAccessibilitySettings() }
+                    .butlerButton(.ghost)
+            }
+        }
     }
 
     /// Starter apps plus anything else the user enabled from "What Butler can see now".
