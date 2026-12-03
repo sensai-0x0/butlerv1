@@ -38,4 +38,5 @@ Applies to `engineering-intelligence/`, `.claude/hooks/`, and any agent that rea
 ```bash
 cd engineering-intelligence && uv run --group dev pytest --cov && uv run --group dev ruff check src tests
 # Postgres tests start a private cluster when initdb is installed, or use BUTLER_INTEL_TEST_DATABASE_URL.
+uv run butler-intel check && uv run butler-intel eval-memory evals/memory.jsonl   # memory integrity and quality (exit 2)
 ```

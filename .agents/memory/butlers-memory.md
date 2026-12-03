@@ -244,15 +244,17 @@ Rules that hold across all three:
 
 | Type | Engineering memory (`butler_intel`) | Supervisor memory (`supervisor_memory`) | Product memory (Butler.app) |
 |---|---|---|---|
-| Episodic | `experiences`, `reflections`, `phase_reviews` | `memory_type = episodic` | episodic tier |
-| Semantic | `knowledge` (kinds `pitfall`, `regression`) | `memory_type = semantic` | semantic tier |
-| Procedural | `knowledge` (kinds `pattern`, `runbook`) | `memory_type = procedural` | procedural tier |
-| Normative | `knowledge` (kinds `rule`, `decision`); ADRs in `docs/engineering-intelligence/adr/` | `memory_type = normative` | — (consent and policy live in Butler.app settings, not memory) |
-| Hypothesis | `candidates` (pending human review) | `memory_type = hypothesis` | — (lessons await the person's approval) |
-| Task state | session journal (`.butler-intelligence/journal/`) | `memory_type = task_state` | working tier |
+| Episodic | `episodes`, `reflections`, `phase_reviews`; OCEL 2.0 export | `memory_type = episodic` | episodic tier |
+| Semantic | `semantic_facts` (kinds `pitfall`, `regression`) | `memory_type = semantic` | semantic tier |
+| Procedural | `procedures` (kinds `pattern`, `runbook`); skills in `.agents/skills/` | `memory_type = procedural` | procedural tier |
+| Normative | `norms` (kinds `rule`, `decision`); `normative_sources`, a read-only mirror of ADRs and rules | `memory_type = normative` | — (consent and policy live in Butler.app settings, not memory) |
+| Hypothesis | `hypotheses` + `hypothesis_notes` (open → investigating → supported/refuted → approved/rejected) | `memory_type = hypothesis` | — (lessons await the person's approval) |
+| Task state | `tasks`, plus the session journal and decisions | `memory_type = task_state` | working tier |
+
+In engineering memory every record also has a UUID row in `memory_records` (type, scope, authority, lifecycle), and `memory_links` relates records with typed relations. Specialist agents can own non-normative memory (`agent`). See ADR-0026.
 
 Known gaps against this specification, to address per domain:
-- **Engineering memory** names its tiers after lifecycle stages (working, candidate, knowledge) rather than types. Semantic, procedural and normative knowledge share one table, and type is inferred from `kind`. Relationships between records are stored as evidence pointers, not first-class links. Hypotheses have no "evidence against", verification method, or rejection reason beyond the reviewer's rationale. Task state is an event log, not a model of tasks, subtasks, owners and blockers.
+- **Engineering memory** covers all six types since the Engineering Memory phases (ADR-0026): typed tables, first-class links (including evidence against), a full hypothesis lifecycle with verification methods, and a task model with owners, subtasks and blockers. ADR-0026 still awaits a person's acceptance.
 - **Supervisor memory** has all six types, epistemic status, evidence links and supersession. Check it against the "must provide" lists above before extending it.
 - **Product memory** has four tiers. Normative and hypothesis memory for the person are handled by settings and person-approved lessons rather than as memory types.
 

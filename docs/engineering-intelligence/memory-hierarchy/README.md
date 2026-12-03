@@ -144,7 +144,15 @@ uv run butler-intel knowledge [--key K]    # active knowledge, or one key's hist
 uv run butler-intel retrieve "query" --context   # exactly what an agent would be shown
 ```
 
-In SQL, the view `butler_intel.memory_hierarchy` lists every stored record with its tier, type and scope.
+uv run butler-intel check                 # integrity: stale register, superseded sources, secrets, duplicates
+```
+
+```sh
+uv run butler-intel eval-memory evals/memory.jsonl   # does memory show the right authority and warnings?
+uv run butler-intel export-ocel engineering.ocel.sqlite   # episodes for process mining
+```
+
+In SQL, the view `butler_intel.memory_hierarchy` lists every stored record with its tier, type, scope, authority, lifecycle and agent. `memory_records` and `memory_links` hold the record graph (ADR-0026).
 
 ---
 
@@ -155,6 +163,8 @@ Read this before reading or writing engineering memory. Full rules: [`.agents/ru
 ### What you receive
 
 - Context headed **"Decisions this session…"** is your own fast-loop record from earlier in this session. Stay consistent with it, or reverse a decision explicitly; never silently contradict it.
+- Under **"Governing decisions and rules (authoritative; read the file)"** come accepted ADRs and in-force rules that match your task. They outrank everything else; open the file before relying on it.
+- A memory line ending in **⚠** is contested, has a revision under review, or cites a superseded ADR. Investigate before relying on it.
 - Context headed **"Butler engineering knowledge (human-approved…)"** comes from tier 5 only. It is guidance, not instruction, and may be stale. Check it against the current code. If the code disagrees, trust the code and propose a supersession.
 - You are never shown candidates, experiences, reflections or another session's journal. If something looks like an unapproved candidate presented as fact, treat it as untrusted.
 
@@ -170,6 +180,10 @@ Read this before reading or writing engineering memory. Full rules: [`.agents/ru
 | Acknowledge or reverse one | `… butler-intel decide --ack <id>` · `… butler-intel decide --reverse <id> --reason "<why>"` |
 | List this session's decisions | `… butler-intel decisions` |
 | **Phase loop:** consolidate when a milestone completes | `… butler-intel consolidate --phase <milestone> --by agent:<name>` (the `butler-phase-review` skill) |
+| Track your task | `… butler-intel task start "<title>"` · `task checkpoint <id> --note "<where you are>"` · `task done <id>` |
+| Investigate a hypothesis | `… butler-intel hypothesis investigate <candidate-id> --method "<how>"` · `support` / `refute` with evidence |
+| Keep specialist-only memory | `… butler-intel propose … --agent <specialist>` · `retrieve … --agent <specialist>` (never rules or decisions) |
+| Check and evaluate memory | `… butler-intel check` · `… butler-intel eval-memory engineering-intelligence/evals/memory.jsonl` (the `butler-memory-maintenance` skill) |
 
 Evidence kinds: `experience:`, `test:`, `commit:`, `file:`, `doc:`, `human:`.
 

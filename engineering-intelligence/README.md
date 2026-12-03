@@ -17,15 +17,18 @@ One governed model with typed memories and separate scopes (`domain/memory.py`).
 | Tier | Type | Scope | Store | Leaves by |
 |---|---|---|---|---|
 | working | task_state | engineering_session | `.butler-intelligence/journal/<session>.jsonl` | flushed, then deleted (30-day cap) |
-| episodic | episodic | engineering_session | `butler_intel.experiences` | 30-day retention |
+| episodic | episodic | engineering_session | `butler_intel.episodes` | 30-day retention |
 | reflective | episodic (derived) | engineering_session | `butler_intel.reflections` | append-only |
-| candidate | hypothesis | engineering_shared | `butler_intel.candidates` | human approve or reject |
-| knowledge | semantic / procedural / normative | engineering_shared | `butler_intel.knowledge` | superseded or retired, never deleted |
+| candidate | hypothesis | engineering_shared | `butler_intel.hypotheses` (+ `hypothesis_notes`) | investigated, then a human approves or rejects |
+| knowledge | semantic / procedural / normative | engineering_shared | `butler_intel.semantic_facts` / `procedures` / `norms` (union: `knowledge_versions`) | superseded or retired, never deleted |
+| working (tasks) | task_state | engineering_session | `butler_intel.tasks` | done, interrupted, abandoned (14 d) or expired (30 d) |
 | phase | semantic (consolidated) | engineering_shared | `butler_intel.phase_reviews` | append-only |
 
 Three loops move memory through the tiers ([ADR-0013](../docs/engineering-intelligence/adr/0013-three-memory-loops-fast-decisions-session-lessons-phase-insi.md)): **fast** (every turn: the model's structured decisions, shown back in-session), **session** (session end: flush, reflect, propose) and **phase** (milestone complete: `consolidate` finds cross-session insights).
 
-Only the knowledge tier is retrieved into context. The database enforces the rules too: knowledge and candidate content is immutable, approvals and audit rows are append-only, agent-named reviewers are refused, product scopes are refused, and the roles `butler_intel_agent` / `butler_intel_reviewer` separate proposing from approving.
+Every record also has a UUID core row in `butler_intel.memory_records` (type, scope, authority, lifecycle), and typed `memory_links` relate records (evidence for/against, promoted to, supersedes, derived from, produced). ADRs and rules are mirrored read-only into `normative_sources`. See [ADR-0026](../docs/engineering-intelligence/adr/0026-engineering-memory-as-typed-records-with-links-authority-fir.md).
+
+Only the knowledge tier is retrieved into context, after the accepted ADRs and in-force rules that match, with ⚠ notes on contested or outdated items. The database enforces the rules too: knowledge and candidate content is immutable, approvals and audit rows are append-only, agent-named reviewers are refused, product scopes are refused, and the roles `butler_intel_agent` / `butler_intel_reviewer` separate proposing from approving.
 
 ```
 hooks ── journal (working) ──► butler-intel flush ──► Postgres (episodic → reflective → candidate)
@@ -55,8 +58,8 @@ uv run butler-intel import-sqlite   # once, if you have a pre-Postgres store
 
 | Command | Who | Purpose |
 |---|---|---|
-| `retrieve "<query>" [--path P] [--context]` | anyone | Rank approved knowledge; `--context` prints exactly what hooks inject |
-| `propose --key --kind --title --body --evidence kind:ref [--scope P] [--supersedes]` | agents and humans | File a candidate |
+| `retrieve "<query>" [--path P] [--context] [--agent A]` | anyone | Authority first, then approved knowledge; `--context` prints exactly what hooks inject; `--agent` adds that specialist's memory |
+| `propose --key --kind --title --body --evidence kind:ref [--scope P] [--supersedes] [--agent A]` | agents and humans | File a candidate (`--agent`: specialist-only memory; never rules or decisions) |
 | `supersede <key> --title --body --evidence` | agents and humans | Propose a new version of active knowledge |
 | `candidates [--status pending\|approved\|rejected\|all] [--verbose]` | humans | Review queue |
 | `approve/reject <candidate-id> --rationale "..."` | **humans only** (the guard asks for each; reviewer = OS account) | Decide |
@@ -76,6 +79,12 @@ uv run butler-intel import-sqlite   # once, if you have a pre-Postgres store
 | `decisions [--session S]` | anyone | This session's decisions and their status |
 | `consolidate --phase P [--since ISO] [--by NAME]` | agents and humans, at milestone completion | Phase loop: cross-session insights and candidates |
 | `phase-reviews [--phase P] [--verbose]` | anyone | Past phase reviews |
+| `hypothesis investigate\|support\|refute\|result\|evidence\|notes …` | agents and humans | Hypothesis lifecycle; never approves |
+| `task start\|block\|resume\|checkpoint\|done\|abandon …` · `tasks` | agents | Task-state memory; unfinished tasks are shown at session start |
+| `normative sync\|list` | anyone | Mirror ADRs and rules into the read-only register (`init` syncs too) |
+| `check` · `check-files` | anyone, CI | Memory integrity (store + files / files only); exits 2 on any error |
+| `eval-memory <dataset.jsonl> [--no-persist]` | CI and humans | Memory eval: authority, conflicts, staleness, provenance, regressions; exits 2 on failure |
+| `export-ocel <file> [--since ISO]` | humans | Episodes as an OCEL 2.0 SQLite log for process mining |
 
 ## Configuration
 

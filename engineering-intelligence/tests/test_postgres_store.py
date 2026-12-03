@@ -142,7 +142,7 @@ def test_agent_role_can_propose_but_never_approve(pg: Workspace) -> None:
     conn = _conn(pg)
     with conn.transaction():
         conn.execute("SET LOCAL ROLE butler_intel_agent")
-        conn.execute("SELECT count(*) FROM butler_intel.knowledge")
+        conn.execute("SELECT count(*) FROM butler_intel.knowledge_versions")
         conn.execute(
             "WITH r AS (INSERT INTO butler_intel.memory_records (ref, memory_type, memory_scope, authority, lifecycle,"
             " created_at) VALUES ('exp_agent', 'episodic', 'engineering_session', 'observed', 'retained_30_days',"

@@ -118,7 +118,7 @@ def test_every_legacy_row_moves_with_a_uuid_and_its_links(legacy_db: psycopg.Con
 
 
 def test_old_names_are_read_only_views_with_the_same_data(legacy_db: psycopg.Connection) -> None:
-    migrate(legacy_db)
+    migrate(legacy_db, until="0009_agent_memory.sql")  # the compatibility window, retired by 0010
     assert legacy_db.execute("SELECT count(*) AS n FROM butler_intel.experiences").fetchone()["n"] == 1
     assert legacy_db.execute("SELECT count(*) AS n FROM butler_intel.candidates").fetchone()["n"] == 3
     knowledge = legacy_db.execute("SELECT id, status FROM butler_intel.knowledge ORDER BY version").fetchall()
@@ -135,6 +135,20 @@ def test_old_names_are_read_only_views_with_the_same_data(legacy_db: psycopg.Con
     ):
         with pytest.raises(psycopg.errors.InsufficientPrivilege, match="read-only"):
             legacy_db.execute(sql)
+
+
+def test_compatibility_views_are_retired_and_typed_names_remain(legacy_db: psycopg.Connection) -> None:
+    migrate(legacy_db)
+    names = {
+        r["table_name"]
+        for r in legacy_db.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'butler_intel'"
+        ).fetchall()
+    }
+    assert not names & {"experiences", "candidates", "knowledge"}
+    assert {"memory_records", "episodes", "hypotheses", "knowledge_versions", "memory_hierarchy"} <= names
+    rows = legacy_db.execute("SELECT id, status FROM butler_intel.knowledge_versions ORDER BY version").fetchall()
+    assert [(r["id"], r["status"]) for r in rows] == [("kn_1", "superseded"), ("kn_2", "active")]
 
 
 def test_approvals_now_reference_hypotheses(legacy_db: psycopg.Connection) -> None:
