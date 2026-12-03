@@ -33,7 +33,7 @@ builds_on: plans/supervisor/SUPERVISOR_MEMORY.md, ADR-0027
 ## Progress
 | Phase | Status | Commit |
 |---|---|---|
-| 1 | pending | |
+| 1 | done: `domain/amendments.py` — `MemoryAmendment` (title, summary, confidence; must change something), status moves, pure `effective()` (applied amendments in order; confidence only ever lowered); judge and editor output schemas, parsed strictly as untrusted (unknown ids, bad ranges and merges without a target are dropped). | see git log |
 | 2 | pending | |
 | 3 | pending | |
 | 4 | pending | |
