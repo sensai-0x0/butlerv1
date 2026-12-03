@@ -1,8 +1,8 @@
 # ADR-0027: Supervisor memory is governed like engineering memory and maintained by three periodic loops
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-03)
 - **Date:** 2026-12-03
-- **Deciders:** _pending human review_
+- **Deciders:** Kalastra
 
 ## Context
 

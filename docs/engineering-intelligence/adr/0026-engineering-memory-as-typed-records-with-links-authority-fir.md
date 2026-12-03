@@ -1,8 +1,8 @@
 # ADR-0026: Engineering memory as typed records with links, authority-first retrieval and integrity checks
 
-- **Status:** Proposed
+- **Status:** Accepted (Kalastra, 2026-12-03)
 - **Date:** 2026-12-03
-- **Deciders:** _pending human review_
+- **Deciders:** Kalastra
 
 ## Context
 

@@ -1,6 +1,6 @@
 ---
 title: Supervisor memory — governed records and the three loops
-status: built (Proposed in ADR-0027 and ADR-0028)
+status: built (Accepted: ADR-0027 and ADR-0028)
 code: core/intelligence/supervisor/src/butler_supervisor/maintenance/, domain/{loops,lifecycle,links}.py
 ---
 
