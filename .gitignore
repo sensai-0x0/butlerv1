@@ -3,7 +3,6 @@
 .env.*
 !.env.example
 !.env.*.example
-plans/
 __pycache__/
 *.pyc
 data/synthetic/*.jsonl
@@ -13,4 +12,4 @@ worktrees/*
 .coverage
 .venv/
 .claude/worktrees/
-biz/*
+biz/
