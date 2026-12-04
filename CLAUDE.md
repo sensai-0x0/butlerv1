@@ -16,7 +16,7 @@ Code lives in `core/` (see `README.md`, `AGENTS.md`, and each `core/*/AGENTS.md`
 - `docs/engineering-intelligence/` — how the system works as built: architecture, memory model, governance, retrieval, evaluation, ADRs, and operations runbooks. Start at its README; update the relevant doc (and add an ADR for hard-to-reverse decisions) when behaviour changes.
 - `docs/processed/*.md` — Markdown conversions of the design PDFs in `docs/` (OCR'd tables may be garbled; cross-check the PDF).
 
-Chrome extension commands (run in `core/chrome/workflow-mirror/`, bun only):
+Chrome extension commands (run in `core/chrome/workflow-mirror/`, bun only; Vitest and Playwright need Node 26.14.0, pinned in its `.nvmrc`, so run `nvm use` first):
 
 ```sh
 bun install            # also runs `wxt prepare`

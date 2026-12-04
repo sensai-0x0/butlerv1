@@ -332,10 +332,11 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Set up Node.js
-        if: steps.detect.outputs.dir != '' && steps.detect.outputs.pm == 'npm'
+        # Vitest and Playwright run on Node even under bun; the version is pinned in .nvmrc.
+        if: steps.detect.outputs.dir != ''
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: ${{ steps.detect.outputs.dir }}/.nvmrc
 
       - name: Install Chrome dependencies
         if: steps.detect.outputs.dir != ''
