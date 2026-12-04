@@ -53,7 +53,6 @@ function Shell({ view }: { view: PresenceView }) {
   const send = usePopupStore((s) => s.send);
   const setScreen = usePopupStore((s) => s.setScreen);
   const toggleSettings = usePopupStore((s) => s.toggleSettings);
-  const showToast = usePopupStore((s) => s.showToast);
   const reduceMotion = useReducedMotion();
   const patch = (p: SettingsPatch) => send({ type: 'patch-settings', patch: p });
   const paused = !view.settings.enabled;
@@ -75,52 +74,8 @@ function Shell({ view }: { view: PresenceView }) {
     }
   };
 
-  const home = (
-    <>
-      <div className="px-3.5 pt-3">
-        <ModeDial
-          mode={view.mode}
-          stepCount={view.recording.length}
-          disabled={paused}
-          onChange={(mode) => send({ type: 'set-mode', mode })}
-        />
-      </div>
-      {paused ? (
-        <Block tone="quiet">
-          <p className="text-[12px]">{COPY.pausedMessage}</p>
-          <div className="pt-1">
-            <button type="button" className="g-btn g-btn--primary" onClick={() => patch({ enabled: true })}>
-              {COPY.pausedResume}
-            </button>
-          </div>
-        </Block>
-      ) : building ? (
-        <BuildingPanel
-          recording={view.recording}
-          suggestedName={view.suggestedName}
-          onSave={(name) => {
-            send({ type: 'save-recording', name });
-            showToast('Sent to your Mac for review');
-          }}
-          onDiscard={() => {
-            send({ type: 'discard-recording' });
-            showToast('Discarded the recording');
-          }}
-        />
-      ) : (
-        <Home
-          view={view}
-          onChooseSites={() => setScreen('settings')}
-          onShowCursor={(on) => patch({ showCursor: on })}
-          onGo={setScreen}
-          onCandidate={(choice) => send({ type: 'candidate-decision', choice })}
-        />
-      )}
-    </>
-  );
-
   const views: Record<typeof screen, ReactNode> = {
-    home,
+    home: <HomeScreen view={view} />,
     sent: (
       <SentView
         view={view}
@@ -184,5 +139,59 @@ function Shell({ view }: { view: PresenceView }) {
       />
       <ToastLayer toast={toast} />
     </div>
+  );
+}
+
+/** Home: the mode dial over whichever body fits — paused, building, or listening. */
+function HomeScreen({ view }: { view: PresenceView }) {
+  const send = usePopupStore((s) => s.send);
+  const setScreen = usePopupStore((s) => s.setScreen);
+  const showToast = usePopupStore((s) => s.showToast);
+  const patch = (p: SettingsPatch) => send({ type: 'patch-settings', patch: p });
+  const paused = !view.settings.enabled;
+  const building = !paused && view.mode === 'building';
+
+  return (
+    <>
+      <div className="px-3.5 pt-3">
+        <ModeDial
+          mode={view.mode}
+          stepCount={view.recording.length}
+          disabled={paused}
+          onChange={(mode) => send({ type: 'set-mode', mode })}
+        />
+      </div>
+      {paused ? (
+        <Block tone="quiet">
+          <p className="text-[12px]">{COPY.pausedMessage}</p>
+          <div className="pt-1">
+            <button type="button" className="g-btn g-btn--primary" onClick={() => patch({ enabled: true })}>
+              {COPY.pausedResume}
+            </button>
+          </div>
+        </Block>
+      ) : building ? (
+        <BuildingPanel
+          recording={view.recording}
+          suggestedName={view.suggestedName}
+          onSave={(name) => {
+            send({ type: 'save-recording', name });
+            showToast('Sent to your Mac for review');
+          }}
+          onDiscard={() => {
+            send({ type: 'discard-recording' });
+            showToast('Discarded the recording');
+          }}
+        />
+      ) : (
+        <Home
+          view={view}
+          onChooseSites={() => setScreen('settings')}
+          onShowCursor={(on) => patch({ showCursor: on })}
+          onGo={setScreen}
+          onCandidate={(choice) => send({ type: 'candidate-decision', choice })}
+        />
+      )}
+    </>
   );
 }

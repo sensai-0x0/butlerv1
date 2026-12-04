@@ -28,7 +28,7 @@ Shared sources of truth live in [`shared/`](shared): JSON Schemas for every cont
 
 ## Getting started
 
-Requirements: macOS 14+, Swift 6, [bun](https://bun.sh), [uv](https://docs.astral.sh/uv/), and Python 3.12 (3.13 for `engineering-intelligence`).
+Requirements: macOS 14+, Swift 6, [bun](https://bun.sh), [uv](https://docs.astral.sh/uv/), Python 3.12 (3.13 for `engineering-intelligence`), and Node 26.14.0 for the Chrome extension's Vitest and Playwright runs (pinned in `core/chrome/workflow-mirror/.nvmrc`; run `nvm use` there first).
 
 ```sh
 # Mac app (in core/macos)
