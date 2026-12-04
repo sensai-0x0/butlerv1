@@ -27,6 +27,10 @@ guard = _load_guard()
 
 @pytest.fixture(autouse=True)
 def store_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The guard resolves relative write paths against the cwd. Run inside the throwaway project so
+    # these rule tests do not inherit the branch policy from the developer's real checkout (the
+    # branch policy has its own tests in test_branch_policy.py).
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
     monkeypatch.delenv("BUTLER_INTEL_HOME", raising=False)
     monkeypatch.delenv("BUTLER_INTEL_DATABASE_URL", raising=False)
