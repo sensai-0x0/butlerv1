@@ -1,61 +1,67 @@
 # AGENTS.md
 
-Instructions for AI coding and research agents working in the **Butler / Workflow Mirror** repository.
+Instructions for coding and research agents working in Butler / Workflow Mirror. Start with the scoped instructions for the files you are changing, then use the guides and plans below for context.
 
-## 1. Repository Map
+## 1. Repository map
 
-- [docs/processed/](file:///Users/nullzero/Metacogna/butler/docs/processed) — Canonical source product vision, UX research, build report, and VS Code MVP architecture specs; [docs/marketing-guide.md](file:///Users/nullzero/Metacogna/butler/docs/marketing-guide.md) — Developer/EA go-to-market, community, PMF, and open-source strategy.
-- [docs/engineering-intelligence/](docs/engineering-intelligence/README.md) — The system as built: architecture, memory model, governance, retrieval, evaluation, ADRs (`adr/`) and runbooks (`operations/`). Authoritative over `analysis/` where they differ.
-- [shared/bridge/](shared/bridge/README.md) — butler-bridge protocol source of truth (envelope, payload schemas, shared fixtures).
-- [analysis/](file:///Users/nullzero/Metacogna/butler/analysis) — Synthesized MVP goals, positioning, extension steps, macOS startup requirements, and architectures for macOS, Chrome MV3, and `butler-bridge`.
-- [plans/GOALS.md](file:///Users/nullzero/Metacogna/butler/plans/GOALS.md) — Concise end-state product goals.
-- [plans/ROADMAP.md](file:///Users/nullzero/Metacogna/butler/plans/ROADMAP.md) — Parent/child delivery roadmap synthesizing all milestones (`M0`–`M6`).
-- [plans/STACK.md](file:///Users/nullzero/Metacogna/butler/plans/STACK.md) — Optimal technology stack for macOS, Chrome MV3, and `butler-bridge`.
-- [plans/MILESTONES.md](file:///Users/nullzero/Metacogna/butler/plans/MILESTONES.md) — Ordered milestones (`M0`–`M6`) and acceptance checklists.
-- [plans/PROGRESS.md](file:///Users/nullzero/Metacogna/butler/plans/PROGRESS.md) — Chronological engineering and planning log.
-- [plans/STATE.md](file:///Users/nullzero/Metacogna/butler/plans/STATE.md) — Current project state snapshot (updated after every workblock).
-- [core/macos/AGENTS.md](file:///Users/nullzero/Metacogna/butler/core/macos/AGENTS.md) & [core/chrome/AGENTS.md](file:///Users/nullzero/Metacogna/butler/core/chrome/AGENTS.md) — Platform-specific agent instructions (`core/chrome/PRD.md` for Chrome MV3 PRD).
-- [plans/macos/](file:///Users/nullzero/Metacogna/butler/plans/macos) — Phased implementation plan (`README.md` + `phase-1`–`phase-4`) for the macOS companion app and `butler-bridge` host.
-- [plans/chrome/](file:///Users/nullzero/Metacogna/butler/plans/chrome) — Phased implementation plan (`README.md` + `phase-1`–`phase-4`) for the Chrome MV3 extension.
-- [.agents/rules/](file:///Users/nullzero/Metacogna/butler/.agents/rules) & [.agents/hooks.json](file:///Users/nullzero/Metacogna/butler/.agents/hooks.json) — Separated macOS and Chrome workspace rules and `PreToolUse`/CLI guardrail scripts.
-- [.agents/skills/](file:///Users/nullzero/Metacogna/butler/.agents/skills) — Modular, composable agent skills and executable verification tools (`butler-contracts`, `butler-tool-registry`, `butler-bridge-dev`, `butler-macos-dev`, `butler-chrome-dev`, `butler-verify-gate`).
-- [.agents/rules/bridge.md](.agents/rules/bridge.md) & [.agents/rules/engineering-intelligence.md](.agents/rules/engineering-intelligence.md) — `butler-bridge` transport/contract rules and agent-memory governance. Additional skills: `butler-context-retrieval`, `butler-session-reflection`, `butler-memory-curation`, `butler-adr-lifecycle`, `butler-regression-learning`, `butler-agent-evaluation`, `butler-security-audit`, `butler-task-planning`, `butler-phase-review`, `butler-memory-maintenance`, `memory-navigator` (CLI memory discovery). OSINT skills: `osint-tool-router`, `osint-username-sweep`, `osint-pivot-collector`.
-- [.claude/](.claude) — Claude Code wiring: `settings.json` hooks (`.claude/hooks/*.py`, fail-open, reuse the `.agents/hooks` guards), domain subagents (`.claude/agents/`: `architect`, `macos-engineer`, `chrome-engineer`, `bridge-engineer`, `learning-engineer`, `evaluation-engineer`, `security-reviewer`, `ux-reviewer`, `mem-agent`), and always-loaded rules (`.claude/rules/`).
-- [.agents/memory/](.agents/memory/AGENTS.md) — **Butler's memory model**: the six memory types (episodic, semantic, procedural, normative, hypothesis, task state), the five dimensions every record has (type, storage tier, lifecycle, authority, scope), and the three memory domains. Read [butlers-memory.md](.agents/memory/butlers-memory.md) before touching any memory.
-- [docs/engineering-intelligence/memory-hierarchy/](docs/engineering-intelligence/memory-hierarchy/README.md) — The engineering memory hierarchy (working → episodic → reflective → candidate → knowledge) and the rules agents follow when reading or proposing memory.
-- [engineering-intelligence/](engineering-intelligence/README.md) — Python package for dev-time agent memory on PostgreSQL (hooks stay stdlib-only): capture → reflect → propose → **human approve** → retrieve → evaluate. Separate from the product's learning store.
-- [plans/AGENT-PROMPT.md](file:///Users/nullzero/Metacogna/butler/plans/AGENT-PROMPT.md) — Canonical Workflow Mirror PoC implementation prompt, concrete fixture, and tool risk/approval matrix.
-- [plans/raw-project.md](file:///Users/nullzero/Metacogna/butler/plans/raw-project.md) — Unabridged Workflow Mirror PoC specification.
-- [plans/workflow-mirror/](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror) — Functional decomposition of `raw-project.md` and `AGENT-PROMPT.md` (`README.md` + `01`–`11`) for targeted agent consumption.
+### Rules and agent tooling
 
-## 2. Mandatory Progress Logging Rule
+| Area | Scoped instructions | Workspace and Claude Code rules |
+| --- | --- | --- |
+| macOS | [Host and core](core/macos/AGENTS.md), [Butler bar](core/macos/desktop-popup/AGENTS.md) | [macOS](.agents/rules/macos.md), [Claude scope](.claude/rules/macos.md) |
+| Chrome MV3 | [Chrome extension](core/chrome/AGENTS.md) | [Chrome](.agents/rules/chrome.md), [Claude scope](.claude/rules/chrome.md) |
+| macOS–Chrome bridge | [Protocol and fixtures](shared/bridge/README.md) | [Bridge](.agents/rules/bridge.md), [Claude scope](.claude/rules/bridge.md) |
+| Product intelligence | [Python runtime](core/intelligence/AGENTS.md) | [Intelligence runtime](.agents/rules/intelligence.md), [Claude scope](.claude/rules/intelligence-runtime.md) |
+| Supervisor | [Python service](core/intelligence/supervisor/AGENTS.md), [Swift host](core/macos/Sources/ButlerIntelligenceHost/Supervisor/AGENTS.md) | [Supervisor](.agents/rules/supervisor.md), [Claude scope](.claude/rules/supervisor.md) |
+| Engineering memory | [Memory instructions](.agents/memory/AGENTS.md) | [Engineering intelligence](.agents/rules/engineering-intelligence.md), [Claude scope](.claude/rules/engineering-intelligence.md), [memory governance](.claude/rules/memory-governance.md) |
 
-As the project evolves, **agents MUST append a concise entry to [plans/PROGRESS.md](file:///Users/nullzero/Metacogna/butler/plans/PROGRESS.md)** whenever completing meaningful work, finishing a milestone item, making an architectural decision, or changing implementation status.
+- More specific directory instructions take precedence. Report conflicting instructions or discrepancies between code and an accepted ADR. Use accepted ADRs for design decisions and verified code and tests for current behavior. Start with [collaboration](.claude/rules/collaboration.md), [architecture](.claude/rules/architecture.md), [security](.claude/rules/security.md), and [testing and evaluation](.claude/rules/testing-and-evals.md) as applicable.
+- Use the relevant [repository skills](.agents/skills/) for planning, platform development, contracts, tooling, verification, and governed memory. Claude Code setup, domain agents, and shared hook guards live in [CLAUDE.md](CLAUDE.md), [.claude/agents/](.claude/agents/), [.claude/settings.json](.claude/settings.json), and [.agents/hooks.json](.agents/hooks.json).
+- Before reading, designing, or changing a memory store, read the [memory model](.agents/memory/butlers-memory.md), [memory decisions](.agents/memory/BUTLERS_MEMORY.md), and [engineering memory hierarchy](docs/engineering-intelligence/memory-hierarchy/README.md). Keep product, engineering, and Supervisor memory in their own stores. Agents may propose changes to governed knowledge. Approval, rejection, and retirement are human decisions.
 
-After a workblock all agents MUST amend the ***plans/STATE.md*** file
+### Guides and plans
 
-- **Required format:** Start every bullet with an ISO-8601 local timestamp in brackets, followed by a bold short title and a concise summary of what changed, files touched, and milestone reference (if applicable):
+| Topic | Where to start |
+| --- | --- |
+| Delivery and status | [Goals](plans/GOALS.md), [roadmap](plans/ROADMAP.md), [milestone acceptance](plans/MILESTONES.md), [stack](plans/STACK.md), [state](plans/STATE.md), and [progress](plans/PROGRESS.md). Cross-check older milestone and roadmap boxes against the progress log and current implementation. |
+| Product and Workflow Mirror | [Product vision, UX research, and VS Code MVP source specs](docs/processed/), [MVP product goals](analysis/mvp-product-goals.md), [product and platform analyses](analysis/), and the [Workflow Mirror functional spec index](plans/workflow-mirror/README.md). |
+| macOS | [macOS PRD](plans/macos/PRD.md), [phased plan](plans/macos/README.md), [task list](core/macos/task-list-macos.md), and [platform state](core/macos/STATE.md). |
+| Chrome | [Chrome PRD](core/chrome/PRD.md), [phased plan](plans/chrome/README.md), [agent brief](core/chrome/AGENT-BRIEF.md), [task list](core/chrome/task-list-chrome.md), and [platform state](core/chrome/STATE.md). |
+| Shared contracts and bridge | [Domain schemas](shared/schemas/README.md), [bridge protocol](shared/bridge/README.md), [bridge status](docs/engineering-intelligence/operations/bridge-status.md), and [bridge task plan](plans/tasks-bridge.md). |
+| Guided Goals | [Architecture and current behavior](docs/engineering-intelligence/goals.md), [blueprint runbook](docs/engineering-intelligence/operations/goal-blueprints.md), and [product proposal](plans/butler-guided-goals.md). |
+| Product intelligence runtime | [Runtime package guide](core/intelligence/README.md), [architecture, protocol, providers, security, and evaluation](docs/intelligence-runtime/), [LLM implementation proposal](docs/llm-implementation.md), and [delivery steps](docs/llm-steps.md). |
+| Supervisor | [Service guide, authority, threat model, and process log](docs/supervisor/README.md), [memory and maintenance runbook](docs/supervisor/MEMORY-LOOPS.md), and the [strategic dossier](plans/supervisor-strategic-dossier.md) and [task decomposition](plans/supervisor-agent-tasks.md). The Supervisor docs map those proposals to Butler's implementation. |
+| Engineering intelligence | [System guide](docs/engineering-intelligence/README.md), [ADR index](docs/engineering-intelligence/adr/README.md), [agent-memory package](engineering-intelligence/README.md), [intelligence foundation proposal](docs/intelligence-layer.md), and [engineering memory plans](plans/memory/). |
+| Operations and evaluation | [Runbooks](docs/engineering-intelligence/operations/README.md) for verification, setup, sync, environments, logging, and training. See also the [observability proposal](docs/observability.md) and [model training and reports](mlOps/README.md). |
+| UX and design | [Interaction guide](docs/butler-uiux.md), [UX task plan](docs/task-uiux.md), [recommendations](docs/uiux-recommendations.md), [design system](design/design-system.md), [style guide](design/styles.md), [approved prototypes](design/prototypes/README.md), [landing page brief](design/landing-page-prompt.md), and [shared token source](shared/design/README.md). |
+| Go-to-market | [Marketing guide](docs/marketing-guide.md) for positioning, community, open source, and pilot strategy. |
+| Research plugin | [Sensai OSINT plugin guide](plugins/sensai-osint/README.md) and [ethics rules](plugins/sensai-osint/ETHICS.md). |
+
+Use `.archive/` for completed historical material that has current guidance elsewhere. Keep active rules, runbooks, and plans with open work at their current paths.
+
+## 2. Progress and milestones
+
+- Append an entry to [plans/PROGRESS.md](plans/PROGRESS.md) after meaningful work, a milestone item, an architectural decision, or an implementation status change. Update [plans/STATE.md](plans/STATE.md) after each workblock.
+- Append entries in chronological order. Preserve prior entries, apart from obvious typos in your own entry from the same session. Use an ISO-8601 local timestamp and a short title. Name the paths changed or verified and the milestone when applicable.
+
   ```markdown
-  - `[YYYY-MM-DDTHH:MM:SS+HH:MM]` **Short summary (`M#`):** What was built, changed, or verified, referencing relevant file paths.
+  - `[YYYY-MM-DDTHH:MM:SS+HH:MM]` **Short summary (`M#`):** What changed or was verified, with relevant paths.
   ```
-- **Append chronologically** (oldest at top, newest at bottom). Never delete or rewrite prior timestamped entries except to fix an obvious typo in your own entry from the same session.
-- **Run the phase loop when a milestone completes:** after checking off a milestone, run `uv run --project engineering-intelligence butler-intel consolidate --phase <milestone>` (skill `butler-phase-review`) and report its insights and candidates; never approve them yourself.
-- **Check off completed items** in [plans/MILESTONES.md](file:///Users/nullzero/Metacogna/butler/plans/MILESTONES.md) when a checklist item is genuinely verified and complete.
 
-## 3. Git Branching Rule
+- Check off [milestone items](plans/MILESTONES.md) when verified. After completing a milestone, run `uv run --project engineering-intelligence butler-intel consolidate --phase <milestone>` with the `butler-phase-review` skill. Report insights and candidates for human review.
 
-- **Branch from `develop`:** All feature, fix, docs, and milestone branches **MUST** branch off `develop` (e.g., `git checkout -b feat/<name> develop`).
-- **Protect `main`:** Never commit directly to `main`, and **only merge to `main` when explicitly instructed by the user**.
-- **Work on a branch or worktree, tests first:** never edit while `develop` or `main` is checked out; write the test before the code; commit on the branch; merge into `develop`. `main` only receives what `develop` already has.
-- **Hotfixes stay in their stream:** branch `hotfix/<name>` from `main`, push to `main`, then merge straight back into `develop`.
-- **Enforcement:** `.agents/hooks/branch_policy.py`, used by the Claude Code guard (agents) and by `.githooks/` (everyone; enable with `git config core.hooksPath .githooks`). `develop` is minimal (no deletes or history rewrites); `main` is strict (merges only, fast-forward from `develop` or `hotfix/*`, clean tree, passing security audit). See `.claude/rules/collaboration.md`.
+## 3. Git workflow
 
-## 4. Core Product & Engineering Guardrails
+- Branch feature, fix, docs, and milestone work from `develop`. Work on that branch or in a worktree. Write the failing test before changing behavior, verify the change, commit on the branch, and merge into `develop`.
+- Keep `main` protected. Merge into it only when the user explicitly asks. Promotion from `develop` is fast-forward only and requires a clean tree and a passing security audit. Branch hotfixes as `hotfix/*` from `main` and merge them back into `develop` after the hotfix lands. Preserve `develop` history.
+- [Branch policy](.agents/hooks/branch_policy.py) is enforced by the Claude Code guard and the repository Git hooks. Enable the Git hooks with `git config core.hooksPath .githooks`. Use the [verification runbook](docs/engineering-intelligence/operations/verify.md) and the `butler-verify-gate` skill before committing.
 
-Before proposing features or writing code, verify alignment with [plans/GOALS.md](file:///Users/nullzero/Metacogna/butler/plans/GOALS.md), [plans/workflow-mirror/11-evaluation-testing-and-agent-rules.md](file:///Users/nullzero/Metacogna/butler/plans/workflow-mirror/11-evaluation-testing-and-agent-rules.md), and [analysis/mvp-product-goals.md](file:///Users/nullzero/Metacogna/butler/analysis/mvp-product-goals.md):
+## 4. Product and engineering guardrails
 
-1. **Reveal, then decide:** Never steal focus, hijack `Tab` or typing, auto-execute high-risk writes, or add unsolicited popups/toasts on passive invalidation. Treat all LLM output as a proposal, never directly executable instructions.
-2. **Off the keystroke path & minimal capture:** Do not run rule evaluation or DOM/file scanning synchronously on typing/input/IME composition events. Never inject persistent wrapper DOM nodes into editable text. Never passively monitor the screen, clipboard, microphone, or broad browser tabs.
-3. **Strict authority & schema gates:** Only invoke allow-listed tools registered with typed schemas; validate all arguments before execution; call `database.describe_schema` before mapping or writing; attach idempotency keys and pre-write rollback snapshots; require explicit human approval for writes and external effects.
-4. **Local-first, default-off learning & auditability:** Keep observed transitions, taught routines, and authorized permissions separate. Store credentials in macOS Keychain and workflow memory locally on macOS; never log raw credentials, source code, full page contents, or keystrokes; log every plan, tool call, approval, rejection, edit, and rollback.
-5. **Scope discipline:** Respect the active milestone in [plans/MILESTONES.md](file:///Users/nullzero/Metacogna/butler/plans/MILESTONES.md). Build the local workflow engine and first end-to-end vertical (`Meeting note to project update`) before workflow discovery; do not implement generic cross-site DOM automation, email sending, payments, or record deletion in v1.
+Check the [product goals](plans/GOALS.md), [MVP scope](analysis/mvp-product-goals.md), and [evaluation and agent rules](plans/workflow-mirror/11-evaluation-testing-and-agent-rules.md) before proposing features or changing behavior.
+
+1. **Reveal, then decide.** Keep focus and typing with the user. Preserve normal `Tab` behavior. Avoid unsolicited popups or toasts on passive invalidation. Treat every model result as a proposal and require approval for high-risk writes.
+2. **Minimal capture off the keystroke path.** Defer rule evaluation and DOM or file scans past typing, input, and IME composition. Keep editable text free of persistent DOM wrappers. Passive capture of the screen, clipboard, microphone, or broad browser tabs is out of scope.
+3. **Typed authority and schema gates.** Invoke only allow-listed, registered tools with validated arguments. Call `database.describe_schema` before mapping or writing. Attach idempotency keys and pre-write rollback snapshots. Require explicit human approval for writes and external effects.
+4. **Local-first learning and audit.** Keep learning off by default and observed transitions, taught routines, and authorized permissions separate. Store credentials in macOS Keychain and workflow memory locally on the Mac. Audit plans, tool calls, approvals, rejections, edits, and rollbacks while keeping raw credentials, source code, full page contents, and keystrokes out of logs.
+5. **Scope discipline.** Use the milestone acceptance criteria. The Workflow Mirror PoC sequences the local workflow engine and the first end-to-end vertical (`Meeting note to project update`) before workflow discovery. Generic cross-site DOM automation, email sending, payments, and record deletion are outside v1. Follow accepted ADRs for explicitly approved product scope.

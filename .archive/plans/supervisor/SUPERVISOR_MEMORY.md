@@ -1,6 +1,6 @@
 ---
 title: Supervisor memory — governed records and three loops on each prune
-status: built (7 phases); ADR-0027 Proposed
+status: implemented and archived (7 phases); ADR-0027 Accepted
 decided: 2026-12-03
 ---
 

@@ -1,13 +1,12 @@
 # Butler — Agent State
 
-- **Last updated:** `2026-12-04T16:50:24+10:30`
-- **Current workblock:** Restoring the planning corpus to git, backing up the business corpus to its own private repository, and triaging dangling commits. Documentation and repository hygiene only; no product code changed.
+- **Last updated:** `2026-12-05T19:43:04+10:30`
+- **Current workblock:** Refreshing the root agent guide and archiving completed Supervisor memory plans. Documentation and repository hygiene only.
 
 ## Git state
 
-- `develop` is at `9483425`, previously 6 commits ahead of `origin/develop`; this workblock adds the plan-corpus commit and its merge, then pushes.
-- `main` is at `2d9e68f` and is intentionally not synced. `main` receives only what `develop` already has, and only when the person instructs it.
-- Working tree is clean apart from this workblock's own changes.
+- This documentation work branched from `develop` at `2a9da24`, which includes the planning-corpus restore.
+- `main` remains at `2d9e68f`. Sync it only on explicit instruction.
 
 ## Work blocks
 
@@ -20,14 +19,20 @@
 ## Planning corpus
 
 - `plans/GOALS.md` and `plans/MILESTONES.md` are restored from `91092ae^`, the last commit that contained them.
-- `plans/` is no longer gitignored. All 37 plan documents are tracked, including `STATE.md`, `ROADMAP.md`, `STACK.md`, `plans/macos/`, `plans/chrome/` and `plans/workflow-mirror/`.
-- This closes the repo-wide `governance-check` failure: a clean CI checkout can now read both files the gate requires. The gate itself has not been re-run in this workblock.
+- `plans/` is tracked. The root [agent guide](../AGENTS.md) indexes the active plans, directory rules, and current guides.
+- The [Supervisor memory plans](../.archive/plans/supervisor/) are archived. Both implementations are described in the [Supervisor memory runbook](../docs/supervisor/MEMORY-LOOPS.md) and accepted in ADR-0027 and ADR-0028.
+- The plan-corpus restore gives clean checkouts both planning files previously missing from the governance gate.
 - **Known follow-up:** `MILESTONES.md` predates most of the delivered work. Its `M1`–`M6` status markers were accurate when written and have not been refreshed; treat `PROGRESS.md` and `ROADMAP.md` as the current record until it is updated.
 
 ## Business corpus
 
 - `biz/` remains ignored by this repository (`biz/` in `.gitignore`).
 - It is now its own private repository: [`sensai-0x0/butler-business`](https://github.com/sensai-0x0/butler-business), first commit `8cf40e9`. Ten marketing documents plus a root README that records the split and the one cross-repository link.
+
+## Verification
+
+- Guide check passed for 88 links, all 24 scoped instruction files, and the active plan inventory. `git diff --check` passed.
+- The default Butler verification gate passed with Python 3.12. All 15 targeted Supervisor maintenance and memory-agent tests passed.
 
 ## Verification carried over from the previous workblock
 
