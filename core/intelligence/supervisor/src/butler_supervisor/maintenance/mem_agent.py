@@ -1,4 +1,4 @@
-"""mem_agent: the phase epoch's value review of the Supervisor's own memory (ADR-0027, plans/supervisor/MEM_AGENT.md).
+"""mem_agent: the phase epoch's value review of the Supervisor's own memory (ADR-0028, docs/supervisor/MEMORY-LOOPS.md).
 
 1. Select memory touched in this phase window: its latest revision is newer than the last phase run. Normative
    mirrors and memory that is gone (expired, retired, superseded, rejected) are left out.

@@ -1,8 +1,8 @@
 ---
 title: mem_agent — value review and amendment overlays in the Supervisor's phase epoch
-status: built except phase 5 (Supervisor session); ADR-0028 Proposed
+status: implemented and archived; ADR-0028 Accepted
 decided: 2026-12-03
-builds_on: plans/supervisor/SUPERVISOR_MEMORY.md, ADR-0027
+builds_on: SUPERVISOR_MEMORY.md, ADR-0027
 ---
 
 # mem_agent: value review and amendment overlays
@@ -37,5 +37,5 @@ builds_on: plans/supervisor/SUPERVISOR_MEMORY.md, ADR-0027
 | 2 | done: Alembic 0003 + frozen `schema_v3`: revisioned, sealed `memory_amendments` (title, summary, confidence in clear for search), FTS over amendment text, an `amends` link pair (amendment → memory), retention guards. `storage/amendments.py` (save, history, for_memory, effective). `search()` keeps its signature, matches original or applied-amendment text and returns the effective view; proposed and withdrawn amendments are never read. | see git log |
 | 3 | done: `maintenance/mem_agent.py`, run by the phase loop when `maintain(host=MemAgentHost(...))`: selects memory touched in the window (no normative, nothing gone), one judge call (`supervise.memory_judge`), up to 3 edit calls (`supervise.memory_edit`), applied amendments for unapproved memory and proposed ones for approved memory (promoted or a promoted copy), withdrawal when a memory is judged worse than before its amendment, retire and merge verdicts as proposals. Every call budgeted before it is made (shared `supervise.model_call`); untrusted output dropped. Switch to S5's `ModelBudget` once it lands. | see git log |
 | 4 | done: amendments to approved memory become `memory_restructure` proposals with an `/memory/<id>/amendment` operation; withdrawals from approved memory are `withdraw_amendment` proposals. `apply_approved` verifies as before, checks the amendment is still proposed (or applied, for withdrawal) and for this memory, then writes the amendment's status revision (no memory revision needed). The phase loop rejects proposed amendments whose proposal a person closed. | see git log |
-| 5 | pending (Supervisor session) | |
+| 5 | done: runtime profiles and prompts, the host-backed supervisor.maintain method, and Swift scheduling with consent and a shared call budget. ADR-0028 records the shipped model routing. | see git log |
 | 6 | done: `check` (amendment-orphan, unapproved-amendment), re-review window counting amendments, 5 eval scenarios (18 total; manifest regenerated), ADR-0028 (Proposed), MEMORY-LOOPS.md and the Supervisor AGENTS.md. | see git log |
